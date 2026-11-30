@@ -21,7 +21,10 @@ function db() {
     pces_per_caisse: 50, conditioning_unit: 'sac', conditioning_qty: 50, supply_by_boutique: SUP });
   d.products.push({ id: 'crepes_reap', tenant_id: T, name: 'Crêpes', category: 'viennoiserie', actif: true, usage: 'reappro',
     pces_per_caisse: 30, conditioning_unit: null, conditioning_qty: null, supply_by_boutique: SUP });
-  d.tourier_stock = [{ tenant_id: T, product_id: 'suisse_reap', stock: 10, mini: 6 }];
+  // v20.350 — contenant sans « pièces par caisse » (Nougat indiv., caisse de 60) : en caisses aussi, c'est du surgelé du Local
+  d.products.push({ id: 'nougat_reap', tenant_id: T, name: 'Nougat de Tours Indiv.', category: 'viennoiserie', actif: true, usage: 'reappro',
+    pces_per_caisse: null, conditioning_unit: 'caisse', conditioning_qty: 60, supply_by_boutique: SUP });
+  d.tourier_stock = [{ tenant_id: T, product_id: 'suisse_reap', stock: 10, mini: 6 }, { tenant_id: T, product_id: 'nougat_reap', stock: 5, mini: 2 }];
   d.stock_entries = []; d.stock_comptages = []; d.production_done = [];
   return d;
 }
@@ -54,6 +57,24 @@ export const tests = [
       const cmd = await page.evaluate(() => reapprosData['suisse_reap'].commander);
       assert(cmd === '1', 'enregistré en caisses, trouvé ' + cmd);
       await page.close();
+    },
+  },
+  {
+    name: 'Réassort Tours / Veigné — une fiche à contenant SANS « pièces par caisse » (Nougat indiv., caisse de 60) se commande en caisses (v20.350)',
+    fn: async (ctx) => {
+      for (const site of ['tours', 'veigne']) {
+        const page = await ecran(ctx, site, 'reappro');
+        const o = await options(page, 'nougat_reap');
+        assert(o.length > 3, site + ' : menu caisse attendu pour le Nougat, trouvé ' + o.length + ' options');
+        assert(o.some((x) => x.val === '1' && /1 caisse \(60 pces\)/.test(x.lbl)) && o.some((x) => x.val === '0.5' && /1\/2 caisse \(30 pces\)/.test(x.lbl)), site + ' : ' + JSON.stringify(o.slice(0, 4)));
+        assert(!o.some((x) => x.val === '15'), site + ' : plus de « 15 » (pièces) possible');
+        await page.close();
+      }
+      await (async () => {
+        const page = await ecran(ctx, 'tours', 'reappro');
+        assert(await page.evaluate(() => !reapproCmdEnCaisses(products.find((p) => p.id === 'nougat_reap'), 'saint-avertin')), 'St-Avertin demande en pièces');
+        await page.close();
+      })();
     },
   },
   {

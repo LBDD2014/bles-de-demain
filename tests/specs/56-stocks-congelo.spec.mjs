@@ -44,7 +44,11 @@ export const tests = [
       assert((await page.evaluate(() => document.querySelectorAll('.stock-row select').length)) === 0, 'plus de menus Entrée / Stock / Mini');
       await page.evaluate(() => openStockPad('cro_reap'));
       const touches = await txt(page, '#sg-sheet .sg-pad button');
-      assert(touches[0] === '1caisse' && touches[1] === '2caisses' && touches[touches.length - 1] === '…Autre', 'touches en caisses : ' + touches.join(' '));
+      // v20.350 — touches « pièces » converties en caisses + deux « Autre » (caisses / pièces)
+      assert(touches[0] === '1caisse' && touches[1] === '2caisses' && touches.indexOf('10pièces') !== -1 && touches.indexOf('100pièces') !== -1
+        && touches[touches.length - 2] === '…Autre (caisses)' && touches[touches.length - 1] === '…Autre (pièces)', 'touches en caisses + pièces : ' + touches.join(' '));
+      const onPieces = await page.evaluate(() => Array.from(document.querySelectorAll('#sg-sheet .sg-pad button')).find((b) => /^10pièces/.test(b.textContent.replace(/\s+/g, ''))).getAttribute('onclick'));
+      assert(/stockPadAdd\('cro_reap',0\.13,10\)/.test(onPieces), '10 pièces = 0,13 caisse : ' + onPieces);
       await page.evaluate(async () => { await stockPadAdd('cro_reap', 2); });
       const st = (await mock(page, 'tourier_stock'))[0].stock;
       const en = await mock(page, 'stock_entries');
@@ -56,6 +60,11 @@ export const tests = [
       const st2 = (await mock(page, 'tourier_stock'))[0].stock;
       const sum = (await mock(page, 'stock_entries')).reduce((s, e) => s + e.qty, 0);
       assert(st2 === 10 && sum === 0, 'annulé : stock ' + st2 + ', production ' + sum);
+      // v20.350 — 10 pièces = 0,13 caisse au stock et en production, bandeau avec la conversion
+      await page.evaluate(async () => { await stockPadAdd('cro_reap', 0.13, 10); });
+      const st3 = (await mock(page, 'tourier_stock'))[0].stock;
+      assert(Math.abs(st3 - 10.13) < 0.001, 'stock après 10 pièces : ' + st3);
+      assert(/✓ \+0,1 caisse \(10 pièces\) Croissant au congélo/.test((await txt(page, '#sg-toast'))[0]), 'bandeau pièces : ' + (await txt(page, '#sg-toast'))[0]);
       await page.close();
     },
   },

@@ -2962,7 +2962,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.349';
+const APP_VERSION  = 'v20.350';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5920,9 +5920,16 @@ return html;
 // caisse » ET un contenant (caisse / sac / grille / carton / seau) : c'est l'unité du congélo tourier du Local.
 // Sans contenant (crêpes), on reste en pièces comme avant.
 const REAPPRO_CONTENANTS = ['caisse', 'sac', 'grille', 'carton', 'seau'];
-function reapproCmdEnCaisses(p) {
-  if (!p || !(Number(p.pces_per_caisse) > 0)) return false;
-  return REAPPRO_CONTENANTS.indexOf(p.conditioning_unit) !== -1 && Number(p.conditioning_qty) > 0;
+function reapproCmdEnCaisses(p, boutique) {
+  if (!p) return false;
+  if (!(REAPPRO_CONTENANTS.indexOf(p.conditioning_unit) !== -1 && Number(p.conditioning_qty) > 0)) return false;
+  if (Number(p.pces_per_caisse) > 0) return true;
+  // v20.350 — Phil (30/11) : « si c'est un réassort c'est en caisse, si c'est le magasin qui demande c'est en pièces ».
+  // Sans « pièces par caisse » sur la fiche, le menu 0-50 n'avait pas d'unité : Veigné a tapé « 15 » nougats le 17/11,
+  // le congélo a retiré 15 caisses. Désormais tout ce qui vient du congélo tourier (Veigné / Tours, livré par le Local)
+  // se commande en caisses ; St-Avertin demande en pièces (sa viennoiserie passe par Prod. Touriers).
+  const b = boutique || currentBoutique;
+  return (b === 'veigne' || b === 'tours') && getProductSupply(p, b) === 'local';
 }
 function renderReapproRow(p, type, planKey) {
 const val = reapprosData[p.id] || { avoir: '', commander: '', previs: '', sent_at: null };
@@ -5962,7 +5969,7 @@ const c = val.commander || '';
 // Placeholders explicites "J'ai" / "À cmd" pour rester lisible même sans le header de colonnes
 function renderReapproField(field, currentVal, placeholder, isCmd) {
   const cls = 'qty-input ' + (isCmd ? 'cmd ' : '') + (currentVal ? 'has-value' : '');
-  if (pceC && pceC > 0) {
+  if ((pceC && pceC > 0) || cmdEnCaisses) {   // v20.350 — en caisses aussi sans « pièces par caisse » (surgelé du Local)
     // Mode caisse : select avec multiples de caisse + option custom si valeur hors liste
     const opts = caisseOptions(cmdEnCaisses ? Number(p.conditioning_qty) : pceC, cmdEnCaisses, cmdEnCaisses ? p.conditioning_unit : null).map(function(o) { return { val: o.val, lbl: o.lbl }; });
     opts[0].lbl = placeholder; // override "-" par "J'ai" / "À cmd"
@@ -18680,21 +18687,28 @@ function openStockPad(pid) {
     [5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200].forEach(function(q) { keys.push({ q: q, l: 'pièces' }); });
   } else {
     [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].forEach(function(q) { keys.push({ q: q, l: q > 1 ? u.pl : u.nom }); });
+    // v20.350 — le 27/11 un tourier a tapé 74 Tartelettes Pomme (des pièces) dans un stock compté en grilles de 12.
+    // Touches « pièces » converties toutes seules (74 pièces → 6,2 grilles), l'unité du congélo ne change pas.
+    if (u.par > 0) [10, 20, 50, 100].forEach(function(n) { keys.push({ q: Math.round(n / u.par * 100) / 100, show: n, l: 'pièces', pieces: n, cond: true }); });
   }
+  const enContenant = !u.piecesComptees && u.par > 0;
   const auj = (stockEntriesPeriod[pid] || {}).auj || 0;
   let h = '<div class="sg-sh-t">＋ ' + escapeHtml(p.name) + '</div>'
     + '<div class="sg-sh-s">Combien vient d\'aller au congélo ?' + (auj ? ' (déjà +' + sgFq(auj) + ' aujourd\'hui)' : '') + '</div><div class="sg-pad">';
-  keys.forEach(function(k) { h += '<button class="' + (k.cond ? 'cond' : '') + '" onclick="stockPadAdd(\'' + pid + '\',' + k.q + ')">' + k.q + '<small>' + escapeHtml(k.l) + '</small></button>'; });
-  h += '<button onclick="stockPadAutre(\'' + pid + '\')">…<small>Autre</small></button></div>'
+  keys.forEach(function(k) { h += '<button class="' + (k.cond ? 'cond' : '') + '" onclick="stockPadAdd(\'' + pid + '\',' + k.q + (k.pieces ? ',' + k.pieces : '') + ')">' + (k.show != null ? k.show : k.q) + '<small>' + escapeHtml(k.l) + '</small></button>'; });
+  h += '<button onclick="stockPadAutre(\'' + pid + '\')">…<small>Autre' + (enContenant ? ' (' + escapeHtml(u.pl) + ')' : '') + '</small></button>'
+    + (enContenant ? '<button onclick="stockPadAutre(\'' + pid + '\',true)">…<small>Autre (pièces)</small></button>' : '') + '</div>'
     + '<button class="sg-sh-x" onclick="sgSheetClose()">Fermer</button>';
   sgSheetOpen(h);
 }
-function stockPadAutre(pid) {
-  const v = prompt('Combien vient d\'aller au congélo ?', '');
+function stockPadAutre(pid, enPieces) {
+  const screen = sgScreen(), p = sgProduct(pid), u = p ? sgUnit(screen, p) : null;
+  const v = prompt('Combien vient d\'aller au congélo ?' + (u && !u.piecesComptees ? ' (en ' + (enPieces ? 'pièces' : u.pl) + ')' : ''), '');
   if (v === null) return;
   const q = parseQty(v);
   if (!(q > 0)) { showToast('Quantité invalide', 'error'); return; }
-  stockPadAdd(pid, q);
+  if (enPieces && u && u.par > 0) stockPadAdd(pid, Math.round(q / u.par * 100) / 100, q);
+  else stockPadAdd(pid, q);
 }
 // Change le stock d'un écran (delta + ou −) ; withEntry = compte aussi dans la production de la période
 async function sgStockDelta(screen, pid, delta, withEntry, entryScreen) {
@@ -18731,7 +18745,7 @@ async function sgEntry(pid, qty, screen) {
     f.sem += qty; f.mois += qty;
   } else e.auj = (e.auj || 0) + qty;
 }
-async function stockPadAdd(pid, q) {
+async function stockPadAdd(pid, q, pieces) {
   const screen = sgScreen(), p = sgProduct(pid);
   sgSheetClose();
   setSyncStatus('syncing');
@@ -18740,7 +18754,10 @@ async function stockPadAdd(pid, q) {
   setSyncStatus('ok');
   _sgLast = { screen: screen, pid: pid, q: q };
   sgRerender();
-  sgToast('✓ +' + sgFq(q) + ' ' + (p ? p.name : '') + ' au congélo');
+  // v20.350 — touche « pièces » : on dit la conversion (« +6,2 grilles (74 pièces) »)
+  const u = p ? sgUnit(screen, p) : null;
+  const unite = (pieces && u) ? ' ' + (q > 1 ? u.pl : u.nom) + ' (' + sgFq(pieces) + ' pièces)' : '';
+  sgToast('✓ +' + sgFq(q) + unite + ' ' + (p ? p.name : '') + ' au congélo');
 }
 async function stockPadUndo() {
   const l = _sgLast; if (!l) return;

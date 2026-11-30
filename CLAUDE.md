@@ -569,6 +569,22 @@ Règle : **tout ce qui entre au congélo tourier du Local se commande et se comp
 pièces s'affiche « 60 caisses ⚠️ à vérifier ». **Matin des Ventes** (fiches vendues ET commandées, ex. Chaussons) : la commande de la veille
 est multipliée par les pièces par caisse avant de pré-remplir (1 caisse → 80). Phil (05/11) : les menus tels qu'ils étaient lui plaisaient, pas de refonte. Test : spec 57. ⚠️ Fiche Cannelés `vv_can` : 170 par caisse d'un côté, caisse de 140 de l'autre, à trancher.
 
+**RÈGLE DES UNITÉS DU CONGÉLO TOURIER (Phil, 30/11/2026 : « c'est important de t'en rappeler ») — v20.350** :
+**un réassort boutique → Local se compte en contenants (caisse / grille / sac) ; une demande ou prévision du magasin pour sa journée
+se compte en pièces.** Le congélo tourier est en contenants. Seule exception : la Chouquette, vendue et stockée en grilles (prévis St-Av 3 = 3 grilles, v20.337).
+Diagnostic du 30/11 (recoupement des 10 photos nocturnes `db_backups` de `tourier_stock` avec chaque mouvement : rien ne se perd, tout s'additionne) :
+trois portes ne parlaient pas la même unité. (1) Tartelettes Pomme / Poires Amandines / Abricot Pistache portaient l'unité « grille » sur la fiche →
+la règle chouquette s'appliquait : 3 tartelettes de St-Av retiraient 3 grilles (36) par jour (Pomme à −48) → **unité « pièce » remise sur les 3 fiches**
+(données), le ❄️ divise à nouveau par 12. (2) Le menu 0-50 des boutiques n'avait pas d'unité pour les fiches à contenant sans « pièces par caisse »
+(nougat, croissant, cookies, cannelés, flans, brioches feuilletées) : Veigné a tapé « 15 » nougats le 17/11, le ✓ préparé a retiré 15 caisses →
+`reapproCmdEnCaisses(p, boutique)` = contenant + quantité, **et** (pièces par caisse **ou** Veigné / Tours avec supply `local`) ; St-Avertin reste en pièces.
+(3) Le ＋ du Stock Tourier ne proposait que des contenants : un tourier a tapé 74 Tartelettes Pomme (pièces) dans un stock en grilles →
+touches **10 / 20 / 50 / 100 pièces** converties (74 pièces → 6,2 grilles), « … Autre (grilles) » / « … Autre (pièces) », bandeau « +6,2 grilles (74 pièces) ».
+(4) Données remises (sauvegarde `data-backups/2026-11-30-stock-tourier-unites-avant.json`) : nougat −11,43 → 3,32 (ligne Veigné 15 → 0,25 caisse),
+＋ du 27/11 tap / tpo ÷ 12, `production_done.congelo_qty` de tap / tpo depuis le 01/11 ÷ 12, stocks tap 16 → 5,01 et tpo 17 → 13,35.
+Les touriers avaient **arrêté « 📋 Compter le congélo » début novembre** à cause des écarts : un comptage complet est à refaire après la mise en ligne.
+Tests : specs 56 et 57. Pros : une commande pro de tartelettes (40 tpo le 01/12) passe aussi par le ❄️ de Prod. Touriers, pièces ÷ 12.
+
 ## Workflow déploiement
 
 1. Modif faite dans Claude Code → diff revu → validé
