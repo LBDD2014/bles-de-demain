@@ -584,6 +584,10 @@ touches **10 / 20 / 50 / 100 pièces** converties (74 pièces → 6,2 grilles), 
 ＋ du 27/11 tap / tpo ÷ 12, `production_done.congelo_qty` de tap / tpo depuis le 01/11 ÷ 12, stocks tap 16 → 5,01 et tpo 17 → 13,35.
 Les touriers avaient **arrêté « 📋 Compter le congélo » début novembre** à cause des écarts : un comptage complet est à refaire après la mise en ligne.
 Tests : specs 56 et 57. Pros : une commande pro de tartelettes (40 tpo le 01/12) passe aussi par le ❄️ de Prod. Touriers, pièces ÷ 12.
+**v20.351 — chiffres pleins à l'écran** (Phil, 30/11 : « 3 caisses et non 3,01 ») : `sgFq` arrondit à l'entier partout sur les 3 écrans Stock
+(stock, fait / à faire, comptage, bandeaux) ; **la base garde les décimales** (le ❄️ continue de retirer 1,4 caisse pour 108 croissants).
+`sgFq1` (une décimale) reste pour les lignes de commande (« 0,5 caisse de 60 » à préparer, lignes pros). L'écart du comptage se calcule sur le chiffre affiché.
+Le bandeau du ＋ en pièces dit « +10 pièces Croissant au congélo ».
 
 ## Workflow déploiement
 

@@ -2962,7 +2962,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.350';
+const APP_VERSION  = 'v20.351';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -18540,7 +18540,10 @@ function sgProduct(pid) {
   return products.find(function(x) { return x.id === pid; })
     || ((typeof adminProducts !== 'undefined' && adminProducts) || []).find(function(x) { return x.id === pid; }) || null;
 }
-function sgFq(n) { const v = Number(n) || 0; return formatQty(Math.round(v * 10) / 10); }
+// v20.351 — Phil (30/11) : « je veux que tu comptes qu'en chiffres pleins, 3 caisses et non 3,01 » : la base garde les
+// décimales (le ❄️ retire 108 croissants = 1,4 caisse), l'écran arrondit à l'entier. Les lignes de commande gardent le ½ (sgFq1).
+function sgFq(n) { const v = Number(n) || 0; return formatQty(Math.round(v) || 0); }
+function sgFq1(n) { const v = Number(n) || 0; return formatQty(Math.round(v * 10) / 10); }
 // Le stock et la ligne de stock de chaque écran
 function sgStockRow(screen, pid) {
   if (screen === 'tourier') return tourierStockData[pid] || null;
@@ -18756,8 +18759,8 @@ async function stockPadAdd(pid, q, pieces) {
   sgRerender();
   // v20.350 — touche « pièces » : on dit la conversion (« +6,2 grilles (74 pièces) »)
   const u = p ? sgUnit(screen, p) : null;
-  const unite = (pieces && u) ? ' ' + (q > 1 ? u.pl : u.nom) + ' (' + sgFq(pieces) + ' pièces)' : '';
-  sgToast('✓ +' + sgFq(q) + unite + ' ' + (p ? p.name : '') + ' au congélo');
+  sgToast(pieces ? '✓ +' + formatQty(pieces) + ' pièces ' + (p ? p.name : '') + ' au congélo'
+    : '✓ +' + sgFq1(q) + (u && !u.piecesComptees ? ' ' + (q > 1 ? u.pl : u.nom) : '') + ' ' + (p ? p.name : '') + ' au congélo');
 }
 async function stockPadUndo() {
   const l = _sgLast; if (!l) return;
@@ -18905,8 +18908,8 @@ function sgComptageEcart(el) {
   const c = el.parentNode.querySelector('.sg-ec');
   const v = el.value.trim();
   if (v === '') { c.textContent = ''; return; }
-  const app = sgStockOf(sgScreen(), el.getAttribute('data-pid'));
-  const d = Math.round((parseQty(v) - app) * 10) / 10;
+  const app = Math.round(sgStockOf(sgScreen(), el.getAttribute('data-pid')));   // v20.351 — écart sur le chiffre affiché
+  const d = Math.round(parseQty(v) - app);
   c.textContent = d === 0 ? '✓' : (d > 0 ? '+' : '') + sgFq(d).replace(/^0$/, '0');
   if (d < 0) c.textContent = '−' + sgFq(-d);
   c.style.color = d === 0 ? 'var(--green)' : (Math.abs(d) > Math.abs(app) * 0.1 ? 'var(--red)' : 'var(--orange)');
@@ -19025,7 +19028,7 @@ function renderStock() {
       const p = products.find(function(x) { return x.id === r.product_id; }) || {};
       const qty = parseQty(r.commander); const done = !!r.prepared_at;
       html += '<div class="produit-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px' + (done ? ';opacity:0.55' : '') + '">';
-      html += '<div><div class="produit-name">' + (done ? '✓ ' : '') + escapeHtml(p.name || r.product_id) + ' ❄️</div><div class="produit-unit">' + sgFq(qty) + ' ' + escapeHtml(tourierUnitLabel(p)) + '</div></div>';
+      html += '<div><div class="produit-name">' + (done ? '✓ ' : '') + escapeHtml(p.name || r.product_id) + ' ❄️</div><div class="produit-unit">' + sgFq1(qty) + ' ' + escapeHtml(tourierUnitLabel(p)) + '</div></div>';
       if (done) html += '<span style="color:var(--green);font-weight:700;font-size:13px">✓ fait</span>';
       else html += '<button class="btn-gold-sm" onclick="prepareTourierLine(\'' + b[0] + '\', \'' + r.product_id + '\')">✓ préparé</button>';
       html += '</div>';
@@ -19594,7 +19597,7 @@ function renderStockBoulangerPro() {
       const mode = proTourneeMode(pro, 'local', proStockDate);
       const parti = (o.statut === 'livre');
       html += '<div class="l"><span><b>' + escapeHtml(ls[0].proName) + '</b><small>'
-        + ls.map(function(l) { return escapeHtml(l.productName) + ' ×' + sgFq(l.qty) + (l.prepared ? ' ✓' : ''); }).join(' · ') + '</small></span>'
+        + ls.map(function(l) { return escapeHtml(l.productName) + ' ×' + sgFq1(l.qty) + (l.prepared ? ' ✓' : ''); }).join(' · ') + '</small></span>'
         + (parti ? '<span class="ok">✓ parti</span>'
           : (mode === 'livreur' ? '<span class="att">🚚 à livrer</span>'
             : '<button class="btn-gold-sm" onclick="proStockMarquerParti(\'' + o.id + '\')">✓ parti</button>'))

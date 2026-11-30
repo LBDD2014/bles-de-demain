@@ -55,7 +55,7 @@ export const tests = [
       const row = (await txt(page, '.sg-row'))[0];
       assert(st === 12 && en.length === 1 && en[0].qty === 2 && en[0].screen === 'tourier', 'stock + production : ' + st + ' ' + JSON.stringify(en));
       assert(/\+2 aujourd'hui/.test(row) && /58 à faire/.test(row) && /2 \/ 60 ce mois/.test(row), 'ligne après ＋ : ' + row);
-      assert(/✓ \+2 Croissant au congélo/.test((await txt(page, '#sg-toast'))[0]), 'bandeau avec ↩️ Annuler');
+      assert(/✓ \+2 caisses Croissant au congélo/.test((await txt(page, '#sg-toast'))[0]), 'bandeau avec ↩️ Annuler');
       await page.evaluate(async () => { await stockPadUndo(); });
       const st2 = (await mock(page, 'tourier_stock'))[0].stock;
       const sum = (await mock(page, 'stock_entries')).reduce((s, e) => s + e.qty, 0);
@@ -64,7 +64,7 @@ export const tests = [
       await page.evaluate(async () => { await stockPadAdd('cro_reap', 0.13, 10); });
       const st3 = (await mock(page, 'tourier_stock'))[0].stock;
       assert(Math.abs(st3 - 10.13) < 0.001, 'stock après 10 pièces : ' + st3);
-      assert(/✓ \+0,1 caisse \(10 pièces\) Croissant au congélo/.test((await txt(page, '#sg-toast'))[0]), 'bandeau pièces : ' + (await txt(page, '#sg-toast'))[0]);
+      assert(/✓ \+10 pièces Croissant au congélo/.test((await txt(page, '#sg-toast'))[0]), 'bandeau pièces : ' + (await txt(page, '#sg-toast'))[0]);
       await page.close();
     },
   },
