@@ -1437,6 +1437,7 @@ background: var(--green); color: white; border-color: var(--green);
 .rj-pay { font-size:12px; color:var(--brown-mid); margin-top:2px; }
 .rj-note { font-weight:700; color:var(--orange); }
 .brother-switch { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px; color:var(--brown-mid); cursor:pointer; } .brother-switch input { width:20px; height:20px; margin:0; accent-color:var(--green); } .brother-switch small { color:var(--grey-light); }
+.brother-reglages { margin-top:8px; } .brother-reglages summary { cursor:pointer; font-size:13px; color:var(--brown-mid); list-style:none; display:flex; align-items:center; gap:6px; padding:4px 0; user-select:none; } .brother-reglages summary::-webkit-details-marker { display:none; } .brother-reglages summary::before { content:'▸'; color:var(--gold-dark); font-size:12px; } .brother-reglages[open] summary::before { content:'▾'; } .brother-reglages summary small { color:var(--grey-light); } .brother-reglages .brother-switch { margin-left:16px; }   /* v20.359 */
 .sp-status-undo { margin-left:6px; padding:6px 10px; border-radius:20px; border:1px solid #E0D8C8; background:#fff; color:var(--brown-mid); font-size:11.5px; font-weight:700; cursor:pointer; font-family:inherit; }
 .rj-act { display:flex; gap:6px; flex:0 0 auto; align-items:center; }
 /* v20.348 — compteur « contenants » (fenêtre 🖨 et lignes du récap) */
@@ -2981,7 +2982,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.358';
+const APP_VERSION  = 'v20.359';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21484,10 +21485,21 @@ function toggleBrotherBranchee(el) {
   try { localStorage.setItem('lbdd_brother', on ? '1' : '0'); } catch (e) {}
   showToast(on ? '🖨 Brother branchée : le ticket client sortira à chaque commande' : 'Brother débranchée : plus d\'impression automatique', 'sync');
 }
+// v20.359 — Phil (01/12) : « ça fait un peu fouillis, cache les connexions dans un petit menu déroulant » → un bloc repliable, fermé,
+// qui ne montre qu'un résumé de l'état. La ligne iPrint&Label (v20.354) n'est plus affichée : aucune app Brother n'accepte l'image partagée.
+let _brotherReglagesOuvert = false;
+function brotherEtatCourt() {
+  if (usbBrotherVoulu() && usbBrotherSupporte()) return '🔌 USB : ' + (_usbBrother ? (_usbBrother.productName || 'Brother') : 'autorisée') + (brotherBranchee() ? ' · ticket client auto' : '');
+  if (printModeApp()) return 'app Brother (partage)';
+  return 'fenêtre d\'impression' + (brotherBranchee() ? ' · ticket client auto' : '');
+}
 function brotherSwitchHtml() {
-  return '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> 🖨 Brother branchée sur cette tablette <small>(ticket client automatique à la commande)</small></label>'
-    + '<label class="brother-switch"><input type="checkbox" ' + (printModeApp() ? 'checked' : '') + ' onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother iPrint&amp;Label <small>(rouleau continu : coupe au bout du ticket ; décoché = fenêtre d\'impression)</small></label>'   // v20.354
-    + usbBrotherBlockHtml();   // v20.356
+  return '<details class="brother-reglages"' + (_brotherReglagesOuvert ? ' open' : '') + ' ontoggle="_brotherReglagesOuvert = this.open">'
+    + '<summary>🖨 Imprimante Brother <small>· ' + escapeHtml(brotherEtatCourt()) + '</small></summary>'
+    + '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> Ticket client automatique à chaque commande</label>'
+    + usbBrotherBlockHtml()   // v20.356
+    + (printModeApp() ? '<label class="brother-switch"><input type="checkbox" checked onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother (partage) <small>(décoché = fenêtre d\'impression)</small></label>' : '')
+    + '</details>';
 }
 function usbBrotherBlockHtml() {
   if (!usbBrotherSupporte()) return '';
@@ -21496,7 +21508,7 @@ function usbBrotherBlockHtml() {
       + ' <button class="btn-grey" style="padding:4px 10px" onclick="usbBrotherOublier()">Débrancher</button>'
       + ' <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" ' + (usbBrotherFlip() ? 'checked' : '') + ' onchange="toggleUsbMiroir(this)"> <small>↔ image inversée (si le ticket sort en miroir)</small></label></div>';
   }
-  return '<div class="brother-switch">🔌 Brother branchée par câble USB sur cette tablette ? <button class="btn-gold-sm" onclick="usbBrotherConnecter()">Connecter</button> <small>(tickets en direct, coupés au bout, sans fenêtre)</small></div>';
+  return '<div class="brother-switch">🔌 Brother branchée par câble USB ? <button class="btn-gold-sm" onclick="usbBrotherConnecter()">Connecter</button> <small>(tickets en direct, coupés au bout, sans fenêtre)</small></div>';
 }
 // v20.321 — qui prépare : le prénom réglé sur la tablette (le même que « commande prise par » au début du service)
 function ticketPreparateur() { return (typeof rememberedPerson === 'function' ? rememberedPerson() : '') || ''; }

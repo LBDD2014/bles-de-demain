@@ -353,7 +353,7 @@ export const tests = [
         localStorage.setItem('lbdd_print_mode', 'onglet');
         const onglet = printModeApp() === false;
         localStorage.removeItem('lbdd_print_mode');
-        return { avant, apres, w, nb: d.files.length, dims, modalOuvert, envoye, annule, secours, onglet, switchHtml: /iPrint&amp;Label/.test(brotherSwitchHtml()) };
+        return { avant, apres, w, nb: d.files.length, dims, modalOuvert, envoye, annule, secours, onglet, switchHtml: /<details class="brother-reglages"/.test(brotherSwitchHtml()) && /Imprimante Brother/.test(brotherSwitchHtml()) && (localStorage.setItem('lbdd_print_mode', 'app'), /app Brother \(partage\)/.test(brotherSwitchHtml())) };
       });
       assert(r.avant === false && r.apres === true && r.onglet && r.w === null, 'réglage par tablette (lbdd_print_mode), défaut hors Android = fenêtre, pas d\'onglet en mode image : ' + JSON.stringify({ avant: r.avant, apres: r.apres, onglet: r.onglet, w: r.w }));
       assert(r.nb === 2 && r.dims.every((x) => x.type === 'image/png' && x.w === 732 && x.h > 900 && x.h < 2400 && x.noirs > 5000), 'client + retrait = 2 PNG de 732 px de large (62 mm à 300 dpi), ~120-200 mm de haut, avec du noir dedans : ' + JSON.stringify(r.dims));
@@ -361,7 +361,7 @@ export const tests = [
       assert(r.modalOuvert && r.envoye, 'partage refusé sans geste → fenêtre « Envoyer à l\'app Brother », un appui = partage : ' + JSON.stringify({ m: r.modalOuvert, e: r.envoye }));
       assert(r.annule, 'feuille de partage fermée → rien');
       assert(r.secours, 'image impossible → secours par l\'onglet d\'impression');
-      assert(r.switchHtml, 'case « Tickets par l\'app Brother iPrint&Label » à côté de « Brother branchée »');
+      assert(r.switchHtml, 'réglages Brother dans un bloc repliable (v20.359) ; la ligne « app Brother (partage) » n\'apparaît que si elle est cochée');
       await page.close();
     },
   },
