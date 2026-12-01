@@ -413,20 +413,32 @@ export const tests = [
         for (let i = 0; i < 80 && fake.jobs.length < avant + 2; i++) await dodo(100);
         const nbJobs = fake.jobs.length - avant;
         const blocOn = usbBrotherBlockHtml();
+        // v20.358 — imprimante absente → fenêtre « Reconnecter » (pas de fenêtre d'impression toute seule) ; Reconnecter = geste → requestDevice → imprime
         devices = []; _usbBrother = null; window.__printed = [];
         await printOrderTickets('special', 's2', 'sac');
+        const modalUsb = () => document.getElementById('usb-brother-modal');
+        for (let i = 0; i < 80 && !(modalUsb() && modalUsb().classList.contains('show')); i++) await dodo(100);
+        const modalOuvert = !!modalUsb() && modalUsb().classList.contains('show') && /Reconnecter la Brother/.test(modalUsb().textContent) && window.__printed.length === 0;
+        const avantRec = fake.jobs.length;
+        await usbBrotherReconnecter();   // requestDevice (stub) rend la fausse imprimante
+        const reconnecte = fake.jobs.length === avantRec + 1 && !modalUsb().classList.contains('show') && _usbBrotherAttente === null;
+        devices = []; _usbBrother = null;
+        await printOrderTickets('special', 's2', 'sac');
+        for (let i = 0; i < 80 && !(modalUsb().classList.contains('show')); i++) await dodo(100);
+        usbBrotherFenetre();   // la vendeuse choisit la fenêtre d'impression (1 m)
         for (let i = 0; i < 80 && !window.__printed.length; i++) await dodo(100);
-        const secours = window.__printed.length === 1;
+        const secours = window.__printed.length === 1 && !modalUsb().classList.contains('show');
         usbBrotherOublier();
         const blocOff = usbBrotherBlockHtml();
         localStorage.removeItem('lbdd_usb_brother');
-        return { zeros, entete, iz, reste, ligneVide, pointGauche, pointMiroir, finOk, defautMiroir, ok, jobs, w, nbJobs, secours, blocOn: /Débrancher/.test(blocOn) && /QL-820NWB/.test(blocOn), blocOff: /Connecter/.test(blocOff) };
+        return { zeros, entete, iz, reste, ligneVide, pointGauche, pointMiroir, finOk, defautMiroir, ok, jobs, w, nbJobs, secours, modalOuvert, reconnecte, blocOn: /Débrancher/.test(blocOn) && /QL-820NWB/.test(blocOn), blocOff: /Connecter/.test(blocOff) };
       });
       assert(r.zeros && r.entete === '1b 40 1b 69 61 01' && r.iz === '1b 69 7a 86 0a 3e 00 02 00 00 00 00 00' && r.reste === '1b 69 4d 40 1b 69 41 01 1b 69 4b 08 1b 69 64', 'en-tête raster : init, mode raster, ESC i z continu 62 mm 2 lignes, coupe auto / chaque / fin, marge : ' + JSON.stringify([r.entete, r.iz, r.reste]));
       assert(r.ligneVide && r.pointGauche && r.pointMiroir && r.finOk && r.defautMiroir, 'lignes : 93 octets, point noir x=0 → bit 12 (octet 1, 0x08) en ordre naturel, miroir (défaut v20.357) → point 707 (octet 88, 0x10), 1A à la fin : ' + JSON.stringify({ v: r.ligneVide, g: r.pointGauche, m: r.pointMiroir, f: r.finOk, d: r.defautMiroir }));
       assert(r.ok && r.jobs.length === 2 && r.jobs.every((j) => j.h === j.lignes && j.h > 1200 && j.h < 2200 && j.noirs > 3000 && j.fin === 0x1A), 'client + retrait → 2 travaux, hauteur annoncée = lignes envoyées (~120-180 mm à 300 dpi), du noir, fin 1A : ' + JSON.stringify(r.jobs));
       assert(r.w === null && r.nbJobs === 2 && r.blocOn, 'routage USB : pas d\'onglet, 2 travaux via printOrderTickets, bloc « Débrancher » avec le nom : ' + JSON.stringify({ w: r.w, n: r.nbJobs, b: r.blocOn }));
-      assert(r.secours && r.blocOff, 'imprimante absente → fenêtre d\'impression ; bloc « Connecter » après Débrancher : ' + JSON.stringify({ s: r.secours, b: r.blocOff }));
+      assert(r.modalOuvert && r.reconnecte, 'imprimante absente → fenêtre « Reconnecter la Brother » (pas de fenêtre d\'impression seule), Reconnecter → autorisation → ticket imprimé : ' + JSON.stringify({ m: r.modalOuvert, r: r.reconnecte }));
+      assert(r.secours && r.blocOff, '« Imprimer par la fenêtre » → onglet d\'impression ; bloc « Connecter » après Débrancher : ' + JSON.stringify({ s: r.secours, b: r.blocOff }));
       await page.close();
     },
   },

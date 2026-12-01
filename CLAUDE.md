@@ -559,8 +559,10 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
      depuis v20.357). Cocher « 🖨 Brother branchée » si on veut le ticket client automatique à chaque commande.
   6. Une tablette par boutique au câble ; les autres tablettes retombent sur la fenêtre d'impression (plugin Brother, 1 m par ticket, format
      « 62mm x 1m » à choisir ; « 62mm x 100mm » = « Mauvais type de rouleau »).
-  Dépannage : « Brother USB introuvable » = câble / imprimante éteinte / adaptateur → rebrancher puis Connecter ; la fenêtre d'impression qui
-  s'ouvre = secours (imprimante pas vue en USB). Boutiques faites : **St-Avertin (01/12)** ; à faire : Veigné, Tours, Le Local. Partage refusé sans geste récent
+  Dépannage (**v20.358**) : Brother pas vue en USB (câble débranché / rebranché : Chrome redemande l'autorisation) → fenêtre
+  « 🔌 Brother USB pas trouvée » avec **« Reconnecter la Brother et imprimer »** (un appui = autorisation + impression, `usbBrotherReconnecter`)
+  ou « Imprimer par la fenêtre d'impression » (1 m, `usbBrotherFenetre`). Plus de bascule silencieuse vers la fenêtre (le 01/12 Phil a débranché,
+  réimprimé, et retrouvé « Mauvais type de rouleau » sans comprendre). Boutiques faites : **St-Avertin (01/12)** ; à faire : Veigné, Tours, Le Local. Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois

@@ -2981,7 +2981,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.357';
+const APP_VERSION  = 'v20.358';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21779,11 +21779,41 @@ if (usbBrotherSupporte()) {
     navigator.usb.addEventListener('disconnect', function(ev) { if (_usbBrother && ev.device === _usbBrother) { _usbBrother = null; if (usbBrotherVoulu()) showToast('Brother USB débranchée', 'error'); } });
   } catch (e) {}
 }
+// v20.358 — Brother pas trouvée (câble débranché puis rebranché : Chrome redemande l'autorisation) : on ne part plus tout seul dans la
+// fenêtre d'impression (plugin → 62 × 100 → « Mauvais type de rouleau », vu le 01/12). Une fenêtre propose de reconnecter en un appui.
+let _usbBrotherAttente = null;   // tickets en attente d'une reconnexion
 async function printLabelsUsb(labelsHtml) {
   let ok = false;
   try { ok = await usbBrotherImprimer(labelsHtml); }
-  catch (e) { showToast('Brother USB : ' + (e && e.message || e) + ' — impression par la fenêtre', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); return; }
-  if (!ok) { showToast('Brother USB introuvable (câble ? allumée ?) — impression par la fenêtre', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); }
+  catch (e) { showToast('Brother USB : ' + (e && e.message || e), 'error'); usbBrotherModal(labelsHtml, String(e && e.message || e)); return; }
+  if (!ok) usbBrotherModal(labelsHtml, '');
+}
+function usbBrotherModal(labelsHtml, erreur) {
+  _usbBrotherAttente = labelsHtml;
+  let el = document.getElementById('usb-brother-modal');
+  if (!el) { el = document.createElement('div'); el.id = 'usb-brother-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
+  el.innerHTML = '<div class="modal" style="max-width:440px"><div class="modal-title">🔌 Brother USB pas trouvée</div>'
+    + '<div class="modal-sub">' + (erreur ? escapeHtml(erreur) + '<br>' : '') + 'Câble branché des deux côtés, imprimante allumée ? Après un débranchement, Chrome redemande l\'autorisation : un appui suffit.</div>'
+    + '<button class="btn-gold" style="width:100%;padding:16px;font-size:16px" onclick="usbBrotherReconnecter()">🔌 Reconnecter la Brother et imprimer</button>'
+    + '<button class="btn-grey" style="width:100%;margin-top:10px;padding:12px" onclick="usbBrotherFenetre()">🖨 Imprimer par la fenêtre d\'impression <small>(1 m de papier, format 62mm x 1m)</small></button>'
+    + '<button class="btn-grey" style="width:100%;margin-top:10px;padding:12px" onclick="usbBrotherModalFermer()">Fermer</button></div>';
+  el.classList.add('show');
+}
+function usbBrotherModalFermer() { const el = document.getElementById('usb-brother-modal'); if (el) el.classList.remove('show'); _usbBrotherAttente = null; }
+async function usbBrotherReconnecter() {   // geste → Chrome peut redemander l'autorisation
+  const html = _usbBrotherAttente; if (!html) return;
+  const el = document.getElementById('usb-brother-modal'); if (el) el.classList.remove('show');
+  _usbBrother = null;
+  const dev = await usbBrotherTrouver(true);
+  if (!dev) { usbBrotherModal(html, 'Toujours rien en USB'); return; }
+  try { localStorage.setItem('lbdd_usb_brother', '1'); } catch (e) {}
+  try { await usbBrotherImprimer(html, dev); _usbBrotherAttente = null; }
+  catch (e) { usbBrotherModal(html, String(e && e.message || e)); }
+}
+function usbBrotherFenetre() {
+  const html = _usbBrotherAttente; usbBrotherModalFermer(); if (!html) return;
+  showToast('Dans la fenêtre d\'impression : Brother, format « 62mm x 1m »', 'sync');
+  _printDocument(html, LABEL_PAGE_RULE);
 }
 let _ticketsPartage = null;   // fichiers prêts, en attente d'un appui (feuille de partage refusée sans geste récent)
 async function partageTickets(files) {
