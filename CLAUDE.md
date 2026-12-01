@@ -589,6 +589,18 @@ Tests : specs 56 et 57. Pros : une commande pro de tartelettes (40 tpo le 01/12)
 `sgFq1` (une décimale) reste pour les lignes de commande (« 0,5 caisse de 60 » à préparer, lignes pros). L'écart du comptage se calcule sur le chiffre affiché.
 Le bandeau du ＋ en pièces dit « +10 pièces Croissant au congélo ».
 
+**BackOffice → « 💶 Pros » — mises en compte du mois (v20.352, 01/12/2026)** : Phil : « j'ai eu un souci de caisse pour facturer et des jours
+où mon livreur n'a pas pu mettre en compte ; j'ai besoin d'un visuel et d'une déduction des produits mis en compte pour le mois pour rectifier
+la caisse ». Onglet BackOffice (PIN) `mec_admin` : un mois (◀ ▶), les commandes pros **hors annulées, brouillons et internes**, par site qui prépare
+(`boutique_source` : Local = livreur, Tours, Veigné). Tuiles « N pas mises en compte sur M » par site, filtres site × état (pas mis en compte /
+déjà / tout), **calendrier du mois** (vert tout en compte, rouge rien, orange en partie, un appui ouvre le jour), **total par produit** du filtre
+(= la déduction à rentrer en caisse ; colis via `proPackOf` ; € seulement sur les lignes qui ont un `prix_applique`, presque toutes vides en nov. :
+pas de total € fiable), détail jour par jour en cartes avec le **bouton 💶** (`proMiseEnCompteBtnHtml` / `toggleProMiseEnCompte`, qui cherche
+aussi dans `mecData`) : une mise en compte faite ici est signée `mise_en_compte_by = 'backoffice'` → « 🔧 rattrapée en BackOffice ». CSV
+(`mecCsvText`). Rappel orange sur novembre 2026 : avant le 10/11 le bouton 💶 n'enregistrait rien (migration v20.293 lancée le 09/11).
+Constat du 01/12 sur novembre : 389 commandes, 170 sans 💶 (Local 102/168 dont les 19-21 et 24/11 ; Tours 29/179 ; Veigné 39/42, Veigné
+n'utilise pas le bouton). Lecture paginée (`oublisFetchAll`). Pas de SQL. Test : spec 62.
+
 ## Workflow déploiement
 
 1. Modif faite dans Claude Code → diff revu → validé

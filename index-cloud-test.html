@@ -2158,6 +2158,23 @@ font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
 /* v20.293 — 💶 Mise en compte (passée en caisse) */
 .pro-compte-btn { margin-top: 8px; padding: 9px 14px; border-radius: 10px; border: 1.5px solid var(--gold-dark); background: #fff; color: var(--gold-dark); font-weight: 700; font-size: 13px; cursor: pointer; }
 .pro-compte-btn.fait { background: var(--green); border-color: var(--green); color: #fff; }
+/* v20.352 — BackOffice → 💶 Pros : mises en compte du mois */
+.mec-tuiles .mec-tuile { cursor: pointer; }
+.mec-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 12px 6px; }
+.mec-dow { text-align: center; font-size: 10px; color: #999; text-transform: uppercase; letter-spacing: .05em; }
+.mec-day { min-height: 46px; border-radius: 8px; padding: 4px 6px; background: #efeae0; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; }
+.mec-day.vide { opacity: .45; } .mec-day.ok { background: #e3eee6; cursor: pointer; } .mec-day.ko { background: #f6e0e0; cursor: pointer; } .mec-day.mix { background: #f8e7d6; cursor: pointer; }
+.mec-day .mec-n { font-weight: 700; } .mec-day .mec-c { font-size: 11px; white-space: nowrap; }
+.mec-jour { margin: 0 12px 10px; }
+.mec-jour-tete { padding: 8px 10px; background: #F6F1E4; border-radius: 8px; cursor: pointer; }
+.mec-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 8px; }
+.mec-carte { background: #fff; border: 1px solid #e4d9c4; border-left-width: 5px; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.mec-carte.ko { border-left-color: var(--red); } .mec-carte.ok { border-left-color: var(--green); }
+.mec-carte-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.mec-site { margin-left: auto; font-size: 11px; color: #999; }
+.mec-meta { font-size: 12px; color: #777; margin: 4px 0 6px; }
+.mec-lignes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.mec-lignes li { display: flex; justify-content: space-between; gap: 10px; } .mec-q { white-space: nowrap; font-weight: 600; }
 /* v20.303 — 📑 Dupliquer une commande pro */
 .pro-dup-btn { margin: 8px 0 0 8px; padding: 9px 14px; border-radius: 10px; border: 1.5px solid #E0D8C8; background: #fff; color: var(--brown); font-weight: 700; font-size: 13px; cursor: pointer; }
 .pro-dup-banner { background: #FBF6EA; border-left: 4px solid var(--gold); }
@@ -2962,7 +2979,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.351';
+const APP_VERSION  = 'v20.352';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3210,6 +3227,7 @@ const NAV_ITEMS = {
     { id: 'catégories', lbl: 'Catég.' },
     { id: 'valorisation', lbl: 'Valo.' },
     { id: 'pieces_boutiques', lbl: 'Pièces' },   // v20.344 — commandé / vendu par boutique et par produit (Phil seul)
+    { id: 'mec_admin', lbl: '💶 Pros' },   // v20.352 — mises en compte pros du mois (rattrapage caisse)
     { id: 'equipe', lbl: 'Équipe' },   // v20.199 — dotations vêtements de travail
     { id: 'pros', lbl: 'Pros' },
     { id: 'fetes_admin', lbl: 'Fêtes' }, // v20.222 — onglet éphémère (Noël, Galettes…)
@@ -4530,6 +4548,9 @@ renderValorisation();
 } else if (v === 'pieces_boutiques') {   // v20.344
 await loadPiecesBoutiques();
 renderPiecesBoutiques();
+} else if (v === 'mec_admin') {   // v20.352
+await loadMisesEnCompte();
+renderMisesEnCompte();
 } else if (v === 'pros') {
 // v21.0 — Pros : CRUD client professionnel
 await loadAdminPros();
@@ -12815,7 +12836,8 @@ function proMiseEnCompteBtnHtml(o) {
 }
 async function toggleProMiseEnCompte(orderId) {
   // v20.294 — aussi depuis l'écran du livreur (c'est lui qui met en compte les commandes du Local)
-  const o = proOrdersData.find(function(x) { return x.id === orderId; }) || livreurProOrders.find(function(x) { return x.id === orderId; });
+  const o = proOrdersData.find(function(x) { return x.id === orderId; }) || livreurProOrders.find(function(x) { return x.id === orderId; })
+    || ((mecData && mecData.rows) || []).find(function(x) { return x.id === orderId; });   // v20.352 — onglet BackOffice 💶 Pros
   if (!o) return;
   const fait = proEnCompte(o);
   if (fait && !confirm('Annuler la mise en compte de cette commande ?')) return;
@@ -12825,8 +12847,10 @@ async function toggleProMiseEnCompte(orderId) {
   if (error || !data || !data.length) { setSyncStatus('error'); showToast(error ? error.message : 'Modif bloquée par Supabase (RLS).', 'error'); return; }
   setSyncStatus('ok');
   Object.assign(o, row);
-  livreurProOrders.concat(proOrdersData).forEach(function(x) { if (x.id === orderId) Object.assign(x, row); });
-  if (isLivreurMode) { renderLivraison(); livreurProsEnComptePopup(false); } else renderProOrders();   // v20.294
+  livreurProOrders.concat(proOrdersData, (mecData && mecData.rows) || []).forEach(function(x) { if (x.id === orderId) Object.assign(x, row); });
+  if (isLivreurMode) { renderLivraison(); livreurProsEnComptePopup(false); }
+  else if (currentVue === 'mec_admin') renderMisesEnCompte();   // v20.352 — rattrapage depuis le BackOffice
+  else renderProOrders();   // v20.294
   showToast(fait ? 'Mise en compte annulée' : 'Mise en compte ✓', 'sync');
   refreshOublis(true);   // la commande sort du bandeau des oublis tout de suite
 }
@@ -17349,6 +17373,152 @@ function exportPiecesBoutiquesCSV() {
   const a = document.createElement('a'); a.href = url; a.download = 'pieces-par-boutique-' + pbYM + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
 }
+
+// ===== v20.352 — 💶 Mises en compte du mois (BackOffice, Phil, 01/12/2026 : « j'ai eu un souci de caisse pour facturer
+// et des jours où mon livreur n'a pas pu mettre en compte ; j'ai besoin d'un visuel et d'une déduction des produits mis en
+// compte pour le mois pour rectifier la caisse »). Un mois : les commandes pros (hors annulées, brouillons et internes),
+// par site qui prépare, mises en compte ou pas. Calendrier du mois, total par produit (la « déduction » à rentrer en caisse),
+// détail jour par jour avec le bouton 💶 : une mise en compte faite ici est signée `backoffice` (« rattrapée en BackOffice »).
+// Avant le 10/11/2026 rien ne pouvait s'enregistrer (migration v20.293 lancée le 09/11) : rappel affiché sur ce mois-là.
+const MEC_SITES = [['local', 'Le Local (livreur)'], ['tours', 'Tours'], ['veigne', 'Veigné']];
+let mecYM = null, mecSite = 'all', mecEtat = 'ko', mecData = null, mecOpen = {};
+function mecChangeMonth(delta) {
+  const y = parseInt(mecYM.slice(0, 4), 10), m = parseInt(mecYM.slice(5, 7), 10);
+  const d = new Date(y, m - 1 + delta, 1); mecYM = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  mecOpen = {}; loadMisesEnCompte().then(renderMisesEnCompte);
+}
+function mecSetSite(s) { mecSite = s; renderMisesEnCompte(); }
+function mecSetEtat(e) { mecEtat = e; renderMisesEnCompte(); }
+function mecToggleDay(d) { mecOpen[d] = !mecOpen[d]; renderMisesEnCompte(); }
+function mecVoirJour(d) { mecOpen[d] = true; renderMisesEnCompte(); const el = document.getElementById('mec-j-' + d); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
+async function loadMisesEnCompte() {
+  if (!mecYM) mecYM = todayISO().slice(0, 7);
+  const d0 = mecYM + '-01', ld = new Date(mecYM + '-01T12:00'); ld.setMonth(ld.getMonth() + 1); ld.setDate(0);
+  const d1 = ld.getFullYear() + '-' + String(ld.getMonth() + 1).padStart(2, '0') + '-' + String(ld.getDate()).padStart(2, '0');
+  if (!adminProducts || !adminProducts.length) { try { await loadAdminProducts(); } catch (e) {} }
+  if (!adminPros || !adminPros.length) { try { await loadAdminPros(); } catch (e) {} }
+  const r = await oublisFetchAll(function(a, b) { return supa.from('pro_orders').select('*, pro_order_items(*)').eq('tenant_id', TENANT_ID).gte('date_livraison', d0).lte('date_livraison', d1).neq('statut', 'annule').order('date_livraison').range(a, b); });
+  const rows = (r.data || []).filter(function(o) { return o.statut !== 'brouillon' && !proIdInterne(o.pro_id); });
+  mecData = { rows: rows, d0: d0, d1: d1, erreur: r.error ? r.error.message : null };
+}
+function mecProNom(o) { const p = (adminPros || []).find(function(x) { return x.id === o.pro_id; }); return (p && p.nom) || o.pro_id; }
+function mecPro(o) { return (adminPros || []).find(function(x) { return x.id === o.pro_id; }); }
+function mecProduit(pid) { return ((adminProducts && adminProducts.length) ? adminProducts : products).find(function(p) { return p.id === pid; }); }
+// filtre site × état ; état : 'ko' = pas mis en compte, 'ok' = déjà, 'all'
+function mecRows() {
+  return (mecData && mecData.rows || []).filter(function(o) {
+    if (mecSite !== 'all' && (o.boutique_source || '') !== mecSite) return false;
+    return mecEtat === 'all' || (mecEtat === 'ok' ? proEnCompte(o) : !proEnCompte(o));
+  });
+}
+function mecEtatLbl() { return mecEtat === 'ko' ? 'pas mises en compte' : (mecEtat === 'ok' ? 'déjà mises en compte' : 'toutes'); }
+function mecSiteLbl() { const s = MEC_SITES.find(function(x) { return x[0] === mecSite; }); return s ? s[1] : 'tous les sites'; }
+// total par produit : { pid: { nom, q, cmd, eur, sans, pack, pu } } trié par quantité
+function mecParProduit(rows) {
+  const agg = {};
+  rows.forEach(function(o) { (o.pro_order_items || []).forEach(function(i) {
+    const q = Number(i.qty) || 0; if (!q) return;
+    const p = mecProduit(i.product_id); const pack = proPackOf(p);
+    const a = agg[i.product_id] = agg[i.product_id] || { nom: (p && p.name) || i.product_id, q: 0, cmd: 0, eur: 0, sans: 0, pack: pack, pu: pack ? (p.conditioning_unit || 'colis') : '' };
+    a.q += q; a.cmd++;
+    if (i.prix_applique == null || i.prix_applique === '') a.sans++; else a.eur += q * Number(i.prix_applique);
+  }); });
+  return Object.keys(agg).map(function(k) { return agg[k]; }).sort(function(a, b) { return b.q - a.q || a.nom.localeCompare(b.nom, 'fr'); });
+}
+function mecQte(q, pack, pu) { return formatQty(q) + (pack ? ' <span style="color:#999;font-size:11px">(' + formatQty(Math.round(q / pack * 100) / 100) + ' ' + escapeHtml(pu) + (q / pack > 1 ? 's' : '') + ')</span>' : ''); }
+function mecEur(v) { return (Math.round(v * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+function mecJourLbl(d) { const x = new Date(d + 'T12:00'); return x.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); }
+function renderMisesEnCompte() {
+  const mc = document.getElementById('main-content');
+  const all = (mecData && mecData.rows) || [];
+  const rows = mecRows();
+  let html = '<div class="date-bar"><button class="date-nav" onclick="mecChangeMonth(-1)">←</button>'
+    + '<div class="date-title">💶 Mises en compte pros · <strong style="text-transform:capitalize">' + escapeHtml(pbMoisLbl(mecYM)) + '</strong><div class="date-sub">Commandes pros passées en caisse ou pas, par site qui prépare</div></div>'
+    + '<button class="date-nav" onclick="mecChangeMonth(1)">→</button></div>';
+  html += '<div class="pro-form-hint" style="margin:0 12px 8px">« Pas mis en compte » = personne n\'a appuyé sur 💶 dans l\'app : à rentrer en caisse. Sans les commandes annulées, les brouillons ni les commandes internes. Un 💶 appuyé ici est marqué « rattrapée en BackOffice ».'
+    + (mecYM === '2026-11' ? '<br><span style="color:var(--orange)">⚠️ Avant le 10 novembre 2026, le bouton 💶 n\'enregistrait rien (migration lancée le 9/11) : ces jours sont rouges même si la caisse a été faite, vérifie au ticket.</span>' : '')
+    + (mecData && mecData.erreur ? '<br><span style="color:var(--red)">Erreur de lecture : ' + escapeHtml(mecData.erreur) + '</span>' : '') + '</div>';
+  // tuiles par site
+  html += '<div class="prod-kpi-bar mec-tuiles">';
+  MEC_SITES.forEach(function(s) {
+    const li = all.filter(function(o) { return (o.boutique_source || '') === s[0]; });
+    const ko = li.filter(function(o) { return !proEnCompte(o); }).length;
+    html += '<div class="prod-kpi mec-tuile" onclick="mecSetSite(\'' + s[0] + '\')"><div class="prod-kpi-val" style="color:' + (ko ? 'var(--red)' : 'var(--green)') + '">' + ko + '</div><div class="prod-kpi-lbl">' + escapeHtml(s[1]) + '<br>pas mise' + (ko > 1 ? 's' : '') + ' en compte sur ' + li.length + '</div></div>';
+  });
+  html += '</div>';
+  // filtres
+  html += '<div class="pro-recap-vues" style="padding:0 12px;flex-wrap:wrap"><button class="tour-btn' + (mecSite === 'all' ? ' active' : '') + '" onclick="mecSetSite(\'all\')">Tous les sites</button>';
+  MEC_SITES.forEach(function(s) { html += '<button class="tour-btn' + (mecSite === s[0] ? ' active' : '') + '" onclick="mecSetSite(\'' + s[0] + '\')">' + escapeHtml(s[1]) + '</button>'; });
+  html += '</div><div class="pro-recap-vues" style="padding:0 12px;flex-wrap:wrap"><button class="tour-btn' + (mecEtat === 'ko' ? ' active' : '') + '" onclick="mecSetEtat(\'ko\')">Pas mis en compte</button>'
+    + '<button class="tour-btn' + (mecEtat === 'ok' ? ' active' : '') + '" onclick="mecSetEtat(\'ok\')">Déjà mis en compte</button>'
+    + '<button class="tour-btn' + (mecEtat === 'all' ? ' active' : '') + '" onclick="mecSetEtat(\'all\')">Tout</button>'
+    + '<button class="btn-gold-sm" style="margin-left:auto" onclick="exportMisesEnCompteCSV()">📥 CSV</button></div>';
+  // calendrier du mois (site choisi, tous états) : vert = tout en compte, rouge = rien, orange = en partie
+  const parJour = {};
+  all.forEach(function(o) { if (mecSite !== 'all' && (o.boutique_source || '') !== mecSite) return; const j = parJour[o.date_livraison] = parJour[o.date_livraison] || { ok: 0, n: 0 }; j.n++; if (proEnCompte(o)) j.ok++; });
+  const prem = new Date(mecYM + '-01T12:00'), nbJ = new Date(prem.getFullYear(), prem.getMonth() + 1, 0).getDate(), decal = (prem.getDay() + 6) % 7;
+  html += '<div class="mec-cal">' + ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map(function(d) { return '<div class="mec-dow">' + d + '</div>'; }).join('');
+  for (let i = 0; i < decal; i++) html += '<div></div>';
+  for (let d = 1; d <= nbJ; d++) {
+    const iso = mecYM + '-' + String(d).padStart(2, '0'), j = parJour[iso];
+    const cls = !j ? 'vide' : (j.ok === j.n ? 'ok' : (j.ok === 0 ? 'ko' : 'mix'));
+    html += '<div class="mec-day ' + cls + '"' + (j ? ' onclick="mecVoirJour(\'' + iso + '\')"' : '') + '><span class="mec-n">' + d + '</span><span class="mec-c">' + (j ? j.ok + ' / ' + j.n : '–') + '</span></div>';
+  }
+  html += '</div><div class="pro-form-hint" style="margin:0 12px 10px;font-size:11px">Chaque jour : mises en compte / commandes. Un appui ouvre le jour.</div>';
+  // total par produit
+  const prods = mecParProduit(rows); let eur = 0, sans = 0; prods.forEach(function(a) { eur += a.eur; sans += a.sans; });
+  html += '<div class="prod-cat-title">📦 Total par produit — ' + escapeHtml(mecSiteLbl()) + ', commandes ' + mecEtatLbl() + '</div>'
+    + '<div class="pro-form-hint" style="margin:0 12px 8px">' + rows.length + ' commande' + (rows.length > 1 ? 's' : '') + ' · ' + prods.length + ' produit' + (prods.length > 1 ? 's' : '')
+    + (sans ? ' · ' + sans + ' ligne' + (sans > 1 ? 's' : '') + ' sans prix dans l\'app : le total en € est partiel.' : '') + '</div>';
+  html += '<div style="overflow-x:auto;padding:0 12px 16px"><table class="recap-table pro-recap-table mec-prod-table"><thead><tr><th>Produit</th><th style="text-align:right">Quantité</th><th style="text-align:right">Commandes</th><th style="text-align:right">€ (lignes avec prix)</th></tr></thead><tbody>';
+  if (!prods.length) html += '<tr><td colspan="4" class="empty-state">Aucune commande pour ce choix.</td></tr>';
+  prods.forEach(function(a) { html += '<tr><td>' + escapeHtml(a.nom) + '</td><td style="text-align:right">' + mecQte(a.q, a.pack, a.pu) + '</td><td style="text-align:right">' + a.cmd + '</td><td style="text-align:right">' + (a.eur ? mecEur(a.eur) : '–') + (a.sans ? ' <span style="color:#999;font-size:11px">(' + a.sans + ' sans prix)</span>' : '') + '</td></tr>'; });
+  html += '</tbody>' + (prods.length ? '<tfoot><tr><td>Total</td><td></td><td style="text-align:right">' + rows.length + '</td><td style="text-align:right">' + (eur ? mecEur(eur) : '–') + '</td></tr></tfoot>' : '') + '</table></div>';
+  // détail jour par jour
+  const jours = {}; rows.forEach(function(o) { (jours[o.date_livraison] = jours[o.date_livraison] || []).push(o); });
+  const keys = Object.keys(jours).sort();
+  html += '<div class="prod-cat-title">🗓 Détail des commandes ' + mecEtatLbl() + '</div>';
+  if (!keys.length) html += '<div class="prod-empty">Aucune commande pour ce choix.</div>';
+  keys.forEach(function(d) {
+    const li = jours[d].sort(function(a, b) { return (a.boutique_source || '').localeCompare(b.boutique_source || '') || mecProNom(a).localeCompare(mecProNom(b), 'fr'); });
+    const open = mecOpen[d] !== false && (mecOpen[d] || keys.length <= 8);
+    html += '<div class="mec-jour" id="mec-j-' + d + '"><div class="mec-jour-tete" onclick="mecToggleDay(\'' + d + '\')"><span style="color:var(--gold-dark);font-size:11px;margin-right:4px">' + (open ? '▼' : '▶') + '</span><strong>' + escapeHtml(mecJourLbl(d)) + '</strong> <span style="color:#999;font-size:12px">' + li.length + ' commande' + (li.length > 1 ? 's' : '') + '</span></div>';
+    if (open) {
+      html += '<div class="mec-cartes">';
+      li.forEach(function(o) {
+        const fait = proEnCompte(o); const pro = mecPro(o);
+        html += '<div class="mec-carte' + (fait ? ' ok' : ' ko') + '"><div class="mec-carte-tete"><span class="pro-order-name">' + escapeHtml(mecProNom(o)) + '</span>' + proCreneauBadge(o, pro) + '<span class="mec-site">' + escapeHtml(BOUTIQUE_NAMES[o.boutique_source] || o.boutique_source || '?') + '</span></div>'
+          + '<div class="mec-meta">' + (o.statut === 'livre' ? '✓ livraison cochée' : 'livraison pas cochée dans l\'app')
+          + (fait && o.mise_en_compte_by === 'backoffice' ? ' · 🔧 rattrapée en BackOffice' : '') + '</div><ul class="mec-lignes">';
+        (o.pro_order_items || []).forEach(function(i) {
+          const q = Number(i.qty) || 0; if (!q) return; const p = mecProduit(i.product_id); const pack = proPackOf(p);
+          html += '<li><span>' + escapeHtml((p && p.name) || i.product_id) + '</span><span class="mec-q">' + mecQte(q, pack, pack ? (p.conditioning_unit || 'colis') : '') + (i.prix_applique != null && i.prix_applique !== '' ? ' <span style="color:#999;font-size:11px">× ' + mecEur(Number(i.prix_applique)) + '</span>' : '') + '</span></li>';
+        });
+        html += '</ul>' + proMiseEnCompteBtnHtml(o) + '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '<div style="height:20px"></div>';
+  mc.innerHTML = html;
+}
+function mecCsvText() {
+  const rows = mecRows().slice().sort(function(a, b) { return a.date_livraison.localeCompare(b.date_livraison) || (a.boutique_source || '').localeCompare(b.boutique_source || '') || mecProNom(a).localeCompare(mecProNom(b), 'fr'); });
+  let csv = '﻿' + 'Jour;Site;Pro;Mis en compte;Par;Livraison cochée;Produit;Quantité;Prix appliqué\n';
+  const cell = function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+  rows.forEach(function(o) { (o.pro_order_items || []).forEach(function(i) {
+    const q = Number(i.qty) || 0; if (!q) return; const p = mecProduit(i.product_id);
+    csv += [cell(o.date_livraison), cell(BOUTIQUE_NAMES[o.boutique_source] || o.boutique_source), cell(mecProNom(o)), cell(proEnCompte(o) ? 'oui' : 'non'), cell(o.mise_en_compte_by || ''), cell(o.statut === 'livre' ? 'oui' : 'non'), cell((p && p.name) || i.product_id), String(q).replace('.', ','), i.prix_applique == null || i.prix_applique === '' ? '' : String(i.prix_applique).replace('.', ',')].join(';') + '\n';
+  }); });
+  return csv;
+}
+function exportMisesEnCompteCSV() {
+  const blob = new Blob([mecCsvText()], { type: 'text/csv;charset=utf-8' }); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'mises-en-compte-pros-' + mecYM + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+}
+
 
 function renderValorisation() {
   const mc = document.getElementById('main-content');
