@@ -11,7 +11,7 @@
     --ink:#2E3044; --ink-soft:#66646E; --line:#E7DDC7;
     --gold:#CEAB52; --gold-dark:#8B6914;
     --warn-bg:#F7E3E0; --warn:#B83232;
-    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914;
+    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044;
     --shadow:0 1px 2px rgba(46,48,68,.05), 0 8px 22px rgba(46,48,68,.07);
   }
   @media (prefers-color-scheme:dark){
@@ -20,7 +20,7 @@
       --ink:#F3EEE2; --ink-soft:#AEA99D; --line:#3D3F4D;
       --gold:#E8D5A3; --gold-dark:#E8D5A3;
       --warn-bg:#3A2723; --warn:#E58A7E;
-      --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3;
+      --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6;
       --shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.30);
     }
   }
@@ -29,7 +29,7 @@
     --ink:#2E3044; --ink-soft:#66646E; --line:#E7DDC7;
     --gold:#CEAB52; --gold-dark:#8B6914;
     --warn-bg:#F7E3E0; --warn:#B83232;
-    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914;
+    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044;
     --shadow:0 1px 2px rgba(46,48,68,.05), 0 8px 22px rgba(46,48,68,.07);
   }
   :root[data-theme="dark"]{
@@ -37,7 +37,7 @@
     --ink:#F3EEE2; --ink-soft:#AEA99D; --line:#3D3F4D;
     --gold:#E8D5A3; --gold-dark:#E8D5A3;
     --warn-bg:#3A2723; --warn:#E58A7E;
-    --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3;
+    --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6;
     --shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.30);
   }
 
@@ -165,6 +165,7 @@
     <button class="role-btn" data-role="tourier"   role="tab" aria-selected="false" aria-controls="p-tourier"><span class="rico">🥐</span>Tourier</button>
     <button class="role-btn" data-role="patissier" role="tab" aria-selected="false" aria-controls="p-patissier"><span class="rico">🍰</span>Pâtissier</button>
     <button class="role-btn" data-role="inventaire" role="tab" aria-selected="false" aria-controls="p-inventaire"><span class="rico">📋</span>Inventaire</button>
+    <button class="role-btn" data-role="brother" role="tab" aria-selected="false" aria-controls="p-brother"><span class="rico">🖨</span>Brother</button>
   </div>
 
   <!-- VENDEUR -->
@@ -285,6 +286,50 @@
     </div>
   </section>
 
+
+  <!-- BROTHER EN USB (v20.357 — tickets retrait / client coupés au bout, par câble ; validé à St-Avertin le 01/12/2026) -->
+  <section class="panel" id="p-brother" style="--role:var(--brother)">
+    <div class="card">
+      <div class="p-head"><span class="p-emoji">🖨</span><h2 class="p-title">Brancher l'imprimante à tickets (Brother)</h2></div>
+      <span class="p-where">📱 App principale → ta boutique → onglet <b>Spéciales</b> (ou <b>Noël</b> pendant les fêtes)</span>
+
+      <p class="lbl-mini">Pourquoi un câble</p>
+      <p style="margin:6px 0 0">Par le Wi-Fi, la tablette ne sait sortir que des bandes <b>d'un mètre</b> par ticket. Reliée à l'imprimante par un <b>câble USB</b>, l'app lui envoie le ticket elle-même : <b>un appui, le ticket sort coupé juste au bout</b>, rien d'autre à l'écran.</p>
+
+      <p class="lbl-mini">Il te faut</p>
+      <ul class="pieges" style="margin-top:8px">
+        <li><span class="x" style="color:var(--role)">✓</span><span>Un <b>câble USB A → USB B</b> (le bout carré va dans l'imprimante, à l'arrière).</span></li>
+        <li><span class="x" style="color:var(--role)">✓</span><span>Un <b>adaptateur USB-C</b> pour la tablette (USB-A femelle → USB-C). Un adaptateur simple <b>ne recharge pas</b> la tablette pendant qu'il est branché : pour la laisser à poste toute la journée, prends un <b>hub USB-C avec prise d'alimentation</b> et branche le chargeur dessus.</span></li>
+      </ul>
+
+      <p class="lbl-mini">Comment, une seule fois par tablette</p>
+      <ol class="steps">
+        <li><span class="st-t">Branche le câble : imprimante allumée, rouleau 62 mm en place</span><span class="st-d">Si Android demande « Ouvrir Brother Print Service Plugin ? », réponds <b>Non</b> (coche « ne plus demander » si c'est proposé).</span></li>
+        <li><span class="st-t">Dans l'app : onglet <span class="tab">Spéciales</span> (ou <span class="tab">🎄 Noël</span>), sous « Récap du jour »</span><span class="st-d">Tu y trouves les lignes de réglage de la Brother.</span></li>
+        <li><span class="st-t">Ligne « 🔌 Brother branchée par câble USB sur cette tablette ? » → <b>Connecter</b></span><span class="st-d">Chrome ouvre une petite fenêtre : choisis <b>QL-820NWB</b> et valide. C'est mémorisé, on ne le refait plus.</span></li>
+        <li><span class="st-t">Teste : 🖨 sur une commande → <b>🏷️ Ticket retrait</b></span><span class="st-d">Le ticket sort tout de suite, coupé au bout. Il doit se lire à l'endroit : s'il sort <b>en miroir</b>, coche « ↔ image inversée » sur la même ligne et réimprime.</span></li>
+        <li><span class="st-t">Coche aussi « 🖨 Brother branchée sur cette tablette » si tu veux le ticket client à chaque commande</span><span class="st-d">Sinon le ticket client reste disponible avec le bouton 🖨, quand un client le demande.</span></li>
+      </ol>
+
+      <p class="lbl-mini">Au quotidien</p>
+      <ol class="steps">
+        <li><span class="st-t">Le matin : <span class="tab">📋 Récap du jour</span> → 🏷️ sur chaque commande, ou <b>« Tous les tickets retrait »</b></span><span class="st-d">Un ticket par contenant (boîte, sac) : règle le nombre avec − et + avant d'imprimer.</span></li>
+        <li><span class="st-t">Un client veut son ticket ? 🖨 sur la commande → <b>🎫 Ticket client</b></span><span class="st-d">Avec le paiement, le téléphone et l'adresse de la boutique.</span></li>
+      </ol>
+
+      <p class="lbl-mini">Ça ne sort pas ?</p>
+      <ul class="pieges">
+        <li><span class="x">✕</span><span>« Brother USB introuvable » → câble mal enfoncé, imprimante éteinte, ou adaptateur débranché. Rebranche, puis <b>Connecter</b> à nouveau.</span></li>
+        <li><span class="x">✕</span><span>L'app ouvre la <b>fenêtre d'impression</b> au lieu d'imprimer : c'est le secours quand la Brother n'est pas vue en USB. Ne choisis pas « 62mm x 100mm » (refusé par le rouleau) ; vérifie le câble et recommence.</span></li>
+        <li><span class="x">✕</span><span>Le ticket sort <b>en miroir</b> → case « ↔ image inversée », sur la ligne Brother USB.</span></li>
+        <li><span class="x">✕</span><span>L'imprimante affiche « Mauvais type de rouleau » → un travail est parti par la fenêtre d'impression au format 62 x 100. Appuie sur OK sur l'imprimante, et reviens au câble.</span></li>
+      </ul>
+
+      <div class="golden"><span class="ic">⭐</span><span><b>La règle d'or :</b> une tablette par boutique reliée par le câble, et on <b>laisse les apps Brother tranquilles</b> (Mobile Connect, iPrint&amp;Label) : elles touchent aux réglages réseau de l'imprimante.</span></div>
+      <button class="printbtn" onclick="printFiche('p-brother')">🖨️ Imprimer cette fiche</button>
+    </div>
+  </section>
+
   <div class="common">💬 <b>Pour tout le monde :</b> l'onglet <b>Messages</b> sert à se parler entre équipes (daté, tous sites). Et le principe de base de l'app : <b>ce que tu saisis chez toi devient visible pour ceux qui produisent ou livrent pour toi.</b></div>
 
   <p class="foot">Les Blés de Demain — guide de l'app. Un doute ? Demande à Phil. 🍞</p>
@@ -294,7 +339,7 @@
   (function(){
     var btns = Array.prototype.slice.call(document.querySelectorAll('.role-btn'));
     var panels = {
-      vendeur:'p-vendeur', boulanger:'p-boulanger', tourier:'p-tourier', patissier:'p-patissier', inventaire:'p-inventaire'
+      vendeur:'p-vendeur', boulanger:'p-boulanger', tourier:'p-tourier', patissier:'p-patissier', inventaire:'p-inventaire', brother:'p-brother'
     };
     function select(role){
       btns.forEach(function(b){ b.setAttribute('aria-selected', b.dataset.role===role ? 'true':'false'); });
@@ -308,10 +353,11 @@
     });
     // ?role=inventaire → ouvre directement la fiche
     var m=/[?&]role=([a-z]+)/.exec(location.search); if(m && panels[m[1]]) select(m[1]);
-    window.printInventaire=function(){
-      var el=document.getElementById('p-inventaire'); el.classList.add('printing');
+    window.printFiche=function(id){
+      var el=document.getElementById(id); el.classList.add('printing');
       window.print(); setTimeout(function(){ el.classList.remove('printing'); }, 500);
     };
+    window.printInventaire=function(){ window.printFiche('p-inventaire'); };
   })();
 </script>
 </body>
