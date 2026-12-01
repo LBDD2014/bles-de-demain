@@ -565,7 +565,12 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   réimprimé, et retrouvé « Mauvais type de rouleau » sans comprendre). Boutiques faites : **St-Avertin (01/12)** ; à faire : Veigné, Tours, Le Local.
   **v20.359** (Phil : « ça fait un peu fouillis ») : les réglages Brother sont dans un bloc repliable « 🖨 Imprimante Brother · <état> »
   (`<details class="brother-reglages">`, fermé, `brotherEtatCourt()` : « USB : QL-820NWB · ticket client auto » / « fenêtre d'impression ») ;
-  la case iPrint&Label (📲) n'est plus affichée (sauf si déjà cochée) puisque aucune app Brother n'accepte l'image partagée. Partage refusé sans geste récent
+  la case iPrint&Label (📲) n'est plus affichée (sauf si déjà cochée) puisque aucune app Brother n'accepte l'image partagée.
+  **v20.360 — ticket client à la commande en 3 positions** (Phil : « pour les fêtes oui tout le temps, mais en général c'est au choix du
+  client ») : réglage par tablette `lbdd_ticket_client` = `jamais` (défaut ; le client le demande : 🖨 → 🎫) / `fete` (pendant une fête
+  active dans l'app, `feteActive` + `feteRemplaceSpecial`) / `toujours`. Boutons « 🎫 Ticket client à la commande : Jamais / Pendant une
+  fête / Toujours » dans le bloc repliable ; `brotherBranchee()` = « doit sortir ici et maintenant » (ancienne case `lbdd_brother` = '1'
+  → toujours). Le ticket retrait ne change pas (le matin, Récap du jour). Test : spec 49. Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois

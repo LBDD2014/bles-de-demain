@@ -210,8 +210,8 @@ export const tests = [
         Object.assign(specialFormDraft, { customer_name: 'Sans Brother', customer_phone: '0611223355', pickup_date: '2026-07-24', pickup_time: '09:00', taken_by: 'Noé', items: [{ product_id: 'vt_trad', product_name_custom: '', qty: '1', notes: '', category: '', tranche: false }] });
         await upsertSpecialOrder();
         await new Promise((res) => setTimeout(res, 300));
-        const sw = document.querySelector('.brother-switch input');   // visible sur la liste, après l'enregistrement
-        const sansBrother = window.__printed.length + '|' + (sw ? (sw.checked ? 'on' : 'off') : 'absent');
+        const sw = document.querySelector('.brother-reglages');   // v20.360 : bloc repliable avec le réglage « Ticket client à la commande »
+        const sansBrother = window.__printed.length + '|' + (sw ? (/Ticket client à la commande/.test(sw.textContent) && ticketClientMode() === 'jamais' ? 'off' : 'on') : 'absent');
         localStorage.setItem('lbdd_brother', '1');
         openNewSpecialOrder();
         Object.assign(specialFormDraft, { customer_name: 'Nouveau Client', customer_phone: '0611223344', pickup_date: '2026-07-24', pickup_time: '10:00', taken_by: 'Noé', items: [{ product_id: 'vt_trad', product_name_custom: '', qty: '2', notes: '', category: '', tranche: false }] });
@@ -439,6 +439,39 @@ export const tests = [
       assert(r.w === null && r.nbJobs === 2 && r.blocOn, 'routage USB : pas d\'onglet, 2 travaux via printOrderTickets, bloc « Débrancher » avec le nom : ' + JSON.stringify({ w: r.w, n: r.nbJobs, b: r.blocOn }));
       assert(r.modalOuvert && r.reconnecte, 'imprimante absente → fenêtre « Reconnecter la Brother » (pas de fenêtre d\'impression seule), Reconnecter → autorisation → ticket imprimé : ' + JSON.stringify({ m: r.modalOuvert, r: r.reconnecte }));
       assert(r.secours && r.blocOff, '« Imprimer par la fenêtre » → onglet d\'impression ; bloc « Connecter » après Débrancher : ' + JSON.stringify({ s: r.secours, b: r.blocOff }));
+      await page.close();
+    },
+  },
+  {
+    name: 'v20.360 — ticket client à la commande en 3 positions par tablette : jamais (défaut) / pendant une fête (fête active dans l\'app) / toujours ; ancienne case « Brother branchée » → toujours ; bouton « ✓ Créer + 🖨 » et résumé du bloc',
+    fn: async (ctx) => {
+      const page = await ouvrir(ctx);
+      const r = await page.evaluate(() => {
+        localStorage.removeItem('lbdd_ticket_client'); localStorage.removeItem('lbdd_brother');
+        const feteAvant = feteActive;
+        const out = {};
+        out.defaut = ticketClientMode() + '/' + brotherBranchee();
+        localStorage.setItem('lbdd_brother', '1');
+        out.ancienne = ticketClientMode() + '/' + brotherBranchee();
+        localStorage.removeItem('lbdd_brother');
+        setTicketClientMode('fete');
+        feteActive = null;
+        out.feteSans = ticketClientMode() + '/' + brotherBranchee();
+        feteActive = { id: 'noel', nom: 'Noël' };
+        out.feteAvec = brotherBranchee() + '/' + feteRemplaceSpecial(currentBoutique);
+        out.resume = brotherEtatCourt();
+        out.html = ticketClientModeHtml();
+        setTicketClientMode('toujours');
+        feteActive = null;
+        out.toujours = brotherBranchee();
+        specialFormDraft = { customer_name: 'X', customer_phone: '0600000000', pickup_date: '2026-07-22', items: [{ product_id: 'cro', qty: 1 }], paiement: 'non_regle' };
+        setTicketClientMode('jamais');
+        feteActive = feteAvant;
+        return out;
+      });
+      assert(r.defaut === 'jamais/false' && r.ancienne === 'toujours/true', 'défaut = jamais ; ancienne case Brother branchée = toujours : ' + JSON.stringify(r));
+      assert(r.feteSans === 'fete/false' && r.feteAvec === 'true/true' && r.toujours === true, 'pendant une fête : seulement si une fête est active dans l\'app ; toujours = toujours : ' + JSON.stringify(r));
+      assert(/ticket client : pendant une fête/.test(r.resume) && /btn-gold-sm[^>]*>Pendant une fête/.test(r.html) && /Jamais \(à la demande\)/.test(r.html) && /Toujours/.test(r.html), 'résumé et boutons du bloc : ' + r.resume + ' | ' + r.html);
       await page.close();
     },
   },

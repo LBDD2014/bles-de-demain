@@ -2982,7 +2982,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.359';
+const APP_VERSION  = 'v20.360';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21479,24 +21479,54 @@ async function assignOrderNum(table, o, force) {
 function ticketNum(n) { return n ? String(n).padStart(2, '0') : '—'; }
 // v20.325 — interrupteur PAR TABLETTE « Brother branchée » (Phil, 29/10 : les imprimantes arrivent en boutique dans
 // quelques jours). Éteint par défaut : rien ne s'imprime tout seul à la commande ; les boutons 🖨 restent disponibles.
-function brotherBranchee() { try { return localStorage.getItem('lbdd_brother') === '1'; } catch (e) { return false; } }
-function toggleBrotherBranchee(el) {
+// v20.360 — Phil (01/12) : « pour les fêtes oui tout le temps, mais en général c'est au choix du client » → ticket client à la commande
+// en 3 positions, par tablette (`lbdd_ticket_client`) : 'jamais' (le client le demande : 🖨 → 🎫), 'fete' (pendant une fête active
+// dans l'app, ex. Noël du 23/11 au 01/01), 'toujours'. Ancienne case « Brother branchée » (`lbdd_brother` = '1') → 'toujours'.
+const TICKET_CLIENT_MODES = [['jamais', 'Jamais (à la demande)'], ['fete', 'Pendant une fête'], ['toujours', 'Toujours']];
+function ticketClientMode() {
+  try {
+    const m = localStorage.getItem('lbdd_ticket_client');
+    if (m === 'jamais' || m === 'fete' || m === 'toujours') return m;
+    return localStorage.getItem('lbdd_brother') === '1' ? 'toujours' : 'jamais';
+  } catch (e) { return 'jamais'; }
+}
+function ticketClientModeLabel() { const m = ticketClientMode(); return m === 'fete' ? 'pendant une fête' : m; }
+// Le ticket client doit-il sortir tout seul à la création d'une commande, ici et maintenant ?
+function brotherBranchee() {
+  const m = ticketClientMode();
+  if (m === 'toujours') return true;
+  if (m === 'fete') return !!feteActive && feteRemplaceSpecial(currentBoutique);
+  return false;
+}
+function setTicketClientMode(m) {
+  try { localStorage.setItem('lbdd_ticket_client', m); } catch (e) {}
+  showToast(m === 'toujours' ? '🎫 Ticket client à chaque commande' : m === 'fete' ? '🎫 Ticket client automatique pendant les fêtes seulement' : '🎫 Ticket client à la demande (🖨 → 🎫)', 'sync');
+  if (typeof renderSpecials === 'function' && (currentVue === 'special' || currentVue === 'specials' || currentVue === 'fete')) renderSpecials();
+}
+function ticketClientModeHtml() {
+  const cur = ticketClientMode();
+  return '<div class="brother-switch" style="flex-wrap:wrap">🎫 Ticket client à la commande :'
+    + TICKET_CLIENT_MODES.map(function(x) { return '<button class="' + (x[0] === cur ? 'btn-gold-sm' : 'btn-grey') + '" style="padding:4px 10px" onclick="setTicketClientMode(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join(' ')
+    + '</div>';
+}
+function toggleBrotherBranchee(el) {   // ancien interrupteur (plus affiché depuis v20.360)
   const on = !!(el && el.checked);
-  try { localStorage.setItem('lbdd_brother', on ? '1' : '0'); } catch (e) {}
+  try { localStorage.setItem('lbdd_brother', on ? '1' : '0'); localStorage.setItem('lbdd_ticket_client', on ? 'toujours' : 'jamais'); } catch (e) {}
   showToast(on ? '🖨 Brother branchée : le ticket client sortira à chaque commande' : 'Brother débranchée : plus d\'impression automatique', 'sync');
 }
 // v20.359 — Phil (01/12) : « ça fait un peu fouillis, cache les connexions dans un petit menu déroulant » → un bloc repliable, fermé,
 // qui ne montre qu'un résumé de l'état. La ligne iPrint&Label (v20.354) n'est plus affichée : aucune app Brother n'accepte l'image partagée.
 let _brotherReglagesOuvert = false;
 function brotherEtatCourt() {
-  if (usbBrotherVoulu() && usbBrotherSupporte()) return '🔌 USB : ' + (_usbBrother ? (_usbBrother.productName || 'Brother') : 'autorisée') + (brotherBranchee() ? ' · ticket client auto' : '');
-  if (printModeApp()) return 'app Brother (partage)';
-  return 'fenêtre d\'impression' + (brotherBranchee() ? ' · ticket client auto' : '');
+  const tc = ' · ticket client : ' + ticketClientModeLabel();
+  if (usbBrotherVoulu() && usbBrotherSupporte()) return '🔌 USB : ' + (_usbBrother ? (_usbBrother.productName || 'Brother') : 'autorisée') + tc;
+  if (printModeApp()) return 'app Brother (partage)' + tc;
+  return 'fenêtre d\'impression' + tc;
 }
 function brotherSwitchHtml() {
   return '<details class="brother-reglages"' + (_brotherReglagesOuvert ? ' open' : '') + ' ontoggle="_brotherReglagesOuvert = this.open">'
     + '<summary>🖨 Imprimante Brother <small>· ' + escapeHtml(brotherEtatCourt()) + '</small></summary>'
-    + '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> Ticket client automatique à chaque commande</label>'
+    + ticketClientModeHtml()   // v20.360
     + usbBrotherBlockHtml()   // v20.356
     + (printModeApp() ? '<label class="brother-switch"><input type="checkbox" checked onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother (partage) <small>(décoché = fenêtre d\'impression)</small></label>' : '')
     + '</details>';
