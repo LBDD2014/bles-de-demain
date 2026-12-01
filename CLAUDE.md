@@ -522,8 +522,19 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   (`afterprint` arrive trop tôt). **`printWindowOpen()` s'appelle dans le geste, avant les `await`** (Chrome n'ouvre un onglet que
   juste après un appui) : bouton 🖨, récap du jour, création avec Brother branchée (`printWindowCancel()` si l'enregistrement rate) ;
   la page attend le travail jusqu'à 40 s. Fenêtre bloquée → `_printModeStart` (secours plein écran). La feuille A4 du récap passe par
-  le même onglet ; le ticket A4 d'une commande (`printing-ticket`) ne change pas. Sur Android le format peut aussi venir de la fenêtre
-  d'impression (plugin Brother, « 62mm x 1m » = rouleau continu). Un ticket fait ~120-135 mm de haut (logo compris).
+  le même onglet ; le ticket A4 d'une commande (`printing-ticket`) ne change pas. Un ticket fait ~120-135 mm de haut (logo compris).
+- **v20.354 — Tickets par l'app Brother iPrint&Label (26/11 → 01/12/2026, test à St-Avertin)** : sur Android, le format vient du plugin
+  Brother, pas du CSS : « 62mm x 100mm » = étiquettes prédécoupées (l'imprimante affiche « Mauvais type de rouleau »), « 62mm x 1m » = le
+  rouleau continu mais **page d'un mètre** (ticket + 86 cm de blanc, « Coupe auto » ne coupe qu'entre les pages). Phil garde le rouleau
+  continu → **l'app fabrique une IMAGE de chaque ticket** (`ticketsEnImages` : même HTML + `TICKET_PRINT_CSS` rendus par SVG/foreignObject
+  → canvas, 62 mm à 300 dpi = 732 px, un PNG par `.lb`, nom `ticket-<n° du jour>-<i>.png`) et l'envoie à la **feuille de partage**
+  (`partageTickets`, `navigator.share` avec fichiers) : la vendeuse choisit **iPrint&Label** puis Imprimer, l'app Brother coupe au bout de
+  l'image (vérifié par Phil avec une capture d'écran). Réglage par tablette `lbdd_print_mode` (case « 📲 Tickets par l'app Brother » sous
+  « Brother branchée », `printModeApp()` : coché d'office sur Android avec partage de fichiers). Partage refusé sans geste récent
+  (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
+  fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
+  image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois
+  (réseau câblé, Wi-Fi de l'imprimante OFF sinon la prise câble est coupée). Test : spec 49.
   La règle A4 `body::before` (« Les Blés de Demain - »)
   est neutralisée pendant l'impression des étiquettes (v20.308). `APP_VERSION` doit être bumpé à chaque version (il était
   resté à v20.294, impossible de savoir ce que la tablette avait chargé).

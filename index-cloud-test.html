@@ -2981,7 +2981,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.353';
+const APP_VERSION  = 'v20.354';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21485,7 +21485,8 @@ function toggleBrotherBranchee(el) {
   showToast(on ? '🖨 Brother branchée : le ticket client sortira à chaque commande' : 'Brother débranchée : plus d\'impression automatique', 'sync');
 }
 function brotherSwitchHtml() {
-  return '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> 🖨 Brother branchée sur cette tablette <small>(ticket client automatique à la commande)</small></label>';
+  return '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> 🖨 Brother branchée sur cette tablette <small>(ticket client automatique à la commande)</small></label>'
+    + '<label class="brother-switch"><input type="checkbox" ' + (printModeApp() ? 'checked' : '') + ' onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother iPrint&amp;Label <small>(rouleau continu : coupe au bout du ticket ; décoché = fenêtre d\'impression)</small></label>';   // v20.354
 }
 // v20.321 — qui prépare : le prénom réglé sur la tablette (le même que « commande prise par » au début du service)
 function ticketPreparateur() { return (typeof rememberedPerson === 'function' ? rememberedPerson() : '') || ''; }
@@ -21595,7 +21596,103 @@ function ticketLabelHtml(o, kind, variant, part) {   // v20.348 — part = { idx
   return h + '</div>';
 }
 // Impression : un div dédié, le reste de la page masqué, @page 62 mm le temps de l'impression
+// v20.354 — Tickets par l'app Brother iPrint&Label (Phil, 26/11 : rouleau continu gardé, pas d'étiquettes prédécoupées).
+// Le plugin Brother d'Android ne sait imprimer le continu 62 mm qu'en pages de 1 m (ticket + 86 cm de blanc, vu à St-Avertin) ;
+// iPrint&Label coupe au bout de l'image. L'app fabrique donc une IMAGE du ticket (62 mm à 300 points par pouce) et l'envoie à la
+// feuille de partage ; la vendeuse choisit iPrint&Label puis Imprimer. Réglage par tablette `lbdd_print_mode` ('app' / 'onglet'),
+// coché d'office sur Android quand le partage de fichiers existe. L'onglet ticket.html reste le secours (iPad, Mac, image impossible).
+function printModeApp() {
+  let m = null; try { m = localStorage.getItem('lbdd_print_mode'); } catch (e) {}
+  if (m === 'app' || m === 'onglet') return m === 'app';
+  return /Android/i.test(navigator.userAgent) && !!(navigator.share && navigator.canShare);
+}
+function togglePrintModeApp(el) {
+  const on = !!(el && el.checked);
+  try { localStorage.setItem('lbdd_print_mode', on ? 'app' : 'onglet'); } catch (e) {}
+  showToast(on ? '📲 Les tickets passeront par l\'app Brother iPrint&Label' : 'Les tickets passeront par la fenêtre d\'impression', 'sync');
+}
+const TICKET_IMG_DPI = 300;
+// Chaque ticket (.lb) du HTML → un fichier PNG de 62 mm de large. Rendu par le navigateur lui-même (SVG + foreignObject → canvas) :
+// même HTML, même CSS que l'onglet d'impression. Lève une erreur si le navigateur refuse (Safari) → secours onglet.
+async function ticketsEnImages(labelsHtml) {
+  const st = document.createElement('style'); st.textContent = TICKET_PRINT_CSS; document.head.appendChild(st);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-10000px;top:0;width:62mm;background:#fff';
+  box.innerHTML = labelsHtml;
+  document.body.appendChild(box);
+  const files = [];
+  try {
+    if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(function(r) { setTimeout(r, 800); })]);
+    const lbs = Array.prototype.slice.call(box.querySelectorAll('.lb'));
+    for (let i = 0; i < lbs.length; i++) {
+      const lb = lbs[i];
+      const r = lb.getBoundingClientRect();
+      const w = Math.ceil(r.width), h = Math.ceil(r.height);
+      if (!w || !h) throw new Error('ticket vide');
+      const xhtml = new XMLSerializer().serializeToString(lb);
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">'
+        + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff"><style><![CDATA[' + TICKET_PRINT_CSS + ' .lb { page-break-after: auto; break-after: auto; }]]></style>' + xhtml + '</div></foreignObject></svg>';
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await (img.decode ? img.decode() : new Promise(function(res, rej) { img.onload = res; img.onerror = rej; }));
+      const k = (62 / 25.4 * TICKET_IMG_DPI) / w;   // 62 mm → 732 px à 300 dpi
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.scale(k, k); ctx.drawImage(img, 0, 0, w, h);
+      const blob = await new Promise(function(res) { try { c.toBlob(res, 'image/png'); } catch (e) { res(null); } });
+      if (!blob) throw new Error('image refusée par le navigateur');
+      const num = (lb.querySelector('.lb-num b') || {}).textContent || String(i + 1);
+      files.push(new File([blob], 'ticket-' + String(num).replace(/\D/g, '').slice(0, 4).padStart(2, '0') + '-' + (i + 1) + '.png', { type: 'image/png' }));
+    }
+  } finally { box.remove(); st.remove(); }
+  return files;
+}
+let _ticketsPartage = null;   // fichiers prêts, en attente d'un appui (feuille de partage refusée sans geste récent)
+async function partageTickets(files) {
+  const data = { files: files, title: 'Tickets' };
+  if (!navigator.share || !(navigator.canShare && navigator.canShare(data))) return false;
+  try {
+    await navigator.share(data);
+    showToast('Dans iPrint&Label : appuie sur Imprimer', 'sync');
+    return true;
+  } catch (e) {
+    if (e && e.name === 'AbortError') return true;   // la vendeuse a fermé la feuille de partage : rien à faire
+    ticketsPartageModal(files);   // le geste est trop vieux pour Chrome : un appui de plus
+    return true;
+  }
+}
+function ticketsPartageModal(files) {
+  _ticketsPartage = files;
+  let el = document.getElementById('tickets-partage-modal');
+  if (!el) { el = document.createElement('div'); el.id = 'tickets-partage-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
+  el.innerHTML = '<div class="modal" style="max-width:420px"><div class="modal-title">🏷️ ' + files.length + (files.length > 1 ? ' tickets prêts' : ' ticket prêt') + '</div>'
+    + '<div class="modal-sub">Un appui pour l\'envoyer à l\'app Brother iPrint&amp;Label, puis « Imprimer » dans l\'app.</div>'
+    + '<button class="btn-gold" style="width:100%;padding:16px;font-size:16px" onclick="ticketsPartageEnvoyer()">📲 Envoyer à l\'app Brother</button>'
+    + '<button class="btn-grey" style="width:100%;margin-top:10px;padding:12px" onclick="ticketsPartageFermer()">Fermer</button></div>';
+  el.classList.add('show');
+}
+function ticketsPartageFermer() { const el = document.getElementById('tickets-partage-modal'); if (el) el.classList.remove('show'); _ticketsPartage = null; }
+async function ticketsPartageEnvoyer() {
+  const files = _ticketsPartage; if (!files) return;
+  const el = document.getElementById('tickets-partage-modal'); if (el) el.classList.remove('show');
+  try { await navigator.share({ files: files, title: 'Tickets' }); _ticketsPartage = null; showToast('Dans iPrint&Label : appuie sur Imprimer', 'sync'); }
+  catch (e) { if (!(e && e.name === 'AbortError')) { showToast('Partage impossible : ' + (e && e.message || e), 'error'); if (el) el.classList.add('show'); } else _ticketsPartage = null; }
+}
+async function printLabelsImage(labelsHtml) {
+  let files = [];
+  try { files = await ticketsEnImages(labelsHtml); }
+  catch (e) {
+    showToast('Image du ticket impossible ici : impression par l\'onglet', 'error');
+    _printDocument(labelsHtml, LABEL_PAGE_RULE);
+    return;
+  }
+  if (!files.length) return;
+  if (!(await partageTickets(files))) { showToast('Pas de partage de fichiers sur cet appareil : impression par l\'onglet', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); }
+}
 function printLabels(labelsHtml) {
+  if (printModeApp()) { printLabelsImage(labelsHtml); return; }   // v20.354 — image → iPrint&Label
   showToast('Dans la fenêtre d\'impression : choisir la Brother (62 mm), puis ✕ Fermer', 'sync');
   // v20.349 — « size: 62mm auto » n'est PAS du CSS valide (Chrome jetait la taille → A4 : papier qui défile, rien dessus, 25/11).
   // ticket.html mesure le ticket et pose sa vraie hauteur ; 120 mm ici = valeur de départ et secours. Marge 0 : pas d'en-tête Chrome.
@@ -21625,6 +21722,7 @@ function labelPageRuleMesuree(conteneur, pageRule) {
 }
 // À appeler dans le geste (avant les await) : Chrome n'ouvre un onglet que juste après un appui ; la page attend ensuite le travail.
 function printWindowOpen() {
+  if (printModeApp()) return null;   // v20.354 — en mode image, pas d'onglet
   try {
     if (_printWin && !_printWin.closed) return _printWin;
     _printWin = window.open(PRINT_PAGE + '?v=' + encodeURIComponent(APP_VERSION), 'lbdd_print');

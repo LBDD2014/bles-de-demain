@@ -300,4 +300,69 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.354 — tickets par l\'app Brother iPrint&Label : une image PNG de 62 mm (732 px, pas vide) par ticket, partagée ; partage refusé sans geste → fenêtre « Envoyer à l\'app Brother » ; annulé → rien ; image impossible → onglet ; réglage par tablette, pas d\'onglet ouvert d\'avance en mode image',
+    fn: async (ctx) => {
+      const page = await ouvrir(ctx);
+      const r = await page.evaluate(async () => {
+        const s2 = window.__mockDB.special_orders.find((o) => o.id === 's2'); s2.items = window.__mockDB.special_order_items.filter((i) => i.order_id === 's2'); s2.num_jour = 7;
+        specialOrdersData = [s2];
+        const dodo = (ms) => new Promise((res) => setTimeout(res, ms));
+        window.__shared = []; let fail = null;
+        navigator.canShare = () => true;
+        navigator.share = async (d) => { if (fail) { const e = new Error(fail); e.name = fail; throw e; } window.__shared.push(d); };
+        const avant = printModeApp();   // Chromium de test : pas Android → fenêtre d'impression
+        localStorage.setItem('lbdd_print_mode', 'app');
+        const apres = printModeApp();
+        const w = printWindowOpen();   // mode image : pas d'onglet ouvert d'avance
+        await printOrderTickets('special', 's2', true);   // client + retrait
+        for (let i = 0; i < 80 && !window.__shared.length; i++) await dodo(100);
+        const d = window.__shared[0] || { files: [] };
+        const dims = [];
+        for (const f of d.files) {
+          const bm = await createImageBitmap(f);
+          const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+          const cx = c.getContext('2d'); cx.drawImage(bm, 0, 0);
+          const px = cx.getImageData(0, 0, bm.width, bm.height).data; let noirs = 0;
+          for (let i = 0; i < px.length; i += 4) if (px[i] < 100) noirs++;
+          dims.push({ w: bm.width, h: bm.height, noirs, type: f.type, name: f.name });
+        }
+        // partage refusé (geste trop vieux) → fenêtre avec un bouton
+        fail = 'NotAllowedError';
+        await printOrderTickets('special', 's2', 'sac');
+        for (let i = 0; i < 80 && !(document.getElementById('tickets-partage-modal') && document.getElementById('tickets-partage-modal').classList.contains('show')); i++) await dodo(100);
+        const modal = document.getElementById('tickets-partage-modal');
+        const modalOuvert = !!modal && modal.classList.contains('show') && /Envoyer à l.app Brother/.test(modal.textContent) && !!_ticketsPartage && _ticketsPartage.length === 1;
+        fail = null;
+        await ticketsPartageEnvoyer();
+        const envoye = window.__shared.length === 2 && window.__shared[1].files.length === 1 && !modal.classList.contains('show') && _ticketsPartage === null;
+        // feuille de partage fermée par la vendeuse → rien
+        fail = 'AbortError';
+        await printOrderTickets('special', 's2', 'sac');
+        await dodo(1200);
+        const annule = !modal.classList.contains('show') && window.__shared.length === 2;
+        // image impossible (Safari) → impression par l'onglet
+        fail = null;
+        const toBlob = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function(cb) { cb(null); };
+        window.__printed = [];
+        await printOrderTickets('special', 's2', 'sac');
+        for (let i = 0; i < 80 && !window.__printed.length; i++) await dodo(100);
+        HTMLCanvasElement.prototype.toBlob = toBlob;
+        const secours = window.__printed.length === 1 && /class="lb lb-sac"/.test(window.__printed[0]);
+        localStorage.setItem('lbdd_print_mode', 'onglet');
+        const onglet = printModeApp() === false;
+        localStorage.removeItem('lbdd_print_mode');
+        return { avant, apres, w, nb: d.files.length, dims, modalOuvert, envoye, annule, secours, onglet, switchHtml: /iPrint&amp;Label/.test(brotherSwitchHtml()) };
+      });
+      assert(r.avant === false && r.apres === true && r.onglet && r.w === null, 'réglage par tablette (lbdd_print_mode), défaut hors Android = fenêtre, pas d\'onglet en mode image : ' + JSON.stringify({ avant: r.avant, apres: r.apres, onglet: r.onglet, w: r.w }));
+      assert(r.nb === 2 && r.dims.every((x) => x.type === 'image/png' && x.w === 732 && x.h > 900 && x.h < 2400 && x.noirs > 5000), 'client + retrait = 2 PNG de 732 px de large (62 mm à 300 dpi), ~120-200 mm de haut, avec du noir dedans : ' + JSON.stringify(r.dims));
+      assert(/^ticket-07-1\.png$/.test(r.dims[0].name) && /^ticket-07-2\.png$/.test(r.dims[1].name), 'noms des fichiers avec le n° du jour : ' + r.dims.map((x) => x.name).join(', '));
+      assert(r.modalOuvert && r.envoye, 'partage refusé sans geste → fenêtre « Envoyer à l\'app Brother », un appui = partage : ' + JSON.stringify({ m: r.modalOuvert, e: r.envoye }));
+      assert(r.annule, 'feuille de partage fermée → rien');
+      assert(r.secours, 'image impossible → secours par l\'onglet d\'impression');
+      assert(r.switchHtml, 'case « Tickets par l\'app Brother iPrint&Label » à côté de « Brother branchée »');
+      await page.close();
+    },
+  },
 ];
