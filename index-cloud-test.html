@@ -2981,7 +2981,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.356';
+const APP_VERSION  = 'v20.357';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21494,7 +21494,7 @@ function usbBrotherBlockHtml() {
   if (usbBrotherVoulu()) {
     return '<div class="brother-switch" style="flex-wrap:wrap">🔌 Brother en USB sur cette tablette : <strong>' + escapeHtml(_usbBrother ? usbBrotherLabel() : 'autorisée') + '</strong> <small>(tickets en direct, coupés au bout)</small>'
       + ' <button class="btn-grey" style="padding:4px 10px" onclick="usbBrotherOublier()">Débrancher</button>'
-      + ' <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" ' + (usbBrotherMiroir() ? 'checked' : '') + ' onchange="toggleUsbMiroir(this)"> <small>↔ image inversée</small></label></div>';
+      + ' <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" ' + (usbBrotherFlip() ? 'checked' : '') + ' onchange="toggleUsbMiroir(this)"> <small>↔ image inversée (si le ticket sort en miroir)</small></label></div>';
   }
   return '<div class="brother-switch">🔌 Brother branchée par câble USB sur cette tablette ? <button class="btn-gold-sm" onclick="usbBrotherConnecter()">Connecter</button> <small>(tickets en direct, coupés au bout, sans fenêtre)</small></div>';
 }
@@ -21679,7 +21679,10 @@ const USB_QL_LIGNE_OCTETS = 90, USB_QL_POINTS = 720, USB_QL_IMPRIMABLE = 696, US
 let _usbBrother = null;   // appareil WebUSB accordé (mémorisé par Chrome, retrouvé sans geste)
 function usbBrotherSupporte() { return !!(navigator.usb && navigator.usb.requestDevice); }
 function usbBrotherVoulu() { try { return localStorage.getItem('lbdd_usb_brother') === '1'; } catch (e) { return false; } }
-function usbBrotherMiroir() { try { return localStorage.getItem('lbdd_usb_miroir') === '1'; } catch (e) { return false; } }
+// v20.357 — la QL numérote ses points de droite à gauche : le raster est en miroir PAR DÉFAUT (essai réel du 01/12 : « nickel, en miroir »
+// avec l'ordre naturel). La case « ↔ image inversée » (`lbdd_usb_flip`) remet l'ordre naturel si une imprimante faisait l'inverse.
+function usbBrotherFlip() { try { return localStorage.getItem('lbdd_usb_flip') === '1'; } catch (e) { return false; } }
+function usbBrotherMiroir() { return !usbBrotherFlip(); }
 function usbBrotherLabel() { return _usbBrother ? (_usbBrother.productName || 'Brother') + (_usbBrother.serialNumber ? ' · ' + _usbBrother.serialNumber : '') : ''; }
 // Retrouve l'imprimante déjà autorisée (sans fenêtre) ; `demander` = première fois, dans un geste → Chrome demande l'autorisation
 async function usbBrotherTrouver(demander) {
@@ -21707,7 +21710,7 @@ function usbBrotherOublier() {
   showToast('Brother USB débranchée : retour à la fenêtre d\'impression', 'sync');
   if (typeof renderSpecials === 'function' && currentVue === 'special') renderSpecials();
 }
-function toggleUsbMiroir(el) { try { localStorage.setItem('lbdd_usb_miroir', el && el.checked ? '1' : '0'); } catch (e) {} }
+function toggleUsbMiroir(el) { try { localStorage.setItem('lbdd_usb_flip', el && el.checked ? '1' : '0'); } catch (e) {} }
 // Un canvas (696 px de large, noir sur blanc) → les commandes raster complètes d'une étiquette continue coupée au bout
 function usbBrotherRaster(canvas, opts) {
   opts = opts || {};

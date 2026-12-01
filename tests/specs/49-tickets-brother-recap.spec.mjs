@@ -383,8 +383,9 @@ export const tests = [
         // 1. le raster d'un petit canvas connu : point noir à x=0, y=1 ; blanc ailleurs
         const c = document.createElement('canvas'); c.width = 696; c.height = 2;
         const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 696, 2); cx.fillStyle = '#000'; cx.fillRect(0, 1, 1, 1);
-        const ras = usbBrotherRaster(c, {});
-        const rasM = usbBrotherRaster(c, { miroir: true });
+        const ras = usbBrotherRaster(c, { miroir: false });
+        const rasM = usbBrotherRaster(c, { miroir: usbBrotherMiroir() });   // v20.357 : miroir par défaut (la QL numérote ses points de droite à gauche)
+        const defautMiroir = usbBrotherMiroir() === true;
         const hex = (a, i, n) => Array.from(a.slice(i, i + n)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
         const zeros = Array.from(ras.slice(0, 200)).every((b) => b === 0);
         const entete = hex(ras, 200, 6);   // 1b 40 1b 69 61 01
@@ -419,10 +420,10 @@ export const tests = [
         usbBrotherOublier();
         const blocOff = usbBrotherBlockHtml();
         localStorage.removeItem('lbdd_usb_brother');
-        return { zeros, entete, iz, reste, ligneVide, pointGauche, pointMiroir, finOk, ok, jobs, w, nbJobs, secours, blocOn: /Débrancher/.test(blocOn) && /QL-820NWB/.test(blocOn), blocOff: /Connecter/.test(blocOff) };
+        return { zeros, entete, iz, reste, ligneVide, pointGauche, pointMiroir, finOk, defautMiroir, ok, jobs, w, nbJobs, secours, blocOn: /Débrancher/.test(blocOn) && /QL-820NWB/.test(blocOn), blocOff: /Connecter/.test(blocOff) };
       });
       assert(r.zeros && r.entete === '1b 40 1b 69 61 01' && r.iz === '1b 69 7a 86 0a 3e 00 02 00 00 00 00 00' && r.reste === '1b 69 4d 40 1b 69 41 01 1b 69 4b 08 1b 69 64', 'en-tête raster : init, mode raster, ESC i z continu 62 mm 2 lignes, coupe auto / chaque / fin, marge : ' + JSON.stringify([r.entete, r.iz, r.reste]));
-      assert(r.ligneVide && r.pointGauche && r.pointMiroir && r.finOk, 'lignes : 93 octets, point noir x=0 → bit 12 (octet 1, 0x08), miroir → point 707 (octet 88, 0x10), 1A à la fin : ' + JSON.stringify({ v: r.ligneVide, g: r.pointGauche, m: r.pointMiroir, f: r.finOk }));
+      assert(r.ligneVide && r.pointGauche && r.pointMiroir && r.finOk && r.defautMiroir, 'lignes : 93 octets, point noir x=0 → bit 12 (octet 1, 0x08) en ordre naturel, miroir (défaut v20.357) → point 707 (octet 88, 0x10), 1A à la fin : ' + JSON.stringify({ v: r.ligneVide, g: r.pointGauche, m: r.pointMiroir, f: r.finOk, d: r.defautMiroir }));
       assert(r.ok && r.jobs.length === 2 && r.jobs.every((j) => j.h === j.lignes && j.h > 1200 && j.h < 2200 && j.noirs > 3000 && j.fin === 0x1A), 'client + retrait → 2 travaux, hauteur annoncée = lignes envoyées (~120-180 mm à 300 dpi), du noir, fin 1A : ' + JSON.stringify(r.jobs));
       assert(r.w === null && r.nbJobs === 2 && r.blocOn, 'routage USB : pas d\'onglet, 2 travaux via printOrderTickets, bloc « Débrancher » avec le nom : ' + JSON.stringify({ w: r.w, n: r.nbJobs, b: r.blocOn }));
       assert(r.secours && r.blocOff, 'imprimante absente → fenêtre d\'impression ; bloc « Connecter » après Débrancher : ' + JSON.stringify({ s: r.secours, b: r.blocOff }));

@@ -543,8 +543,10 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   ESC i z [0x86, 0x0A continu, 62, 0, nb lignes LE32, 0, 0], ESC i M 0x40 coupe auto, ESC i A 01, ESC i K 0x08 coupe en fin, ESC i d 35 pts,
   M 00, puis « g 00 5A » + 90 octets par ligne (720 points, 696 imprimables à partir du point 12), 1A). Canvas 696 px de large
   (`ticketsEnCanvas(html, 696)`, un travail par ticket). Envoi `usbBrotherEnvoyer` : interface classe 7, bulk OUT, morceaux de 16 Ko.
-  Imprimante absente ou erreur → fenêtre d'impression (onglet). Vendor Brother 0x04F9. Non testé sur la vraie Brother au moment du push :
-  sens de l'image et marges à ajuster avec Phil. Test : spec 49 (raster sur canvas connu, routage, secours). Partage refusé sans geste récent
+  Imprimante absente ou erreur → fenêtre d'impression (onglet). Vendor Brother 0x04F9. **Essai réel le 01/12 à St-Avertin : « ça s'imprime
+  nickel, en miroir »** → **v20.357 : raster en miroir par défaut** (la QL numérote ses points de droite à gauche ; `usbBrotherMiroir()` =
+  `!usbBrotherFlip()`, case « ↔ image inversée » = `lbdd_usb_flip`, pour une imprimante qui ferait l'inverse). Charge : l'adaptateur USB-C
+  simple ne charge pas la tablette → hub USB-C alimenté à prévoir. Test : spec 49 (raster sur canvas connu, routage, secours). Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois
