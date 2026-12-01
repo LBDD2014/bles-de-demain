@@ -2981,7 +2981,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.355';
+const APP_VERSION  = 'v20.356';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21486,7 +21486,17 @@ function toggleBrotherBranchee(el) {
 }
 function brotherSwitchHtml() {
   return '<label class="brother-switch"><input type="checkbox" ' + (brotherBranchee() ? 'checked' : '') + ' onchange="toggleBrotherBranchee(this)"> 🖨 Brother branchée sur cette tablette <small>(ticket client automatique à la commande)</small></label>'
-    + '<label class="brother-switch"><input type="checkbox" ' + (printModeApp() ? 'checked' : '') + ' onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother iPrint&amp;Label <small>(rouleau continu : coupe au bout du ticket ; décoché = fenêtre d\'impression)</small></label>';   // v20.354
+    + '<label class="brother-switch"><input type="checkbox" ' + (printModeApp() ? 'checked' : '') + ' onchange="togglePrintModeApp(this)"> 📲 Tickets par l\'app Brother iPrint&amp;Label <small>(rouleau continu : coupe au bout du ticket ; décoché = fenêtre d\'impression)</small></label>'   // v20.354
+    + usbBrotherBlockHtml();   // v20.356
+}
+function usbBrotherBlockHtml() {
+  if (!usbBrotherSupporte()) return '';
+  if (usbBrotherVoulu()) {
+    return '<div class="brother-switch" style="flex-wrap:wrap">🔌 Brother en USB sur cette tablette : <strong>' + escapeHtml(_usbBrother ? usbBrotherLabel() : 'autorisée') + '</strong> <small>(tickets en direct, coupés au bout)</small>'
+      + ' <button class="btn-grey" style="padding:4px 10px" onclick="usbBrotherOublier()">Débrancher</button>'
+      + ' <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" ' + (usbBrotherMiroir() ? 'checked' : '') + ' onchange="toggleUsbMiroir(this)"> <small>↔ image inversée</small></label></div>';
+  }
+  return '<div class="brother-switch">🔌 Brother branchée par câble USB sur cette tablette ? <button class="btn-gold-sm" onclick="usbBrotherConnecter()">Connecter</button> <small>(tickets en direct, coupés au bout, sans fenêtre)</small></div>';
 }
 // v20.321 — qui prépare : le prénom réglé sur la tablette (le même que « commande prise par » au début du service)
 function ticketPreparateur() { return (typeof rememberedPerson === 'function' ? rememberedPerson() : '') || ''; }
@@ -21614,13 +21624,15 @@ function togglePrintModeApp(el) {
 const TICKET_IMG_DPI = 300;
 // Chaque ticket (.lb) du HTML → un fichier PNG de 62 mm de large. Rendu par le navigateur lui-même (SVG + foreignObject → canvas) :
 // même HTML, même CSS que l'onglet d'impression. Lève une erreur si le navigateur refuse (Safari) → secours onglet.
-async function ticketsEnImages(labelsHtml) {
+// Chaque ticket (.lb) du HTML → un canvas de `largeurPx` pixels de large (rendu par le navigateur lui-même : SVG + foreignObject →
+// canvas, même HTML, même CSS que l'onglet d'impression). Lève une erreur si le navigateur refuse (Safari) → secours onglet.
+async function ticketsEnCanvas(labelsHtml, largeurPx) {
   const st = document.createElement('style'); st.textContent = TICKET_PRINT_CSS; document.head.appendChild(st);
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:-10000px;top:0;width:62mm;background:#fff';
   box.innerHTML = labelsHtml;
   document.body.appendChild(box);
-  const files = [];
+  const out = [];
   try {
     if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(function(r) { setTimeout(r, 800); })]);
     const lbs = Array.prototype.slice.call(box.querySelectorAll('.lb'));
@@ -21635,19 +21647,140 @@ async function ticketsEnImages(labelsHtml) {
       const img = new Image();
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       await (img.decode ? img.decode() : new Promise(function(res, rej) { img.onload = res; img.onerror = rej; }));
-      const k = (62 / 25.4 * TICKET_IMG_DPI) / w;   // 62 mm → 732 px à 300 dpi
+      const k = largeurPx / w;
       const c = document.createElement('canvas');
       c.width = Math.round(w * k); c.height = Math.round(h * k);
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.scale(k, k); ctx.drawImage(img, 0, 0, w, h);
-      const blob = await new Promise(function(res) { try { c.toBlob(res, 'image/png'); } catch (e) { res(null); } });
-      if (!blob) throw new Error('image refusée par le navigateur');
       const num = (lb.querySelector('.lb-num b') || {}).textContent || String(i + 1);
-      files.push(new File([blob], 'ticket-' + String(num).replace(/\D/g, '').slice(0, 4).padStart(2, '0') + '-' + (i + 1) + '.png', { type: 'image/png' }));
+      out.push({ canvas: c, num: String(num).replace(/\D/g, '').slice(0, 4).padStart(2, '0') });
     }
   } finally { box.remove(); st.remove(); }
+  return out;
+}
+async function ticketsEnImages(labelsHtml) {
+  const list = await ticketsEnCanvas(labelsHtml, Math.round(62 / 25.4 * TICKET_IMG_DPI));   // 62 mm → 732 px à 300 dpi
+  const files = [];
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i].canvas;
+    const blob = await new Promise(function(res) { try { c.toBlob(res, 'image/png'); } catch (e) { res(null); } });
+    if (!blob) throw new Error('image refusée par le navigateur');
+    files.push(new File([blob], 'ticket-' + list[i].num + '-' + (i + 1) + '.png', { type: 'image/png' }));
+  }
   return files;
+}
+// ---------- v20.356 — Brother en USB : l'app parle directement à la QL-820NWB (WebUSB), sans plugin ni fenêtre ----------
+// Phil (01/12) : « je veux que ça coupe à la bonne taille » ; câble USB A>B + adaptateur USB-C sur la tablette de la boutique.
+// Langage raster Brother (référence QL-800 : ESC @, ESC i a, ESC i z, ESC i M, ESC i A, ESC i K, ESC i d, 'g' + 90 octets par ligne, 1A).
+// Rouleau continu 62 mm : 720 points par ligne, 696 imprimables, marge droite 12 points, 300 points par pouce.
+const USB_BROTHER_VENDOR = 0x04F9;
+const USB_QL_LIGNE_OCTETS = 90, USB_QL_POINTS = 720, USB_QL_IMPRIMABLE = 696, USB_QL_MARGE_DROITE = 12;
+let _usbBrother = null;   // appareil WebUSB accordé (mémorisé par Chrome, retrouvé sans geste)
+function usbBrotherSupporte() { return !!(navigator.usb && navigator.usb.requestDevice); }
+function usbBrotherVoulu() { try { return localStorage.getItem('lbdd_usb_brother') === '1'; } catch (e) { return false; } }
+function usbBrotherMiroir() { try { return localStorage.getItem('lbdd_usb_miroir') === '1'; } catch (e) { return false; } }
+function usbBrotherLabel() { return _usbBrother ? (_usbBrother.productName || 'Brother') + (_usbBrother.serialNumber ? ' · ' + _usbBrother.serialNumber : '') : ''; }
+// Retrouve l'imprimante déjà autorisée (sans fenêtre) ; `demander` = première fois, dans un geste → Chrome demande l'autorisation
+async function usbBrotherTrouver(demander) {
+  if (!usbBrotherSupporte()) return null;
+  if (_usbBrother && _usbBrother.opened) return _usbBrother;
+  let dev = null;
+  try {
+    const list = await navigator.usb.getDevices();
+    dev = list.find(function(d) { return d.vendorId === USB_BROTHER_VENDOR; }) || null;
+    if (!dev && demander) dev = await navigator.usb.requestDevice({ filters: [{ vendorId: USB_BROTHER_VENDOR }] });
+  } catch (e) { if (demander) showToast('Brother USB : ' + (e && e.message || e), 'error'); return null; }
+  _usbBrother = dev;
+  return dev;
+}
+async function usbBrotherConnecter() {   // bouton « Connecter » (geste)
+  const dev = await usbBrotherTrouver(true);
+  if (!dev) { showToast('Aucune Brother trouvée en USB : câble branché, imprimante allumée ?', 'error'); return; }
+  try { localStorage.setItem('lbdd_usb_brother', '1'); } catch (e) {}
+  showToast('🔌 ' + usbBrotherLabel() + ' : les tickets sortiront en direct', 'sync');
+  if (typeof renderSpecials === 'function' && currentVue === 'special') renderSpecials();
+}
+function usbBrotherOublier() {
+  try { localStorage.setItem('lbdd_usb_brother', '0'); } catch (e) {}
+  _usbBrother = null;
+  showToast('Brother USB débranchée : retour à la fenêtre d\'impression', 'sync');
+  if (typeof renderSpecials === 'function' && currentVue === 'special') renderSpecials();
+}
+function toggleUsbMiroir(el) { try { localStorage.setItem('lbdd_usb_miroir', el && el.checked ? '1' : '0'); } catch (e) {} }
+// Un canvas (696 px de large, noir sur blanc) → les commandes raster complètes d'une étiquette continue coupée au bout
+function usbBrotherRaster(canvas, opts) {
+  opts = opts || {};
+  const w = canvas.width, h = canvas.height;
+  const px = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const miroir = !!opts.miroir;
+  const offsetG = USB_QL_POINTS - USB_QL_IMPRIMABLE - USB_QL_MARGE_DROITE;   // 12 points de marge à gauche
+  const lignes = new Uint8Array(h * (3 + USB_QL_LIGNE_OCTETS));
+  let o = 0;
+  for (let y = 0; y < h; y++) {
+    lignes[o++] = 0x67; lignes[o++] = 0x00; lignes[o++] = USB_QL_LIGNE_OCTETS;   // 'g' 0 90
+    const base = o;
+    for (let x = 0; x < Math.min(w, USB_QL_IMPRIMABLE); x++) {
+      const i = (y * w + x) * 4;
+      const noir = px[i + 3] > 127 && (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) < 128;
+      if (!noir) continue;
+      const point = offsetG + (miroir ? (USB_QL_IMPRIMABLE - 1 - x) : x);
+      lignes[base + (point >> 3)] |= 0x80 >> (point & 7);
+    }
+    o += USB_QL_LIGNE_OCTETS;
+  }
+  const entete = [];
+  for (let i = 0; i < 200; i++) entete.push(0x00);              // invalide ce qui traîne
+  entete.push(0x1B, 0x40);                                        // ESC @ : initialisation
+  entete.push(0x1B, 0x69, 0x61, 0x01);                            // ESC i a : mode raster
+  entete.push(0x1B, 0x69, 0x7A, 0x80 | 0x04 | 0x02, 0x0A, 62, 0, h & 0xFF, (h >> 8) & 0xFF, (h >> 16) & 0xFF, (h >> 24) & 0xFF, 0x00, 0x00);   // ESC i z : continu 62 mm, h lignes
+  entete.push(0x1B, 0x69, 0x4D, 0x40);                            // ESC i M : coupe automatique
+  entete.push(0x1B, 0x69, 0x41, 0x01);                            // ESC i A : coupe à chaque étiquette
+  entete.push(0x1B, 0x69, 0x4B, 0x08);                            // ESC i K : coupe en fin
+  entete.push(0x1B, 0x69, 0x64, 35, 0x00);                        // ESC i d : marge 35 points (3 mm)
+  entete.push(0x4D, 0x00);                                        // M 0 : sans compression
+  const fin = [0x1A];                                             // imprime et avance
+  const total = new Uint8Array(entete.length + lignes.length + fin.length);
+  total.set(entete, 0); total.set(lignes, entete.length); total.set(fin, entete.length + lignes.length);
+  return total;
+}
+// Envoie les octets à l'imprimante (ouvre, réclame l'interface, bulk OUT par morceaux)
+async function usbBrotherEnvoyer(dev, octets) {
+  if (!dev.opened) await dev.open();
+  if (dev.configuration === null) await dev.selectConfiguration(1);
+  const iface = dev.configuration.interfaces.find(function(it) { return it.alternates.some(function(a) { return a.interfaceClass === 7; }); }) || dev.configuration.interfaces[0];
+  if (!iface.claimed) await dev.claimInterface(iface.interfaceNumber);
+  const alt = iface.alternate || iface.alternates[0];
+  const ep = alt.endpoints.find(function(e) { return e.direction === 'out' && e.type === 'bulk'; });
+  if (!ep) throw new Error('pas de sortie USB sur cette imprimante');
+  const MORCEAU = 16384;
+  for (let i = 0; i < octets.length; i += MORCEAU) {
+    const r = await dev.transferOut(ep.endpointNumber, octets.subarray(i, Math.min(i + MORCEAU, octets.length)));
+    if (r.status !== 'ok') throw new Error('envoi USB ' + r.status);
+  }
+}
+// Les tickets d'un HTML → un par un, en direct, coupés au bout. Renvoie false si pas d'imprimante USB (→ autre voie).
+async function usbBrotherImprimer(labelsHtml, devTest) {
+  const dev = devTest || await usbBrotherTrouver(false);
+  if (!dev) return false;
+  const list = await ticketsEnCanvas(labelsHtml, USB_QL_IMPRIMABLE);
+  for (let i = 0; i < list.length; i++) await usbBrotherEnvoyer(dev, usbBrotherRaster(list[i].canvas, { miroir: usbBrotherMiroir() }));
+  showToast(list.length > 1 ? list.length + ' tickets envoyés à la Brother' : 'Ticket envoyé à la Brother', 'sync');
+  return true;
+}
+// Au chargement : retrouve l'imprimante autorisée (sans fenêtre) et suit les branchements / débranchements
+if (usbBrotherSupporte()) {
+  if (usbBrotherVoulu()) setTimeout(function() { usbBrotherTrouver(false); }, 1500);
+  try {
+    navigator.usb.addEventListener('connect', function(ev) { if (ev.device && ev.device.vendorId === USB_BROTHER_VENDOR) { _usbBrother = ev.device; if (usbBrotherVoulu()) showToast('🔌 Brother USB branchée', 'sync'); } });
+    navigator.usb.addEventListener('disconnect', function(ev) { if (_usbBrother && ev.device === _usbBrother) { _usbBrother = null; if (usbBrotherVoulu()) showToast('Brother USB débranchée', 'error'); } });
+  } catch (e) {}
+}
+async function printLabelsUsb(labelsHtml) {
+  let ok = false;
+  try { ok = await usbBrotherImprimer(labelsHtml); }
+  catch (e) { showToast('Brother USB : ' + (e && e.message || e) + ' — impression par la fenêtre', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); return; }
+  if (!ok) { showToast('Brother USB introuvable (câble ? allumée ?) — impression par la fenêtre', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); }
 }
 let _ticketsPartage = null;   // fichiers prêts, en attente d'un appui (feuille de partage refusée sans geste récent)
 async function partageTickets(files) {
@@ -21692,6 +21825,7 @@ async function printLabelsImage(labelsHtml) {
   if (!(await partageTickets(files))) { showToast('Pas de partage de fichiers sur cet appareil : impression par l\'onglet', 'error'); _printDocument(labelsHtml, LABEL_PAGE_RULE); }
 }
 function printLabels(labelsHtml) {
+  if (usbBrotherVoulu() && usbBrotherSupporte()) { printLabelsUsb(labelsHtml); return; }   // v20.356 — en direct par le câble USB
   if (printModeApp()) { printLabelsImage(labelsHtml); return; }   // v20.354 — image → iPrint&Label
   showToast('Dans la fenêtre d\'impression : choisir la Brother (62 mm), puis ✕ Fermer', 'sync');
   // v20.349 — « size: 62mm auto » n'est PAS du CSS valide (Chrome jetait la taille → A4 : papier qui défile, rien dessus, 25/11).
@@ -21722,6 +21856,7 @@ function labelPageRuleMesuree(conteneur, pageRule) {
 }
 // À appeler dans le geste (avant les await) : Chrome n'ouvre un onglet que juste après un appui ; la page attend ensuite le travail.
 function printWindowOpen() {
+  if (usbBrotherVoulu() && usbBrotherSupporte()) return null;   // v20.356 — en USB, pas d'onglet
   if (printModeApp()) return null;   // v20.354 — en mode image, pas d'onglet
   try {
     if (_printWin && !_printWin.closed) return _printWin;

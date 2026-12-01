@@ -533,7 +533,18 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   « Brother branchée », `printModeApp()` ; **v20.355 : décoché d'office** — sur la tablette de St-Avertin (01/12) iPrint&Label n'apparaît PAS
   dans la feuille de partage (elle n'accepte pas les images envoyées) et Brother Mobile Connect refuse la QL : la voie partage est
   bouchée tant qu'aucune app Brother n'accepte une image partagée ; Phil refuse l'USB-C ; QL-820NWB(c) = Bluetooth classique, pas BLE
-  → pas de Web Bluetooth. Reste : service d'impression par défaut d'Android (AirPrint/IPP, à tester) ou étiquettes prédécoupées 62 × 100). Partage refusé sans geste récent
+  → pas de Web Bluetooth ; service d'impression par défaut d'Android : ne voit pas la QL (01/12). Phil : « On garde le mètre » puis
+  « je veux que ça coupe à la bonne taille », câble USB A>B + adaptateur USB-C acheté).
+- **v20.356 — Brother en USB, en direct (WebUSB, 01/12/2026)** : la tablette de la boutique reliée à la QL-820NWB par câble USB → l'app
+  parle elle-même à l'imprimante, **sans plugin ni fenêtre** : 🖨 → ticket coupé au bout. Bloc « 🔌 Brother branchée par câble USB ? »
+  sous les cases Brother (onglet Special) : **Connecter** (geste → Chrome demande l'autorisation une fois, mémorisée ; `lbdd_usb_brother`),
+  Débrancher, case « ↔ image inversée » (`lbdd_usb_miroir`, si le ticket sort en miroir). `printLabels` : USB d'abord (`usbBrotherVoulu()` +
+  `usbBrotherSupporte()`), puis iPrint&Label (📲), puis onglet. Langage raster Brother (`usbBrotherRaster` : 200 × 0x00, ESC @, ESC i a 01,
+  ESC i z [0x86, 0x0A continu, 62, 0, nb lignes LE32, 0, 0], ESC i M 0x40 coupe auto, ESC i A 01, ESC i K 0x08 coupe en fin, ESC i d 35 pts,
+  M 00, puis « g 00 5A » + 90 octets par ligne (720 points, 696 imprimables à partir du point 12), 1A). Canvas 696 px de large
+  (`ticketsEnCanvas(html, 696)`, un travail par ticket). Envoi `usbBrotherEnvoyer` : interface classe 7, bulk OUT, morceaux de 16 Ko.
+  Imprimante absente ou erreur → fenêtre d'impression (onglet). Vendor Brother 0x04F9. Non testé sur la vraie Brother au moment du push :
+  sens de l'image et marges à ajuster avec Phil. Test : spec 49 (raster sur canvas connu, routage, secours). Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois

@@ -365,4 +365,68 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.356 — Brother en USB (WebUSB) : raster continu 62 mm (en-tête ESC i z, 90 octets par ligne, une ligne par pixel, marge de 12 points, miroir), envoi bulk à l\'imprimante autorisée, client + retrait = 2 travaux, pas d\'onglet ; imprimante absente → fenêtre d\'impression ; bloc Connecter / Débrancher',
+    fn: async (ctx) => {
+      const page = await ouvrir(ctx);
+      const r = await page.evaluate(async () => {
+        const s2 = window.__mockDB.special_orders.find((o) => o.id === 's2'); s2.items = window.__mockDB.special_order_items.filter((i) => i.order_id === 's2'); s2.num_jour = 7;
+        specialOrdersData = [s2];
+        const dodo = (ms) => new Promise((res) => setTimeout(res, ms));
+        const fake = {
+          vendorId: 0x04F9, productName: 'QL-820NWB', serialNumber: 'X1', opened: false, configuration: null, jobs: [], cur: null,
+          async open() { this.opened = true; },
+          async selectConfiguration() { this.configuration = { interfaces: [{ interfaceNumber: 0, claimed: false, alternates: [{ interfaceClass: 7, endpoints: [{ direction: 'out', type: 'bulk', endpointNumber: 2 }] }] }] }; },
+          async claimInterface(n) { this.configuration.interfaces[n].claimed = true; },
+          async transferOut(ep, data) { const a = new Uint8Array(data); if (!this.cur) { this.cur = []; this.jobs.push(this.cur); } for (const b of a) this.cur.push(b); if (a[a.length - 1] === 0x1A) this.cur = null; return { status: 'ok', bytesWritten: a.length }; },
+        };
+        // 1. le raster d'un petit canvas connu : point noir à x=0, y=1 ; blanc ailleurs
+        const c = document.createElement('canvas'); c.width = 696; c.height = 2;
+        const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 696, 2); cx.fillStyle = '#000'; cx.fillRect(0, 1, 1, 1);
+        const ras = usbBrotherRaster(c, {});
+        const rasM = usbBrotherRaster(c, { miroir: true });
+        const hex = (a, i, n) => Array.from(a.slice(i, i + n)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+        const zeros = Array.from(ras.slice(0, 200)).every((b) => b === 0);
+        const entete = hex(ras, 200, 6);   // 1b 40 1b 69 61 01
+        const iz = hex(ras, 206, 13);      // 1b 69 7a 86 0a 3e 00 02 00 00 00 00 00
+        const reste = hex(ras, 219, 15);   // 1b 69 4d 40 1b 69 41 01 1b 69 4b 08 1b 69 64
+        const debutLignes = 219 + 15 + 2 + 2;   // + marge (23 00) + M 00
+        const l0 = ras.slice(debutLignes, debutLignes + 93), l1 = ras.slice(debutLignes + 93, debutLignes + 186);
+        const l1m = rasM.slice(debutLignes + 93, debutLignes + 186);
+        const ligneVide = hex(l0, 0, 3) === '67 00 5a' && Array.from(l0.slice(3)).every((b) => b === 0);
+        const pointGauche = hex(l1, 0, 3) === '67 00 5a' && l1[3 + 1] === 0x08 && Array.from(l1.slice(3)).filter((b) => b).length === 1;   // point 12 → octet 1, bit 0x08
+        const pointMiroir = l1m[3 + 88] === 0x10 && Array.from(l1m.slice(3)).filter((b) => b).length === 1;                               // point 707 → octet 88, bit 0x10
+        const finOk = ras.length === debutLignes + 186 + 1 && ras[ras.length - 1] === 0x1A;
+        // 2. impression des vrais tickets vers la fausse imprimante
+        const ok = await usbBrotherImprimer(ticketLabelHtml(s2, 'special', 'client') + ticketsRetraitHtml(s2, 'special', 1), fake);
+        const jobs = fake.jobs.map((j) => { const u = new Uint8Array(j); const h = u[213] | (u[214] << 8) | (u[215] << 16); let noirs = 0; for (let i = debutLignes; i < u.length - 1; i += 93) for (let k = 3; k < 93; k++) if (u[i + k]) noirs++; return { h, lignes: (u.length - 1 - debutLignes) / 93, noirs, fin: u[u.length - 1] }; });
+        // 3. routage : USB voulue + imprimante autorisée → pas d'onglet, 2 travaux ; imprimante absente → fenêtre d'impression
+        let devices = [fake];
+        const usbStub = { getDevices: async () => devices, requestDevice: async () => fake, addEventListener() {} };
+        Object.defineProperty(navigator, 'usb', { value: usbStub, configurable: true });
+        localStorage.setItem('lbdd_usb_brother', '1');
+        _usbBrother = null;
+        const w = printWindowOpen();
+        const avant = fake.jobs.length;
+        await printOrderTickets('special', 's2', true);
+        for (let i = 0; i < 80 && fake.jobs.length < avant + 2; i++) await dodo(100);
+        const nbJobs = fake.jobs.length - avant;
+        const blocOn = usbBrotherBlockHtml();
+        devices = []; _usbBrother = null; window.__printed = [];
+        await printOrderTickets('special', 's2', 'sac');
+        for (let i = 0; i < 80 && !window.__printed.length; i++) await dodo(100);
+        const secours = window.__printed.length === 1;
+        usbBrotherOublier();
+        const blocOff = usbBrotherBlockHtml();
+        localStorage.removeItem('lbdd_usb_brother');
+        return { zeros, entete, iz, reste, ligneVide, pointGauche, pointMiroir, finOk, ok, jobs, w, nbJobs, secours, blocOn: /Débrancher/.test(blocOn) && /QL-820NWB/.test(blocOn), blocOff: /Connecter/.test(blocOff) };
+      });
+      assert(r.zeros && r.entete === '1b 40 1b 69 61 01' && r.iz === '1b 69 7a 86 0a 3e 00 02 00 00 00 00 00' && r.reste === '1b 69 4d 40 1b 69 41 01 1b 69 4b 08 1b 69 64', 'en-tête raster : init, mode raster, ESC i z continu 62 mm 2 lignes, coupe auto / chaque / fin, marge : ' + JSON.stringify([r.entete, r.iz, r.reste]));
+      assert(r.ligneVide && r.pointGauche && r.pointMiroir && r.finOk, 'lignes : 93 octets, point noir x=0 → bit 12 (octet 1, 0x08), miroir → point 707 (octet 88, 0x10), 1A à la fin : ' + JSON.stringify({ v: r.ligneVide, g: r.pointGauche, m: r.pointMiroir, f: r.finOk }));
+      assert(r.ok && r.jobs.length === 2 && r.jobs.every((j) => j.h === j.lignes && j.h > 1200 && j.h < 2200 && j.noirs > 3000 && j.fin === 0x1A), 'client + retrait → 2 travaux, hauteur annoncée = lignes envoyées (~120-180 mm à 300 dpi), du noir, fin 1A : ' + JSON.stringify(r.jobs));
+      assert(r.w === null && r.nbJobs === 2 && r.blocOn, 'routage USB : pas d\'onglet, 2 travaux via printOrderTickets, bloc « Débrancher » avec le nom : ' + JSON.stringify({ w: r.w, n: r.nbJobs, b: r.blocOn }));
+      assert(r.secours && r.blocOff, 'imprimante absente → fenêtre d\'impression ; bloc « Connecter » après Débrancher : ' + JSON.stringify({ s: r.secours, b: r.blocOff }));
+      await page.close();
+    },
+  },
 ];
