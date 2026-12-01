@@ -2981,7 +2981,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.354';
+const APP_VERSION  = 'v20.355';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21604,7 +21604,7 @@ function ticketLabelHtml(o, kind, variant, part) {   // v20.348 — part = { idx
 function printModeApp() {
   let m = null; try { m = localStorage.getItem('lbdd_print_mode'); } catch (e) {}
   if (m === 'app' || m === 'onglet') return m === 'app';
-  return /Android/i.test(navigator.userAgent) && !!(navigator.share && navigator.canShare);
+  return false;   // v20.355 — décoché d'office : iPrint&Label n'apparaît pas dans la feuille de partage (01/12, St-Avertin), à cocher à la main si une app Brother l'accepte un jour
 }
 function togglePrintModeApp(el) {
   const on = !!(el && el.checked);

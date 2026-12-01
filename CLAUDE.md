@@ -530,7 +530,10 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   → canvas, 62 mm à 300 dpi = 732 px, un PNG par `.lb`, nom `ticket-<n° du jour>-<i>.png`) et l'envoie à la **feuille de partage**
   (`partageTickets`, `navigator.share` avec fichiers) : la vendeuse choisit **iPrint&Label** puis Imprimer, l'app Brother coupe au bout de
   l'image (vérifié par Phil avec une capture d'écran). Réglage par tablette `lbdd_print_mode` (case « 📲 Tickets par l'app Brother » sous
-  « Brother branchée », `printModeApp()` : coché d'office sur Android avec partage de fichiers). Partage refusé sans geste récent
+  « Brother branchée », `printModeApp()` ; **v20.355 : décoché d'office** — sur la tablette de St-Avertin (01/12) iPrint&Label n'apparaît PAS
+  dans la feuille de partage (elle n'accepte pas les images envoyées) et Brother Mobile Connect refuse la QL : la voie partage est
+  bouchée tant qu'aucune app Brother n'accepte une image partagée ; Phil refuse l'USB-C ; QL-820NWB(c) = Bluetooth classique, pas BLE
+  → pas de Web Bluetooth. Reste : service d'impression par défaut d'Android (AirPrint/IPP, à tester) ou étiquettes prédécoupées 62 × 100). Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois
