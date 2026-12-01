@@ -113,4 +113,32 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.353 — vue Par pro : tableau un pro par ligne (Lodge 3 commandes / 2 pas en compte / 118 pièces, Clapotis 2 / 1 / 12) ; un appui sur le pro = son mois seul (calendrier, produits, cartes) ; « 💶 Tout mettre en compte (2) » passe ses 2 commandes en compte signées backoffice ; ✕ revient à tous les pros',
+    fn: async (ctx) => {
+      const page = await preparePage(ctx, { db: db() });
+      await ouvrir(page);
+      await page.evaluate(() => { mecSetEtat('all'); mecSetVue('pros'); });
+      const l0 = await texte(page, '.mec-pros-table tbody tr');
+      assert(l0.length === 2 && /^▶ Loire Valley Lodge 3 2 118 21,60 € \(2 sans prix\)$/.test(l0[0]) && /^▶ Le Clapotis 2 1 12 – \(2 sans prix\)$/.test(l0[1]), 'tableau par pro : ' + JSON.stringify(l0));
+      await page.evaluate(() => mecChoisirPro('lodge'));
+      const bandeau = (await texte(page, '.mec-pro-bandeau'))[0];
+      assert(/👤 Loire Valley Lodge · 3 commandes ce mois, 2 pas mises en compte 💶 Tout mettre en compte \(2\) ✕ Tous les pros/.test(bandeau), 'bandeau du pro : ' + bandeau);
+      const cal = await page.evaluate(() => Array.from(document.querySelectorAll('.mec-day')).filter((d) => !d.classList.contains('vide')).map((d) => d.className.replace('mec-day ', '') + ':' + d.querySelector('.mec-n').textContent + ' ' + d.querySelector('.mec-c').textContent));
+      assert(cal.join('|') === 'ko:3 0 / 1|ko:7 0 / 1|ok:8 1 / 1', 'calendrier du pro seul : ' + JSON.stringify(cal));
+      const prods = await texte(page, '.mec-prod-table tbody tr');
+      assert(prods.length === 2 && /^Tradition précuite surgelée 100 \(5 sacs\) 2/.test(prods[0]) && /^Tradition 18 2 21,60 €$/.test(prods[1]), 'produits du pro : ' + JSON.stringify(prods));
+      const n = await page.evaluate(() => document.querySelectorAll('.mec-carte').length);
+      assert(n === 3, 'cartes du pro seul : ' + n);
+      await page.evaluate(async () => { await mecToutMettreEnCompte(); });
+      const rows = await page.evaluate(() => window.__mockDB.pro_orders.filter((o) => o.pro_id === 'lodge').map((o) => o.id + ':' + (o.mise_en_compte_by || '-')));
+      assert(rows.join('|') === 'l3:backoffice|l7:backoffice|l8:livreur|juin:-', 'tout mis en compte, signé backoffice, juin et l8 intacts : ' + JSON.stringify(rows));
+      const b2 = (await texte(page, '.mec-pro-bandeau'))[0];
+      assert(/0 pas mise en compte/.test(b2) && !/Tout mettre en compte/.test(b2), 'bandeau après : ' + b2);
+      await page.evaluate(() => mecChoisirPro(null));
+      const l1 = await texte(page, '.mec-pros-table tbody tr');
+      assert(l1.length === 2 && /Loire Valley Lodge 3 0 118/.test(l1[0]), 'retour à tous les pros : ' + JSON.stringify(l1));
+      await page.close();
+    },
+  },
 ];

@@ -1,0 +1,936 @@
+[
+ {
+  "id": "ceec4dad-f936-4965-b39d-9245dbdf2ac6",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "le_chateauneuf",
+  "date_livraison": "2026-11-05",
+  "boutique_source": "tours",
+  "statut": "confirme",
+  "notes": "Bonjour, la commande est pour jeudi matin. Merci",
+  "created_at": "2026-11-04T20:26:15.236753+00:00",
+  "created_by": "pro_self:Nicolas",
+  "creneau": "apres_midi",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "1cd3d2e6-b1a3-4a31-bdaa-b0f36d97d0fb",
+    "qty": 2,
+    "product_id": "tourte_de_meule_copie_ocxdc5",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "ceec4dad-f936-4965-b39d-9245dbdf2ac6",
+    "prix_applique": null
+   },
+   {
+    "id": "8b3e1130-79b6-4037-a41f-cbfb76130c73",
+    "qty": 1,
+    "product_id": "vp_tra",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "ceec4dad-f936-4965-b39d-9245dbdf2ac6",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "58793db4-116b-454c-a0c0-ce13e533f24b",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "le_chateauneuf",
+  "date_livraison": "2026-11-05",
+  "boutique_source": "tours",
+  "statut": "confirme",
+  "notes": "Bonjour, la commande est pour jeudi matin. Merci",
+  "created_at": "2026-11-04T20:26:15.467268+00:00",
+  "created_by": "pro_self:Nicolas",
+  "creneau": "apres_midi",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "5f7896c6-6c14-4ceb-8eb4-7cae0c3f851c",
+    "qty": 2,
+    "product_id": "tourte_de_meule_copie_ocxdc5",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "58793db4-116b-454c-a0c0-ce13e533f24b",
+    "prix_applique": null
+   },
+   {
+    "id": "31e89fbd-db7a-4c7a-bce7-ae8729d591d3",
+    "qty": 1,
+    "product_id": "vp_tra",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "58793db4-116b-454c-a0c0-ce13e533f24b",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "a3ddedc5-b7e5-4591-a033-a81c40a25233",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-07",
+  "boutique_source": "local",
+  "statut": "livre",
+  "notes": null,
+  "created_at": "2026-11-05T08:27:08.229215+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "9bc8e61a-55be-4b31-a6ad-c3fd1b1089c0",
+    "qty": 40,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "a3ddedc5-b7e5-4591-a033-a81c40a25233",
+    "prix_applique": null
+   },
+   {
+    "id": "155623a4-ec9f-44dd-b862-fe9299e9c517",
+    "qty": 10,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "a3ddedc5-b7e5-4591-a033-a81c40a25233",
+    "prix_applique": null
+   },
+   {
+    "id": "b7573849-d034-4fe9-9e93-2110d13c8adb",
+    "qty": 5,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "a3ddedc5-b7e5-4591-a033-a81c40a25233",
+    "prix_applique": null
+   },
+   {
+    "id": "b24d58e7-ddde-463f-a83d-3570def22e9f",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "a3ddedc5-b7e5-4591-a033-a81c40a25233",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "76d1242e-47a3-41e4-98c6-3b9634f099f9",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-07",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-05T08:27:09.212793+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "e45ff839-091f-4cff-ab69-84df8109e1d6",
+    "qty": 40,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "76d1242e-47a3-41e4-98c6-3b9634f099f9",
+    "prix_applique": null
+   },
+   {
+    "id": "811c0189-1ba1-479b-8e7b-32bbcc4cb629",
+    "qty": 10,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "76d1242e-47a3-41e4-98c6-3b9634f099f9",
+    "prix_applique": null
+   },
+   {
+    "id": "e207b38d-536a-4bd4-9c05-b9c714b83d58",
+    "qty": 5,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "76d1242e-47a3-41e4-98c6-3b9634f099f9",
+    "prix_applique": null
+   },
+   {
+    "id": "849980eb-db79-4699-a3cc-311b270668d1",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "76d1242e-47a3-41e4-98c6-3b9634f099f9",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "24c0787b-d757-41f2-87b1-bff677bdabb4",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "cubrik",
+  "date_livraison": "2026-11-13",
+  "boutique_source": "tours",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-11T12:06:35.68598+00:00",
+  "created_by": "pro_self:LEXA",
+  "creneau": "matin",
+  "mise_en_compte_at": "2026-11-13T11:25:53.821+00:00",
+  "mise_en_compte_by": "tours",
+  "pro_order_items": [
+   {
+    "id": "3de41e23-49b5-495c-9745-1eb1b75d4f37",
+    "qty": 3,
+    "product_id": "vp_mat",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "24c0787b-d757-41f2-87b1-bff677bdabb4",
+    "prix_applique": null
+   },
+   {
+    "id": "e68a60d3-416c-45e9-bab1-52cec227d215",
+    "qty": 10,
+    "product_id": "vp_tra",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "24c0787b-d757-41f2-87b1-bff677bdabb4",
+    "prix_applique": null
+   },
+   {
+    "id": "fbf352fc-7694-4d1a-a2ed-9c17dcd8c0e8",
+    "qty": 15,
+    "product_id": "vp_bur",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "24c0787b-d757-41f2-87b1-bff677bdabb4",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "5ec614b0-c336-41f9-a9e9-52669b4da122",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "cubrik",
+  "date_livraison": "2026-11-13",
+  "boutique_source": "tours",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-11T12:06:36.785952+00:00",
+  "created_by": "pro_self:LEXA",
+  "creneau": "matin",
+  "mise_en_compte_at": "2026-11-13T11:25:54.328+00:00",
+  "mise_en_compte_by": "tours",
+  "pro_order_items": [
+   {
+    "id": "d6ae18f8-2d55-411a-af5b-f4c45aa2c1ee",
+    "qty": 3,
+    "product_id": "vp_mat",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5ec614b0-c336-41f9-a9e9-52669b4da122",
+    "prix_applique": null
+   },
+   {
+    "id": "07cf7bfc-5ee8-4fe3-bdb5-60417aeab836",
+    "qty": 10,
+    "product_id": "vp_tra",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5ec614b0-c336-41f9-a9e9-52669b4da122",
+    "prix_applique": null
+   },
+   {
+    "id": "294949b4-cfb6-46ee-b6f9-7e06014510ef",
+    "qty": 15,
+    "product_id": "vp_bur",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5ec614b0-c336-41f9-a9e9-52669b4da122",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "8ee908ed-eb5c-4f0d-97fc-a09bb8f7b367",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-21",
+  "boutique_source": "local",
+  "statut": "livre",
+  "notes": null,
+  "created_at": "2026-11-20T15:26:11.711789+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": "2026-12-01T08:39:30.355+00:00",
+  "mise_en_compte_by": "livreur",
+  "pro_order_items": [
+   {
+    "id": "3346015b-4e1f-4def-b5c1-39947252bf98",
+    "qty": 40,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "8ee908ed-eb5c-4f0d-97fc-a09bb8f7b367",
+    "prix_applique": null
+   },
+   {
+    "id": "1f66da95-f4ca-4f72-99fc-e5eb24a09727",
+    "qty": 20,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "8ee908ed-eb5c-4f0d-97fc-a09bb8f7b367",
+    "prix_applique": null
+   },
+   {
+    "id": "f76a0cee-5b1d-458e-a58d-11156a77bda6",
+    "qty": 5,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "8ee908ed-eb5c-4f0d-97fc-a09bb8f7b367",
+    "prix_applique": null
+   },
+   {
+    "id": "3b700c01-0261-4a9d-a57e-5d7b5bb54743",
+    "qty": 40,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "8ee908ed-eb5c-4f0d-97fc-a09bb8f7b367",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "3447d4d5-3835-49cf-af0a-e53a36b4d9e3",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-21",
+  "boutique_source": "local",
+  "statut": "livre",
+  "notes": null,
+  "created_at": "2026-11-20T15:26:12.229643+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "1794c69b-57fd-463f-a77d-446efe7fb6f3",
+    "qty": 40,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3447d4d5-3835-49cf-af0a-e53a36b4d9e3",
+    "prix_applique": null
+   },
+   {
+    "id": "5d181cd4-9907-4db0-8f8e-6e2ac3216707",
+    "qty": 20,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3447d4d5-3835-49cf-af0a-e53a36b4d9e3",
+    "prix_applique": null
+   },
+   {
+    "id": "40620811-cfde-4287-9a3d-dfd0edf6929d",
+    "qty": 5,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3447d4d5-3835-49cf-af0a-e53a36b4d9e3",
+    "prix_applique": null
+   },
+   {
+    "id": "8b7a3762-e1a5-44fc-a97e-da3a893ac86b",
+    "qty": 40,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3447d4d5-3835-49cf-af0a-e53a36b4d9e3",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "79785f78-351e-4665-b25e-e8e0174f7850",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.092538+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "afeeb0d4-75d7-4559-b73d-b4e19ae566a8",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "79785f78-351e-4665-b25e-e8e0174f7850",
+    "prix_applique": null
+   },
+   {
+    "id": "55face62-6d22-4a04-ba5a-9f3ca5034ee2",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "79785f78-351e-4665-b25e-e8e0174f7850",
+    "prix_applique": null
+   },
+   {
+    "id": "44c0d9c1-b51c-46d6-8a57-7f14b6485c56",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "79785f78-351e-4665-b25e-e8e0174f7850",
+    "prix_applique": null
+   },
+   {
+    "id": "88350179-a3a7-4cb8-ad12-c5ac3daf8539",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "79785f78-351e-4665-b25e-e8e0174f7850",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "5222ecd2-7c3f-4c23-8795-db0727151a1c",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "livre",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.123761+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "1e8f70ad-b5b7-477f-a0af-c5c5d22ff04f",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5222ecd2-7c3f-4c23-8795-db0727151a1c",
+    "prix_applique": null
+   },
+   {
+    "id": "fb848050-146a-4447-9216-82a57fafe0ce",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5222ecd2-7c3f-4c23-8795-db0727151a1c",
+    "prix_applique": null
+   },
+   {
+    "id": "d77b41d9-b016-4f9f-abac-1f35a8e1fcf9",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5222ecd2-7c3f-4c23-8795-db0727151a1c",
+    "prix_applique": null
+   },
+   {
+    "id": "fc4347dd-77c0-4e2e-83f5-dc098c27cbb4",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5222ecd2-7c3f-4c23-8795-db0727151a1c",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "19cee3f7-d895-4813-ab5d-8d58254783d1",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.124081+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "e00aafc6-2555-4d58-9c31-1e3976be0493",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "19cee3f7-d895-4813-ab5d-8d58254783d1",
+    "prix_applique": null
+   },
+   {
+    "id": "7882d8e1-90d9-4813-a15f-91ba3c73cb06",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "19cee3f7-d895-4813-ab5d-8d58254783d1",
+    "prix_applique": null
+   },
+   {
+    "id": "a73329b7-d4ad-4b49-9801-1e34a84a7003",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "19cee3f7-d895-4813-ab5d-8d58254783d1",
+    "prix_applique": null
+   },
+   {
+    "id": "47b4ee0c-a8f6-4be9-a2d2-c870fd27ed47",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "19cee3f7-d895-4813-ab5d-8d58254783d1",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "842eb242-a20b-4ba7-a191-809f7316cf09",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.185831+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "408090fc-3e82-4499-9c05-7c5f4e5fcba5",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "842eb242-a20b-4ba7-a191-809f7316cf09",
+    "prix_applique": null
+   },
+   {
+    "id": "017a86ee-bc1c-4e18-a8fd-42cd1c78c1e8",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "842eb242-a20b-4ba7-a191-809f7316cf09",
+    "prix_applique": null
+   },
+   {
+    "id": "410945a2-7aa6-48df-974a-ce029ffe3a46",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "842eb242-a20b-4ba7-a191-809f7316cf09",
+    "prix_applique": null
+   },
+   {
+    "id": "660f06fd-1f2b-430c-86da-ada37701929f",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "842eb242-a20b-4ba7-a191-809f7316cf09",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "5d7b792c-3ec0-4cfc-b259-0ca7991a975b",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.189224+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "7fd9880a-bc27-469e-a2be-c5650c1c7cc2",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5d7b792c-3ec0-4cfc-b259-0ca7991a975b",
+    "prix_applique": null
+   },
+   {
+    "id": "8c91a095-974b-4f8d-a78a-a079bf8042aa",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5d7b792c-3ec0-4cfc-b259-0ca7991a975b",
+    "prix_applique": null
+   },
+   {
+    "id": "7884e109-a7f9-4316-afa4-a4de38d4a370",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5d7b792c-3ec0-4cfc-b259-0ca7991a975b",
+    "prix_applique": null
+   },
+   {
+    "id": "373b1ebd-c170-4d73-95ce-1710a13dfb2d",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "5d7b792c-3ec0-4cfc-b259-0ca7991a975b",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "14540374-f8b4-4938-b83b-6bd8c38a0c02",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.189652+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "dafe98a4-2514-4544-8318-2cbe1b1a7cdc",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "14540374-f8b4-4938-b83b-6bd8c38a0c02",
+    "prix_applique": null
+   },
+   {
+    "id": "da3f9d42-6298-4312-8daf-5637f490be72",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "14540374-f8b4-4938-b83b-6bd8c38a0c02",
+    "prix_applique": null
+   },
+   {
+    "id": "6fe68cc2-55a6-4004-863e-17e0b09f7a21",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "14540374-f8b4-4938-b83b-6bd8c38a0c02",
+    "prix_applique": null
+   },
+   {
+    "id": "0a6e99e0-058e-4e96-bf48-ecbf565d97e7",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "14540374-f8b4-4938-b83b-6bd8c38a0c02",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "82b7722e-5f53-4fb8-96ff-3942bbc097f8",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.191589+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "cafd82d0-06f7-4dbb-ba55-daa2cdc81267",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "82b7722e-5f53-4fb8-96ff-3942bbc097f8",
+    "prix_applique": null
+   },
+   {
+    "id": "0e3f4aca-3ff7-4d4c-a713-e4c8ad15e3ed",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "82b7722e-5f53-4fb8-96ff-3942bbc097f8",
+    "prix_applique": null
+   },
+   {
+    "id": "06e45851-a1b5-4f25-b133-5c6bca5c3ee0",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "82b7722e-5f53-4fb8-96ff-3942bbc097f8",
+    "prix_applique": null
+   },
+   {
+    "id": "44de3100-22fb-4895-bf24-90c102ba827f",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "82b7722e-5f53-4fb8-96ff-3942bbc097f8",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "3a01b20c-c97c-4b1d-94b9-ccd597b68ede",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.195486+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": "2026-12-01T08:42:53.776+00:00",
+  "mise_en_compte_by": "livreur",
+  "pro_order_items": [
+   {
+    "id": "2222ba8d-1670-44ed-973e-d1140c84f3a4",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3a01b20c-c97c-4b1d-94b9-ccd597b68ede",
+    "prix_applique": null
+   },
+   {
+    "id": "0bda2ed2-3e0e-4fab-a54e-9f5103de9344",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3a01b20c-c97c-4b1d-94b9-ccd597b68ede",
+    "prix_applique": null
+   },
+   {
+    "id": "8c9bed13-6cb8-4dba-aca3-d68015fb2cb9",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3a01b20c-c97c-4b1d-94b9-ccd597b68ede",
+    "prix_applique": null
+   },
+   {
+    "id": "61657b21-f825-4984-85c6-646221c36775",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "3a01b20c-c97c-4b1d-94b9-ccd597b68ede",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "9fd253b6-b256-410a-8328-6cf0d56fc112",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.206708+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "89153c21-40ea-4763-8e28-76afcdb19521",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "9fd253b6-b256-410a-8328-6cf0d56fc112",
+    "prix_applique": null
+   },
+   {
+    "id": "3bd4e4ba-ed3e-411b-b248-fc297825628c",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "9fd253b6-b256-410a-8328-6cf0d56fc112",
+    "prix_applique": null
+   },
+   {
+    "id": "71712772-402e-4d5f-b0c4-2b5552e4f830",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "9fd253b6-b256-410a-8328-6cf0d56fc112",
+    "prix_applique": null
+   },
+   {
+    "id": "9d05f2ae-503f-4acb-9781-6667f54eeee1",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "9fd253b6-b256-410a-8328-6cf0d56fc112",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "2ee030c5-d751-4954-87ea-52b0b68c379d",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.207718+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "3c37231b-5582-4868-82b9-031c1386744d",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "2ee030c5-d751-4954-87ea-52b0b68c379d",
+    "prix_applique": null
+   },
+   {
+    "id": "b700fb61-9850-4b08-9b94-552e1b668d0a",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "2ee030c5-d751-4954-87ea-52b0b68c379d",
+    "prix_applique": null
+   },
+   {
+    "id": "36d26440-c47b-4e4a-9dc0-5bfeee8833bb",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "2ee030c5-d751-4954-87ea-52b0b68c379d",
+    "prix_applique": null
+   },
+   {
+    "id": "6092ad4c-708f-451c-ba5c-cbfcd596c72c",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "2ee030c5-d751-4954-87ea-52b0b68c379d",
+    "prix_applique": null
+   }
+  ]
+ },
+ {
+  "id": "e0d03725-5525-4676-971b-250199e7393a",
+  "tenant_id": "00000000-0000-0000-0000-000000000001",
+  "pro_id": "loire_valley_lodge",
+  "date_livraison": "2026-11-24",
+  "boutique_source": "local",
+  "statut": "confirme",
+  "notes": null,
+  "created_at": "2026-11-23T16:27:32.40471+00:00",
+  "created_by": "pro_self",
+  "creneau": "matin",
+  "mise_en_compte_at": null,
+  "mise_en_compte_by": null,
+  "pro_order_items": [
+   {
+    "id": "91b9a9d8-aa20-4e01-835a-45ac13e936a5",
+    "qty": 80,
+    "product_id": "brioche_feuilletee_lodge_crue_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "e0d03725-5525-4676-971b-250199e7393a",
+    "prix_applique": null
+   },
+   {
+    "id": "6e03cce7-fb47-44d7-bec7-47ccc8126536",
+    "qty": 40,
+    "product_id": "mathis_15kg_precuit_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "e0d03725-5525-4676-971b-250199e7393a",
+    "prix_applique": null
+   },
+   {
+    "id": "cf580f6b-c1ca-4f60-89f1-3c8537946d6d",
+    "qty": 10,
+    "product_id": "mathis_15kg_tranche_115mm_surg",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "e0d03725-5525-4676-971b-250199e7393a",
+    "prix_applique": null
+   },
+   {
+    "id": "c27338c5-ad88-4add-a605-4c21d7b74dc0",
+    "qty": 80,
+    "product_id": "tradition_surgelee",
+    "prepared_at": null,
+    "prepared_by": null,
+    "pro_order_id": "e0d03725-5525-4676-971b-250199e7393a",
+    "prix_applique": null
+   }
+  ]
+ }
+]
