@@ -546,7 +546,21 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   Imprimante absente ou erreur → fenêtre d'impression (onglet). Vendor Brother 0x04F9. **Essai réel le 01/12 à St-Avertin : « ça s'imprime
   nickel, en miroir »** → **v20.357 : raster en miroir par défaut** (la QL numérote ses points de droite à gauche ; `usbBrotherMiroir()` =
   `!usbBrotherFlip()`, case « ↔ image inversée » = `lbdd_usb_flip`, pour une imprimante qui ferait l'inverse). Charge : l'adaptateur USB-C
-  simple ne charge pas la tablette → hub USB-C alimenté à prévoir. Test : spec 49 (raster sur canvas connu, routage, secours). Partage refusé sans geste récent
+  simple ne charge pas la tablette → hub USB-C alimenté à prévoir. Test : spec 49 (raster sur canvas connu, routage, secours).
+- **Recette d'installation Brother par boutique (validée à St-Avertin le 01/12/2026 ; fiche équipe : `aide.html?role=brother`)** :
+  1. Matériel : QL-820NWB + rouleau continu DK-22205 (62 mm) + **câble USB A → B** + **adaptateur USB-C** (USB-A femelle → USB-C) pour la
+     tablette ; l'adaptateur simple ne recharge pas la tablette → **hub USB-C avec port d'alimentation** si la tablette reste à poste.
+  2. Imprimante : rouleau en place, allumée ; le câble réseau n'est plus nécessaire (si on le garde : **WLAN Off** sur l'imprimante,
+     sinon la prise câble est coupée). Ne pas installer / utiliser les apps Brother sur la tablette (Mobile Connect, iPrint&Label).
+  3. Brancher : si Android propose « Ouvrir Brother Print Service Plugin ? » → **Non** (« ne plus demander »).
+  4. App → boutique → onglet **Spéciales** (ou **🎄 Noël** pendant une fête) → sous « 📋 Récap du jour » : ligne « 🔌 Brother branchée
+     par câble USB sur cette tablette ? » → **Connecter** → fenêtre Chrome → **QL-820NWB** → valider (une seule fois, mémorisé).
+  5. Test : 🖨 sur une commande → 🏷️ Ticket retrait → sort coupé au bout. En miroir → cocher « ↔ image inversée » (ne devrait plus arriver
+     depuis v20.357). Cocher « 🖨 Brother branchée » si on veut le ticket client automatique à chaque commande.
+  6. Une tablette par boutique au câble ; les autres tablettes retombent sur la fenêtre d'impression (plugin Brother, 1 m par ticket, format
+     « 62mm x 1m » à choisir ; « 62mm x 100mm » = « Mauvais type de rouleau »).
+  Dépannage : « Brother USB introuvable » = câble / imprimante éteinte / adaptateur → rebrancher puis Connecter ; la fenêtre d'impression qui
+  s'ouvre = secours (imprimante pas vue en USB). Boutiques faites : **St-Avertin (01/12)** ; à faire : Veigné, Tours, Le Local. Partage refusé sans geste récent
   (`NotAllowedError`, par ex. ticket client automatique après l'enregistrement) → fenêtre « 📲 Envoyer à l'app Brother » (un appui) ; feuille
   fermée (`AbortError`) → rien ; image impossible (Safari) ou pas de partage → onglet ticket.html. `printWindowOpen()` n'ouvre rien en mode
   image. La feuille A4 du récap reste par l'onglet. Recette tablette : iPrint&Label installé (Play Store), imprimante choisie dedans une fois
