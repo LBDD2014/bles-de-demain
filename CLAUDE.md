@@ -592,6 +592,10 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   de l'onglet Fêtes) : date + site, tri par heure / par nom (civilité ignorée), Tout / Matin / Après-midi, loupe nom ou n° (filtre
   sans re-rendu), bouton « Mis de côté ✓ » qui **cache la ligne au fur et à mesure** (statut `prete`), « Voir les faites (n) »
   (prête + venu chercher), 🏷️ par ligne (client + sac), « 🏷️ Tous les sacs » (liste affichée, ordre des heures) et « 🖨 Feuille A4 ».
+  **v20.361 — puces d'heures** (Phil, 02/12 : « choisir d'imprimer par heure pour classer mes tickets ») : sous Tout / Matin / Après-midi,
+  une puce par **heure de retrait** présente (« 09h (2) », « Sans heure (1) », `recapHeures`, heure pleine `recapHeureOf`), « Toutes les
+  heures » pour revenir ; une heure choisie (`recapJour.heure`) filtre la liste et le bouton devient « 🏷️ Tickets retrait de 09h (2) »
+  (`recapPrintSacs` imprime la liste visible). Changer de période / jour / site remet toutes les heures. Test : spec 49.
 - **🏷️ Plusieurs tickets retrait par commande — « Combien de contenants ? » (v20.348, 23/11/2026)** : Phil (22/11) : « par défaut 1 étiquette,
   mais ils peuvent choisir plus manuellement », et l'app « apprend au quotidien auprès des équipes par rapport aux clics qu'ils font sur la
   tablette ». Compteur **« Contenants − N + »** dans la fenêtre 🖨 (au-dessus de « Ticket retrait ») et sur chaque ligne du Récap du jour

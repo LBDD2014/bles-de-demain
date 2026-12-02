@@ -1423,6 +1423,7 @@ background: var(--green); color: white; border-color: var(--green);
 .rj-seg { display:inline-flex; border:1.5px solid var(--gold-dark); border-radius:10px; overflow:hidden; }
 .rj-seg button { background:transparent; border:none; color:var(--gold-dark); font:inherit; font-weight:700; padding:9px 12px; cursor:pointer; min-height:40px; }
 .rj-seg button.on { background:var(--gold-dark); color:#fff; }
+.rj-heures .rj-seg { flex-wrap:wrap; }   /* v20.361 — puces d'heures : passent à la ligne sur tablette */
 .rj-search { flex:1; min-width:170px; }
 .rj-done { display:flex; align-items:center; gap:6px; font-size:13px; cursor:pointer; white-space:nowrap; }
 .rj-list { display:grid; gap:6px; }
@@ -2982,7 +2983,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.360';
+const APP_VERSION  = 'v20.361';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22178,7 +22179,7 @@ function recapIsDone(o) { return o.status === 'prete' || o.status === 'livree' |
 function recapCustomerKey(n) { return String(n || '').replace(/^(mme|m\.|mr|mlle|madame|monsieur)\s+/i, '').toLowerCase(); }
 async function openRecapJour(kind, dateISO) {
   const site = RECAP_SITES.indexOf(currentBoutique) !== -1 ? currentBoutique : 'veigne';
-  recapJour = { kind: kind, date: dateISO || (kind === 'special' && typeof selectedSpecialDay !== 'undefined' && selectedSpecialDay) || todayISO(), site: site, sort: 'heure', period: 'all', q: '', showDone: false, rows: [], loading: true };
+  recapJour = { kind: kind, date: dateISO || (kind === 'special' && typeof selectedSpecialDay !== 'undefined' && selectedSpecialDay) || todayISO(), site: site, sort: 'heure', period: 'all', heure: null, q: '', showDone: false, rows: [], loading: true };   // v20.361 : heure = une heure de retrait choisie (null = toutes)
   renderRecapJour();
   await loadRecapJour();
 }
@@ -22203,10 +22204,25 @@ async function loadRecapJour() {
   s.rows = rows; s.loading = false;
   renderRecapJour();
 }
-function recapVisibleRows() {
+// v20.361 — Phil (02/12) : « choisir d'imprimer par heure pour classer mes tickets » : une puce par heure de retrait (08h, 09h…),
+// « Sans heure » pour les commandes sans heure ; la liste et « Tous les tickets retrait » ne portent que sur l'heure choisie.
+function recapHeureOf(o) { const m = /^(\d{1,2}):/.exec(String(o.pickup_time || '')); return m ? String(m[1]).padStart(2, '0') : 'sans'; }
+function recapHeureLabel(h) { return h === 'sans' ? 'Sans heure' : h + 'h'; }
+function recapRowsAvantHeure() {   // ce que le filtre d'heure voit : faites cachées / période appliquées, heure pas encore
   const s = recapJour; if (!s) return [];
   let list = s.rows.filter(function(o) { return s.showDone || !recapIsDone(o) || (s.justDone && s.justDone[o.id]); });   // v20.323 — ce qu'on vient de faire reste visible (pour annuler)
   if (s.period !== 'all') list = list.filter(function(o) { return ticketPeriode(o, s.site) === s.period; });
+  return list;
+}
+function recapHeures() {   // [{ h, n }] triées, « sans » en dernier
+  const cnt = {};
+  recapRowsAvantHeure().forEach(function(o) { const h = recapHeureOf(o); cnt[h] = (cnt[h] || 0) + 1; });
+  return Object.keys(cnt).sort(function(a, b) { return a === 'sans' ? 1 : b === 'sans' ? -1 : a.localeCompare(b); }).map(function(h) { return { h: h, n: cnt[h] }; });
+}
+function recapVisibleRows() {
+  const s = recapJour; if (!s) return [];
+  let list = recapRowsAvantHeure();
+  if (s.heure) list = list.filter(function(o) { return recapHeureOf(o) === s.heure; });
   list.sort(s.sort === 'nom'
     ? function(a, b) { return recapCustomerKey(a.customer_name).localeCompare(recapCustomerKey(b.customer_name), 'fr') || (a.num_jour || 0) - (b.num_jour || 0); }
     : function(a, b) { return String(a.pickup_time || '99:99').localeCompare(String(b.pickup_time || '99:99')) || (a.num_jour || 0) - (b.num_jour || 0); });
@@ -22236,6 +22252,10 @@ function renderRecapJour() {
     + '<input type="search" class="product-filter-input rj-search" placeholder="🔍 Nom ou n° de commande" value="' + escapeHtml(s.q) + '" oninput="recapFilter(this.value)">'
     + '<label class="rj-done"><input type="checkbox" ' + (s.showDone ? 'checked' : '') + ' onchange="recapSet(\'showDone\', this.checked ? \'1\' : \'\')"> Voir les faites (' + nDone + ')</label>'
     + '</div>';
+  const heures = s.loading ? [] : recapHeures();   // v20.361 — une puce par heure de retrait
+  if (heures.length > 1 || s.heure) {
+    h += '<div class="rj-bar rj-heures">' + seg('heure', s.heure || '', [['', 'Toutes les heures']].concat(heures.map(function(x) { return [x.h, recapHeureLabel(x.h) + ' (' + x.n + ')']; }))) + '</div>';
+  }
   if (s.loading) h += '<div class="empty-state">Chargement…</div>';
   else if (!list.length) h += '<div class="empty-state">' + (s.rows.length ? 'Tout est fait sur cette période 👍' : 'Aucune commande ce jour-là à ' + escapeHtml(ticketSiteNom(s.site)) + '.') + '</div>';
   else {
@@ -22260,7 +22280,7 @@ function renderRecapJour() {
     h += '</div>';
   }
   h += '<div class="rj-bar" style="margin-top:12px">'
-    + '<button type="button" class="btn-gold" onclick="recapPrintSacs()"' + (list.length ? '' : ' disabled') + '>🏷️ Tous les tickets retrait (' + list.length + ') <small style="font-weight:500;opacity:.85">· Brother</small></button>'
+    + '<button type="button" class="btn-gold" onclick="recapPrintSacs()"' + (list.length ? '' : ' disabled') + '>🏷️ ' + (s.heure ? 'Tickets retrait de ' + escapeHtml(recapHeureLabel(s.heure)) : 'Tous les tickets retrait') + ' (' + list.length + ') <small style="font-weight:500;opacity:.85">· Brother</small></button>'
     + '<button type="button" class="btn-gold" onclick="recapPrintSheet()"' + (list.length ? '' : ' disabled') + '>🖨 Feuille A4 <small style="font-weight:500;opacity:.85">· imprimante classique</small></button>'
     + '<button type="button" class="btn-grey" style="margin-left:auto" onclick="closeRecapJour()">Fermer</button>'
     + '</div></div>';
@@ -22271,7 +22291,9 @@ function renderRecapJour() {
 function recapSet(k, v) {
   const s = recapJour; if (!s) return;
   if (k === 'showDone') s.showDone = !!v;
+  else if (k === 'heure') s.heure = v || null;   // v20.361
   else s[k] = v;
+  if (k === 'period' || k === 'date' || k === 'site') s.heure = null;   // v20.361 — changer de période / jour / site remet « toutes les heures »
   if (k !== 'showDone') s.justDone = {};   // v20.323 — on repart propre
   if (k === 'date' || k === 'site') { renderRecapJour(); loadRecapJour(); } else renderRecapJour();
 }

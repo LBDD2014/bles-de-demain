@@ -475,4 +475,40 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.361 — Récap du jour : une puce par heure de retrait (09h (2), 10h (1), Sans heure (1)) ; une heure choisie = liste et « Tickets retrait de 09h » limités à cette heure, dans l\'ordre ; changer de période remet « Toutes les heures »',
+    fn: async (ctx) => {
+      const d = db();
+      d.special_orders = d.special_orders.filter((o) => o.id !== 'tours' && o.id !== 'annulee');
+      d.special_orders.forEach((o, i) => { o.pickup_time = ['09:00', '09:30', '10:00', null][i] || null; o.status = 'a_faire'; });
+      const page = await ouvrir(ctx, d);
+      const r = await page.evaluate(async () => {
+        const dodo = (ms) => new Promise((res) => setTimeout(res, ms));
+        await openRecapJour('special', '2026-07-22');
+        for (let i = 0; i < 50 && recapJour.loading; i++) await dodo(100);
+        const modal = () => document.getElementById('recap-jour-modal');
+        const puces = Array.from(modal().querySelectorAll('.rj-heures button')).map((b) => b.textContent.trim());
+        const avant = recapVisibleRows().length;
+        recapSet('heure', '09');
+        const vis = recapVisibleRows().map((o) => o.pickup_time);
+        const bouton = modal().querySelector('.rj-bar:last-child .btn-gold').textContent.replace(/\s+/g, ' ').trim();
+        const on = Array.from(modal().querySelectorAll('.rj-heures button.on')).map((b) => b.textContent.trim());
+        window.__printed = [];
+        await recapPrintSacs();
+        for (let i = 0; i < 50 && !window.__printed.length; i++) await dodo(100);
+        const imprimes = (window.__printed[0] || '').match(/class="lb lb-sac"/g) || [];
+        recapSet('heure', 'sans');
+        const sans = recapVisibleRows().map((o) => o.pickup_time);
+        recapSet('period', 'am');
+        const apresPeriode = recapJour.heure;
+        closeRecapJour();
+        return { puces, avant, vis, bouton, on, nbImprimes: imprimes.length, sans, apresPeriode };
+      });
+      assert(r.puces.join('|') === 'Toutes les heures|09h (2)|10h (1)|Sans heure (1)', 'puces d\'heures : ' + r.puces.join('|'));
+      assert(r.avant === 4 && r.vis.join(',') === '09:00,09:30' && r.on.join('|') === '09h (2)', '09h choisie → 2 commandes dans l\'ordre, puce allumée : ' + JSON.stringify({ a: r.avant, v: r.vis, on: r.on }));
+      assert(/^🏷️ Tickets retrait de 09h \(2\)/.test(r.bouton) && r.nbImprimes === 2, 'bouton « Tickets retrait de 09h (2) » et 2 tickets imprimés : ' + r.bouton + ' / ' + r.nbImprimes);
+      assert(r.sans.length === 1 && r.sans[0] === null && r.apresPeriode === null, '« Sans heure » = la commande sans heure ; changer de période remet toutes les heures : ' + JSON.stringify({ s: r.sans, p: r.apresPeriode }));
+      await page.close();
+    },
+  },
 ];
