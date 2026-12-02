@@ -562,7 +562,7 @@ Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la dé
   Dépannage (**v20.358**) : Brother pas vue en USB (câble débranché / rebranché : Chrome redemande l'autorisation) → fenêtre
   « 🔌 Brother USB pas trouvée » avec **« Reconnecter la Brother et imprimer »** (un appui = autorisation + impression, `usbBrotherReconnecter`)
   ou « Imprimer par la fenêtre d'impression » (1 m, `usbBrotherFenetre`). Plus de bascule silencieuse vers la fenêtre (le 01/12 Phil a débranché,
-  réimprimé, et retrouvé « Mauvais type de rouleau » sans comprendre). Boutiques faites : **St-Avertin (01/12)** ; à faire : Veigné, Tours, Le Local.
+  réimprimé, et retrouvé « Mauvais type de rouleau » sans comprendre). Boutiques faites : **St-Avertin (01/12), Veigné (02/12)** ; à faire : Tours, Le Local.
   **v20.359** (Phil : « ça fait un peu fouillis ») : les réglages Brother sont dans un bloc repliable « 🖨 Imprimante Brother · <état> »
   (`<details class="brother-reglages">`, fermé, `brotherEtatCourt()` : « USB : QL-820NWB · ticket client auto » / « fenêtre d'impression ») ;
   la case iPrint&Label (📲) n'est plus affichée (sauf si déjà cochée) puisque aucune app Brother n'accepte l'image partagée.
