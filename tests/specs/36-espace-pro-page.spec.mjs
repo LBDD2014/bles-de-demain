@@ -234,4 +234,44 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.362 — trois appuis sur ✓ Valider = UNE commande (verrou + bouton grisé) ; garde-fou base : création identique < 2 min remplacée, > 2 min = nouvelle',
+    fn: async (ctx) => {
+      const page = await ouvrir(ctx);
+      const r = await page.evaluate(async () => {
+        const jour = dateStates().find((x) => x.state === 'open').iso;
+        openOrder(jour); setQty('dk_tours', 'vt_trad', 12);
+        const avant = window.__mockLog.filter((l) => l.action === 'rpc_upsert').length;
+        // trois appuis coup sur coup, sans attendre (page lente, client qui insiste)
+        const p1 = saveOrder(); const p2 = saveOrder(); const p3 = saveOrder();
+        const btn = document.getElementById('btn-valider');
+        const pendant = btn ? (btn.disabled ? 'grisé' : 'actif') + '|' + btn.textContent : 'absent';
+        await Promise.all([p1, p2, p3]);
+        const ords = window.__mockDB.pro_orders.filter((x) => x.pro_id === 'dk_tours' && x.date_livraison === jour && x.statut !== 'annule');
+        const chb = window.__mockDB.pro_orders.filter((x) => x.pro_id === 'dk_chambray' && x.date_livraison === jour && x.statut !== 'annule');
+        // Chambray est pré-rempli « la dernière fois » (150 trad) → un appui = un enregistrement par établissement, soit 2 appels
+        return { jour, pendant, nbOrd: ords.length, nbChb: chb.length, qty: ords.length ? window.__mockDB.pro_order_items.filter((i) => i.pro_order_id === ords[0].id).map((i) => i.qty).join('+') : '', rpc: window.__mockLog.filter((l) => l.action === 'rpc_upsert').length - avant, ok: !!document.querySelector('.okbox'), saving: saving };
+      });
+      assert(/^grisé\|⏳ Enregistrement/.test(r.pendant), 'bouton grisé pendant l\'enregistrement : ' + r.pendant);
+      assert(r.nbOrd === 1 && r.nbChb === 1 && r.qty === '12' && r.rpc === 2 && r.ok && r.saving === false, 'une seule commande par établissement, deux appels en tout (pas six), écran ✓, verrou relâché : ' + JSON.stringify(r));
+      // garde-fou côté base (imité par le faux Supabase) : deux créations identiques coup sur coup → la 2e remplace la 1re
+      const g = await page.evaluate(async () => {
+        const row = { pro_id: 'dk_tours', date_livraison: '2026-07-28', boutique_source: 'local', statut: 'confirme', notes: null, created_by: 'pro_self:Doline', creneau: 'matin' };
+        const a = await supa.rpc('pro_page_upsert_order', { p_token: token, p_order_id: null, p_row: row, p_items: [{ product_id: 'vt_trad', qty: 20 }] });
+        const b = await supa.rpc('pro_page_upsert_order', { p_token: token, p_order_id: null, p_row: row, p_items: [{ product_id: 'vt_trad', qty: 25 }] });
+        const n1 = window.__mockDB.pro_orders.filter((x) => x.pro_id === 'dk_tours' && x.date_livraison === '2026-07-28' && x.statut !== 'annule');
+        return { same: a.data.id === b.data.id, n: n1.length, qty: window.__mockDB.pro_order_items.filter((i) => i.pro_order_id === a.data.id).map((i) => i.qty).join('+') };
+      });
+      assert(g.same && g.n === 1 && g.qty === '25', 'création identique < 2 min : même commande, lignes remplacées : ' + JSON.stringify(g));
+      // plus de 2 minutes après : ce n'est plus un double appui, la base laisse créer
+      await page.clock.fastForward(130000);
+      const h = await page.evaluate(async () => {
+        const row = { pro_id: 'dk_tours', date_livraison: '2026-07-28', boutique_source: 'local', statut: 'confirme', notes: null, created_by: 'pro_self:Doline', creneau: 'matin' };
+        await supa.rpc('pro_page_upsert_order', { p_token: token, p_order_id: null, p_row: row, p_items: [{ product_id: 'vt_trad', qty: 5 }] });
+        return window.__mockDB.pro_orders.filter((x) => x.pro_id === 'dk_tours' && x.date_livraison === '2026-07-28' && x.statut !== 'annule').length;
+      });
+      assert(h === 2, 'après 2 minutes, une création est une vraie nouvelle commande : ' + h);
+      await page.close();
+    },
+  },
 ];

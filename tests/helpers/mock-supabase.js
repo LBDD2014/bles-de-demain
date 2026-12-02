@@ -274,9 +274,25 @@
         const items = tableRows('pro_order_items');
         for (let i = items.length - 1; i >= 0; i--) if (String(items[i].pro_order_id) === String(id)) items.splice(i, 1);
       } else {
-        id = 'mock_' + (++idCounter);
-        // v20.290 — créneau (matin par défaut, comme la colonne SQL)
-        tableRows('pro_orders').push({ id: id, tenant_id: pro.tenant_id, pro_id: pro.id, date_livraison: a.p_row.date_livraison, boutique_source: a.p_row.boutique_source, statut: a.p_row.statut || 'confirme', notes: a.p_row.notes || null, created_by: a.p_row.created_by || null, creneau: a.p_row.creneau === 'apres_midi' ? 'apres_midi' : 'matin' });
+        // v20.362 — garde-fou comme en SQL : même pro, même jour, même boutique, même créneau, créée par la page client
+        // il y a moins de 2 minutes et pas annulée → on la REMPLACE au lieu d'en créer une deuxième (double appui)
+        const cr = a.p_row.creneau === 'apres_midi' ? 'apres_midi' : 'matin';
+        const recent = tableRows('pro_orders').find(function (x) {
+          return x.pro_id === pro.id && x.date_livraison === a.p_row.date_livraison && x.boutique_source === a.p_row.boutique_source
+            && (x.creneau || 'matin') === cr && x.statut !== 'annule' && String(x.created_by || '').indexOf('pro_self') === 0
+            && x.created_at && (Date.now() - new Date(x.created_at).getTime()) < 120000;
+        });
+        if (recent) {
+          Object.assign(recent, { statut: a.p_row.statut || 'confirme', notes: a.p_row.notes || null, created_by: a.p_row.created_by || null });
+          id = recent.id;
+          const items = tableRows('pro_order_items');
+          for (let i = items.length - 1; i >= 0; i--) if (String(items[i].pro_order_id) === String(id)) items.splice(i, 1);
+          LOG.push({ table: 'pro_orders', action: 'rpc_upsert_doublon_evite', id: id });
+        } else {
+          id = 'mock_' + (++idCounter);
+          // v20.290 — créneau (matin par défaut, comme la colonne SQL)
+          tableRows('pro_orders').push({ id: id, tenant_id: pro.tenant_id, pro_id: pro.id, date_livraison: a.p_row.date_livraison, boutique_source: a.p_row.boutique_source, statut: a.p_row.statut || 'confirme', notes: a.p_row.notes || null, created_by: a.p_row.created_by || null, creneau: cr, created_at: new Date().toISOString() });
+        }
       }
       (a.p_items || []).forEach(function (it) { tableRows('pro_order_items').push({ id: 'mock_' + (++idCounter), pro_order_id: id, product_id: it.product_id, qty: Number(it.qty), prix_applique: it.prix_applique == null ? null : Number(it.prix_applique) }); });
       LOG.push({ table: 'pro_orders', action: 'rpc_upsert', id: id });

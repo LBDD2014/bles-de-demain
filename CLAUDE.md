@@ -216,6 +216,14 @@ Logo : `logo-splash.png.png` (fond noir, accent or sur "é").
   (les morceaux d'origine sont réécrits, `origProId` / `origDate` / `origCreneau` dans `saveProOrderSplit`) ;
   avant, ça créait un doublon sous le nouveau pro en laissant l'ancien (commande du QG de Loulou tapée sur « la folie »).
 
+**Page client pro.html — anti-doublons (v20.362, 02/12/2026)** : le 01/12, 14 commandes pros de novembre en double (Loire Valley Lodge :
+10 copies identiques le 24/11 à quelques secondes d'écart, `created_by` pro_self) : « ✓ Valider » n'avait **aucun verrou**, un client qui insiste
+sur une page lente envoyait autant de créations. Désormais (1) **verrou d'écran** : `saving` + bouton `#btn-valider` grisé « ⏳ Enregistrement… »
+le temps de l'enregistrement (`saveOrder` = verrou, `saveOrderInner` = le travail), relâché quoi qu'il arrive ; (2) **garde-fou en base**
+(`migration-v20.362-pro-page-anti-doublons.sql`, fonction `pro_page_upsert_order`) : une création qui retrouve une commande non annulée du
+même pro, même jour, même boutique, même créneau, créée par la page client **il y a moins de 2 minutes** la **remplace** au lieu d'en faire une
+deuxième ; au-delà, création normale. Sans colonne nouvelle, signature inchangée ; le faux Supabase des tests imite le garde-fou. Test : spec 36.
+
 **Pros — prix visibles seulement en BackOffice (v20.292, 26/10/2026)** : `prixVisibles()` =
 `currentBoutique === 'backoffice'`. Onglet Pros des boutiques (cartes + formulaire), tournée livreur et
 ancien espace pro intégré n'affichent que les quantités ; `prix_applique` reste enregistré sur chaque ligne
