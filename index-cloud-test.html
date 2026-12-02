@@ -583,6 +583,11 @@ text-transform: uppercase; color: #fff; border-radius: 6px; margin: 8px 8px 4px;
 .fete-frow label { min-width: 96px; font-size: 11px; font-weight: 700; color: #8a8676; text-transform: uppercase; letter-spacing: .4px; }
 .fete-frow input, .fete-frow select { padding: 9px; border: 1px solid var(--gold-light); border-radius: 8px; font-size: 15px; background: #FFFCF4; }
 .fete-frow input[type=text], .fete-frow input[type=tel] { flex: 1; min-width: 150px; }
+.sp-px-hint { font-size: 11.5px; color: var(--brown-mid); font-weight: 600; white-space: nowrap; }   /* v20.364 */
+.admin-prix-vente { display: flex; align-items: center; gap: 3px; }
+.admin-prix-vente .admin-prix { width: 62px; flex: 0 0 62px; }
+.admin-prix-vente .admin-prix-lbl { font-size: 10px; font-weight: 700; color: #8a8676; text-transform: uppercase; }
+.admin-prix-unite { font-size: 11px; padding: 4px 2px; border: 1px solid var(--gold-light); border-radius: 6px; background: #FFFCF4; max-width: 86px; }
 .fete-butoir-w { border: 1px solid var(--gold-light); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: #FFFCF4; }   /* v20.363 */
 .fete-butoir-l1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
 .fete-butoir-l1 .fbw-label { flex: 1; min-width: 120px; }
@@ -735,7 +740,7 @@ background: white; border-radius: 14px; overflow: hidden;
 box-shadow: 0 2px 12px rgba(61,43,31,0.08); margin-bottom: 10px;
 }
 .admin-row {
-display: grid; grid-template-columns: 1fr 90px 88px;
+display: grid; grid-template-columns: 1fr 86px 168px 88px;   /* v20.364 : + prix de vente */
 padding: 12px 14px 6px 14px; border-bottom: none;
 align-items: center; gap: 10px;
 font-size: 14px;
@@ -2989,7 +2994,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.363';
+const APP_VERSION  = 'v20.364';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -11262,6 +11267,8 @@ async function exportBackOfficeToXlsx() {
         unit: p.unit || '',
         usage: p.usage || 'reappro',
         prix_cession: p.prix_cession != null ? p.prix_cession : '',
+        prix_vente: p.prix_vente != null ? p.prix_vente : '',               // v20.364
+        prix_vente_unite: p.prix_vente_unite || 'piece',                    // v20.364
         pces_per_caisse: p.pces_per_caisse != null ? p.pces_per_caisse : '',
         seuil_stock: p.seuil_stock != null ? p.seuil_stock : '',
         supply_veigne: sb.veigne || '',
@@ -11351,6 +11358,35 @@ if (error) { setSyncStatus('error'); showToast(error.message, 'error'); return; 
 setSyncStatus('ok');
 const p = adminProducts.find(function(x) { return x.id === pid; });
 if (p) { p.prix_cession = newPrice; delete p._prix_draft; }
+}
+
+// v20.364 — prix de vente (BackOffice → Produits)
+function handleProductPrixVenteInput(el, pid) {
+  const val = el.value;
+  const p = adminProducts.find(function(x) { return x.id === pid; });
+  if (p) p._prix_vente_draft = val;
+  el.classList.toggle('has-prix', !!val);
+  clearTimeout(updateTimers['prixv_' + pid]);
+  updateTimers['prixv_' + pid] = setTimeout(function() { upsertProductPrixVente(pid, val); }, 500);
+}
+function _prixVenteErr(error) {
+  setSyncStatus('error');
+  showToast(/prix_vente/.test(error.message || '') ? 'Lance d\'abord migration-v20.364-prix-vente.sql' : error.message, 'error');
+}
+async function upsertProductPrixVente(pid, rawVal) {
+  setSyncStatus('syncing');
+  const v = rawVal === '' || rawVal == null ? null : parseQty(rawVal);
+  const { error } = await supa.from('products').update({ prix_vente: v }).eq('id', pid);
+  if (error) { _prixVenteErr(error); return; }
+  setSyncStatus('ok');
+  [adminProducts, products].forEach(function(arr) { const p = (arr || []).find(function(x) { return x.id === pid; }); if (p) { p.prix_vente = v; delete p._prix_vente_draft; } });
+}
+async function upsertProductPrixVenteUnite(pid, u) {
+  setSyncStatus('syncing');
+  const { error } = await supa.from('products').update({ prix_vente_unite: u }).eq('id', pid);
+  if (error) { _prixVenteErr(error); return; }
+  setSyncStatus('ok');
+  [adminProducts, products].forEach(function(arr) { const p = (arr || []).find(function(x) { return x.id === pid; }); if (p) p.prix_vente_unite = u; });
 }
 
 function handleProductPcesInput(el) {
@@ -17145,9 +17181,15 @@ html += '<div class="' + rowCls + '">'
   + (condTxt ? ' <span class="prod-unit" style="color:var(--blue);font-weight:600">[' + escapeHtml(condTxt) + ']</span>' : '')
   + prosOnlyBadge
   + '</div>'
-  + '<div class="admin-prix-wrap">'
+  + '<div class="admin-prix-wrap" title="Prix de cession (pros)">'
   + '<input type="text" inputmode="decimal" class="admin-prix ' + prixCls + '" data-pid="' + p.id + '" value="' + escapeHtml(prixVal) + '" placeholder="-" oninput="handleProductPrixInput(this)" onfocus="this.select()">'
   + '<span class="admin-prix-eur">EUR</span>'
+  + '</div>'
+  // v20.364 — prix de vente boutique + unité (pièce / kg / 100 g)
+  + '<div class="admin-prix-wrap admin-prix-vente" title="Prix de vente boutique">'
+  + '<span class="admin-prix-lbl">vente</span>'
+  + '<input type="text" inputmode="decimal" class="admin-prix' + (p.prix_vente != null && p.prix_vente !== '' ? ' has-prix' : '') + '" value="' + escapeHtml(p._prix_vente_draft !== undefined ? p._prix_vente_draft : (p.prix_vente != null ? String(p.prix_vente).replace('.', ',') : '')) + '" placeholder="-" oninput="handleProductPrixVenteInput(this, \'' + p.id + '\')" onfocus="this.select()">'
+  + '<select class="admin-prix-unite" onchange="upsertProductPrixVenteUnite(\'' + p.id + '\', this.value)">' + Object.keys(PRIX_VENTE_UNITES).map(function(u) { return '<option value="' + u + '"' + ((p.prix_vente_unite || 'piece') === u ? ' selected' : '') + '>€ / ' + PRIX_VENTE_UNITES[u] + '</option>'; }).join('') + '</select>'
   + '</div>'
   + '<button class="toggle-btn ' + (p.actif ? 'active' : '') + '" onclick="toggleProductActif(\'' + p.id + '\', ' + p.actif + ')">'
   + (p.actif ? 'Actif' : 'Inactif')
@@ -23412,6 +23454,18 @@ mc.innerHTML = html;
 // dans « 🧊 Pros ». Règle de Phil : tout ce qui a « surgelé » dans son nom.
 const SPE_CAT_PROS = '__pros';
 function specialEstPro(p) { return !!(p && /surgel/i.test(p.name || '')); }
+// v20.364 — PRIX DE VENTE DE LA FICHE (fichier « liste produits » de Phil, 02/12/2026) : à la pièce → repris tout seul
+// sur la ligne hors carte (modifiable, « sans prix » possible) ; au kg / aux 100 g → simple rappel, la vendeuse tape le prix pesé.
+const PRIX_VENTE_UNITES = { piece: 'pièce', kg: 'kg', '100g': '100 g' };
+function prixVenteAuto(p) {
+  if (!p || !(+p.prix_vente > 0)) return null;
+  return (p.prix_vente_unite || 'piece') === 'piece' ? Math.round(+p.prix_vente * 100) / 100 : null;
+}
+function prixVenteRappel(p) {
+  if (!p || !(+p.prix_vente > 0)) return '';
+  const u = p.prix_vente_unite || 'piece';
+  return feteEUR(p.prix_vente) + (u === 'piece' ? '' : ' / ' + (PRIX_VENTE_UNITES[u] || u));
+}
 function specialSearchHits(q, currentPid, cat) {
   const n = planNorm(q);
   if (n.length < 2 && !cat) return [];
@@ -23618,7 +23672,7 @@ function specialSearchPick(pid) {
   if (!p) return;
   const deja = d.items.find(function(it) { return it.product_id === pid && !(it.notes || '').trim(); });
   if (deja) { deja.qty = String((parseQty(deja.qty) || 0) + 1); if (Number(deja.qty) > 50) deja.qty_libre = true; }
-  else d.items.push({ product_id: pid, product_name_custom: '', qty: '1', notes: '', category: p.category, tranche: false, unit_price: null });
+  else d.items.push({ product_id: pid, product_name_custom: '', qty: '1', notes: '', category: p.category, tranche: false, unit_price: prixVenteAuto(p) });   // v20.364 — prix de la fiche
   d.recherche = '';   // on garde la catégorie ouverte : plusieurs gâteaux d'affilée
   renderSpecials();
 }
@@ -23711,6 +23765,7 @@ if (it.category === 'pains' || (p && p.category === 'pains')) {
 html += '<button type="button" class="sp-mini' + (it.notes ? ' on' : '') + '" onclick="specialItemNoteOuvrir(' + idx + ')">✏️ ' + (it.notes ? 'note' : 'note') + '</button>';
 const pu = parseQty(it.unit_price);
 html += '<button type="button" class="sp-px-btn' + (pu > 0 ? ' set' : '') + '" onclick="specialItemPrixOuvrir(' + idx + ')">' + (pu > 0 ? feteEUR(pu) + ' ✎' : '€ prix') + '</button>';
+if (!(pu > 0) && p && prixVenteAuto(p) == null && prixVenteRappel(p)) html += '<span class="sp-px-hint" title="Prix de la fiche, à peser">' + escapeHtml(prixVenteRappel(p)) + '</span>';   // v20.364
 // quantité : − [liste 1-50 / Autre… au clavier, v20.200] +
 html += '<div class="sp-line-q"><button type="button" onclick="specialItemQtyStep(' + idx + ', -1)">−</button>';
 const qtyLibre = !!it.qty_libre || (it.qty !== '' && it.qty != null && Number(it.qty) > 50);

@@ -1,0 +1,906 @@
+[
+ {
+  "id": "vp_bord",
+  "name": "Baguette Ordinaire",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_epe",
+  "name": "Baguette Épeautre",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_bla",
+  "name": "Blés Anciens",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_cha",
+  "name": "Châtaigne",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_cia",
+  "name": "Ciabatta",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_ess",
+  "name": "Essentiel",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_fic",
+  "name": "Ficelle de Tradition",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_fru",
+  "name": "Fruité",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_ide",
+  "name": "Idéal",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "ideal_copie_hrvfux",
+  "name": "Idéal 2,4kg",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "integral_zc0rc2",
+  "name": "Integral",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "ideal_2_4kg_copie_ky9370",
+  "name": "Intégral 2,4kg",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_kho",
+  "name": "Khorasan",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_mat",
+  "name": "Mathis",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "bp_mat15",
+  "name": "Mathis 1,5 kg",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": null
+ },
+ {
+  "id": "vp_nor",
+  "name": "Norvégien",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_bur",
+  "name": "Pain Burger 90g",
+  "actif": true,
+  "usage": "both",
+  "category": "viennoiserie",
+  "unit": null
+ },
+ {
+  "id": "vp_mie",
+  "name": "Pain de Mie",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_mai",
+  "name": "Pain au Maïs",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_noi",
+  "name": "Pain aux Noix",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_fig",
+  "name": "Pains aux Figues",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_aut",
+  "name": "Petit Automne",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_pep",
+  "name": "Petit Épeautre",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_sei",
+  "name": "Seigle",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_sar",
+  "name": "Pain au Sarrasin",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_sci",
+  "name": "Seigle Citron",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_tme",
+  "name": "Tourte de Meule Petite",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "tourte_de_meule_copie_ocxdc5",
+  "name": "Tourte de Meule Grande",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_tra",
+  "name": "Tradition",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vp_trg",
+  "name": "Tradition Graines",
+  "actif": true,
+  "usage": "ventes",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_bca",
+  "name": "Brioche Cannelle",
+  "actif": true,
+  "usage": "both",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_bfe",
+  "name": "Brioche Feuilletee",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_bfg",
+  "name": "Brioche Feuilletee Garnie",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_bga",
+  "name": "Brioche Gabriel",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "bgm",
+  "name": "Brioche Grand-Mère",
+  "actif": true,
+  "usage": "both",
+  "category": "brioches_special",
+  "unit": "pièce"
+ },
+ {
+  "id": "viennoise_chocolat_copie_c4syou",
+  "name": "Briochette chocolat abricot",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vg_bro",
+  "name": "Brookie",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "vg_brw",
+  "name": "Brownie",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_can",
+  "name": "Cannelés",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "canneles_copie_kq139u",
+  "name": "Cannelés",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": null
+ },
+ {
+  "id": "chap_r",
+  "name": "Chausson aux Pommes Rayées",
+  "actif": true,
+  "usage": "both",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "chap_c",
+  "name": "Chausson aux Pommes Cassonade",
+  "actif": true,
+  "usage": "both",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "chouquette",
+  "name": "Chouquette",
+  "actif": true,
+  "usage": "both",
+  "category": "viennoiserie",
+  "unit": "grille"
+ },
+ {
+  "id": "vv_cck",
+  "name": "Cookie Chocolat",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_ccn",
+  "name": "Cookie Noisette/Caramel",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "vg_duc",
+  "name": "Coonies",
+  "actif": true,
+  "usage": "ventes",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "grand_cookies_caramel_kqo6k0",
+  "name": "Grand cookies caramel",
+  "actif": true,
+  "usage": "both",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "grand_cookies_pepites_jxn36i",
+  "name": "Grand cookies pépites",
+  "actif": true,
+  "usage": "both",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "grand_coonies_kdabi1",
+  "name": "Grand coonies",
+  "actif": true,
+  "usage": "both",
+  "category": "gateaux_secs",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_cro",
+  "name": "Croissant",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "croissant_copie_xdnqbw",
+  "name": "Croissant amandes",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_kou",
+  "name": "Kouign Amann",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_pch",
+  "name": "Pain au Chocolat",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "piece"
+ },
+ {
+  "id": "baguette_epeautre_copie_m85uvj",
+  "name": "Pain au 3 chocolat",
+  "actif": true,
+  "usage": "both",
+  "category": "pains",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_pra",
+  "name": "Pain aux Raisins",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "pde",
+  "name": "Pain d'épices",
+  "actif": true,
+  "usage": "both",
+  "category": "brioches_special",
+  "unit": "pièce"
+ },
+ {
+  "id": "brioche_feuilletee_copie_3ax13q",
+  "name": "Viennoise nature",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "viennoise_nature_copie_52cp6e",
+  "name": "Viennoise chocolat",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "psu",
+  "name": "Pain Suisse",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": null
+ },
+ {
+  "id": "nougat_de_tours_indiv_co_gwzp85",
+  "name": "Nougat de Tours Indiv.",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": null
+ },
+ {
+  "id": "vpg_ccar",
+  "name": "Coeur Caramel",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "tccg",
+  "name": "Tarte Cœur Caramel (gros)",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_ecl",
+  "name": "Eclair Chocolat",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_eca",
+  "name": "Eclair Cafe",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "fingers_noisettes_copie_430e5a",
+  "name": "Stick Pistache",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "fl4",
+  "name": "Flan 4 pers.",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "fl6",
+  "name": "Flan 6 pers.",
+  "actif": true,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "foret_noire_ind_hjs3ci",
+  "name": "Forêt noire ind",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "foret_6pers_js77ax",
+  "name": "Foret 6pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "fro",
+  "name": "Fruit Rouge",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "fruits_rouge_4_pers_copi_1lm3l1",
+  "name": "Fruits Rouge 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_pbr",
+  "name": "Paris Brest",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "pb6",
+  "name": "Paris-Brest 4 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "paris_brest_4_6_pers_cop_ulnh8",
+  "name": "Paris-Brest 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "rpl",
+  "name": "Rouge Plaisir",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "vgg_rpl",
+  "name": "Rouge Plaisir",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "roy",
+  "name": "Royal",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "fraisier_4_pers_copie_p2cnk4",
+  "name": "Royal 4 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "royal_4_pers_copie_ptrc3b",
+  "name": "Royal 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_abp",
+  "name": "Tartelette Abricot Pistache",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "tap",
+  "name": "Tartelette Pomme",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "tarte_aux_pommes_6_pers_qnj3et",
+  "name": "Tarte aux pommes 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_tci",
+  "name": "Tartelette Citron Meringuée",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "tpo",
+  "name": "Tartelette Poires Amandines",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "vgg_vig6",
+  "name": "Tarte Vigneronne 6 pers.",
+  "actif": true,
+  "usage": "ventes",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vpg_vig",
+  "name": "Tartelette Vigneronne",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "tcmg",
+  "name": "Tarte Citron Meringuée (gros)",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "trp",
+  "name": "Tropézienne 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "vgo",
+  "name": "Verrines Gourmandes",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "pièce"
+ },
+ {
+  "id": "fruit_rouge_copie_avsrk9",
+  "name": "100% Vanille",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "rouge_plaisir_copie_m5do6c",
+  "name": "100% Vanille 4 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "rouge_plaisir_copie_copi_m8zkxt",
+  "name": "100% Vanille 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "yus",
+  "name": "Yuzu / Citron Vert",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": null
+ },
+ {
+  "id": "tropezienne_6_pers_copie_y60imq",
+  "name": "Yuzu Basilic 6 pers",
+  "actif": true,
+  "usage": "both",
+  "category": "patisserie_gros",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_parisien_copie_vt6bj4",
+  "name": "Le Charolais",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_parisien_copie_xipbma",
+  "name": "Le Cheeseburger",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_grec_i26lui",
+  "name": "Le grec",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "mexicain_1wq2sw",
+  "name": "Mexicain",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_nor",
+  "name": "Le Norvégien (Black)",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_par",
+  "name": "Le Parisien",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_parisien_copie_xy4dsk",
+  "name": "Le Vege chevre",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_ita",
+  "name": "L Italien",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_qch",
+  "name": "Quiche Chevre",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "quiche_chevre_copie_wirbil",
+  "name": "Quiche Saumon épinard",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_vege_chevre_copie_z42ve8",
+  "name": "La Salade César",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "le_parisien_copie_ymqpdb",
+  "name": "Le Thon Crudités",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "wrap_mexicain_wzj1t4",
+  "name": "Wrap mexicain",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "wrap_poulet_2bmyz4",
+  "name": "Wrap poulet",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_wsa",
+  "name": "Wrap Saumon",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vt_fou",
+  "name": "Foccaccia",
+  "actif": true,
+  "usage": "ventes",
+  "category": "traiteur",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_fin",
+  "name": "Financier",
+  "actif": false,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "vv_mad",
+  "name": "Madeleine",
+  "actif": false,
+  "usage": "ventes",
+  "category": "viennoiserie",
+  "unit": "pièce"
+ },
+ {
+  "id": "fno",
+  "name": "Fingers Noisettes",
+  "actif": false,
+  "usage": "both",
+  "category": "patisserie_petits",
+  "unit": "grille"
+ }
+]

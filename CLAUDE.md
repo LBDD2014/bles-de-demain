@@ -224,6 +224,17 @@ le temps de l'enregistrement (`saveOrder` = verrou, `saveOrderInner` = le travai
 même pro, même jour, même boutique, même créneau, créée par la page client **il y a moins de 2 minutes** la **remplace** au lieu d'en faire une
 deuxième ; au-delà, création normale. Sans colonne nouvelle, signature inchangée ; le faux Supabase des tests imite le garde-fou. Test : spec 36.
 
+**Prix de vente sur la fiche produit (v20.364, 02/12/2026, fichier OneDrive « liste produits.xlsx » de Phil, migration
+`migration-v20.364-prix-vente.sql` **lancée par Phil le 02/12/2026**)** : l'app ne connaissait que le prix de cession (pros) et la carte des fêtes. `products.prix_vente` +
+`prix_vente_unite` (`piece` défaut / `kg` / `100g`), réglables dans BackOffice → Produits (case « vente » + unité à côté du prix de cession,
+`upsertProductPrixVente`). **Hors carte d'une commande spéciale : un produit à prix pièce arrive avec son prix sur la ligne** (`prixVenteAuto`,
+modifiable, « sans prix » possible) ; au kg / aux 100 g → rappel « 8,00 € / kg » (`prixVenteRappel`), la vendeuse tape le prix pesé. Données
+du 02/12 : 113 fiches renseignées depuis le fichier (feuilles Pains / Viennoiseries / Pâtisseries / Traiteur ; Éphémères et produits retirés
+ignorés), tourtes de meule au prix pièce du flyer, Cannelés et Madeleine 1,40 (le « 6 € les 5 » reste en caisse), Stick Pistache = Finger
+pistache 4,95 ; **24 fiches créées en vente, aucune boutique cochée** (visibles dans le choix hors carte, rien dans Ventes ; cocher la boutique
+sur la fiche si elle doit les compter) ; Financiers, Madeleine, Finger noisette réactivées. Sauvegardes `data-backups/2026-12-02-prix-vente-avant.json`
+et `2026-12-02-fiches-creees-v20-364.json`. Export Excel des produits : colonnes prix_vente / prix_vente_unite. Test : spec 64.
+
 **Pros — prix visibles seulement en BackOffice (v20.292, 26/10/2026)** : `prixVisibles()` =
 `currentBoutique === 'backoffice'`. Onglet Pros des boutiques (cartes + formulaire), tournée livreur et
 ancien espace pro intégré n'affichent que les quantités ; `prix_applique` reste enregistré sur chaque ligne
