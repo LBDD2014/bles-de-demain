@@ -394,13 +394,25 @@ Phil (29/10) : « si les clients veulent du pain et des bûches, on fait comment
   identifiants stables, un seul chemin de création (`upsertSpecialOrder`) à recopier un jour dans une fonction `SECURITY DEFINER` (comme `pro_page_*`).
   Pas encore : page web, paiement en ligne, délais bloquants, plafond par créneau.
 - Carte de Noël en base (31/10) : 59 produits, prix 2025 (Excel feuille « Données »), 32 reliés à leur fiche par la migration ;
-  `fete_events.noel` : **activé le 22/11/2026, visible du 23/11/2026 au 01/01/2027** (date avancée pour la réunion des référents du 23/11 ; remettre 01/12 en BackOffice → Fêtes si Phil veut attendre).
+  `fete_events.noel` : **activé le 22/11/2026, visible du 23/11/2026 au 01/01/2027**, clôtures par retrait × boutique v20.363 (date avancée pour la réunion des référents du 23/11 ; remettre 01/12 en BackOffice → Fêtes si Phil veut attendre).
   **Mise à jour d'après le flyer 2026 (22/11/2026, données seulement, sauvegarde `data-backups/2026-11-22-carte-noel-avant.json`)** :
   bûches « Tourangelle (sans gluten) », « Fraîcheur fruitée (sans gluten) » (ex fruits rouges), « Écureuil » (ex choco), grande 35 → 36 € ;
   Pain de mie carré 700 g 7,70, Grande tourte de meule 6,60, Khorasan 8, Blés anciens 7, Petit épeautre 5,20, Mignardises x16 24 ;
   ajoutés Mignardises x9 13,50 et Pain au sarrasin 3,50 (`vp_sar`) ; **en pause** (absents du flyer, ▶️ pour les remettre) : bonnet, horloge,
   bulle de minuit, diamants, pain de mie rond, croissant, pain au chocolat, brioches Gabriel. 61 lignes.
 - Tests : `tests/specs/51-fetes-dans-speciales.spec.mjs` (+ spec 41 adaptée).
+- **v20.363 — le flyer Noël 2026 dans l'app (02/12/2026, SQL `migration-v20.363-fete-butoirs.sql` **lancée par Phil le 02/12/2026**)** : (1) carte : ajout
+  « Sachet truffettes (150 g) » 9,95 € (données, 62 lignes, sauvegarde `data-backups/2026-12-02-carte-noel-avant-truffettes.json`).
+  (2) **Clôtures par jours de retrait et par boutique** : `fete_events.butoirs` (jsonb) = fenêtres `{ label, retrait_de, retrait_a,
+  par_boutique: { 'saint-avertin': '2026-12-20T23:59', tours, veigne } }` (heures locales, bout de la journée annoncée) ; Noël posé par
+  la migration : retraits 24-25 → clôture dim 20 (St-Av) / lun 21 (Tours, Veigné) ; Jour de l'An (31-1er) → 27 / 28. Passé l'heure
+  de la boutique, **la carte se ferme pour ce jour de retrait** (`speCarteOuverte(d)`, `feteButoirPour(iso, boutique)`, message
+  « Carte close pour un retrait le … »), **le hors carte reste possible** ; Le Local et les marchés suivent la plus tardive ; un jour hors
+  fenêtre retombe sur l'ancien butoir commun. Bandeau de la fête : une ligne par fenêtre pour la boutique affichée (« clos » en rouge).
+  Réglable : BackOffice → Fêtes → « Clôtures par retrait » (`feteAdminButoirsHtml`, + fenêtre, 🗑). Sans la migration : toast.
+  (3) **Menu des dates de retrait** : boutique fermée ce jour-là (`boutiqueOuverte` : 25/12 Tours et St-Avertin, 1er janvier partout,
+  fériés) → option grisée « — fermé » (sauf si la commande est déjà dessus) ; **heures plafonnées** les jours de fête
+  (`RETRAIT_HEURE_MAX_FETE` : 24 et 31/12 → 15h partout, 25/12 → Veigné 12h) avec rappel « 🕒 Retrait jusqu'à 15h ». Test : spec 63.
 
 **Prise de commande plus fluide (v20.329, 31/10/2026, maquette `prise-commande-mockup.html`, Phil : « Oui, les 5 »)** — même formulaire
 pour Special et l'onglet de la fête :

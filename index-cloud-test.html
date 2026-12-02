@@ -583,6 +583,12 @@ text-transform: uppercase; color: #fff; border-radius: 6px; margin: 8px 8px 4px;
 .fete-frow label { min-width: 96px; font-size: 11px; font-weight: 700; color: #8a8676; text-transform: uppercase; letter-spacing: .4px; }
 .fete-frow input, .fete-frow select { padding: 9px; border: 1px solid var(--gold-light); border-radius: 8px; font-size: 15px; background: #FFFCF4; }
 .fete-frow input[type=text], .fete-frow input[type=tel] { flex: 1; min-width: 150px; }
+.fete-butoir-w { border: 1px solid var(--gold-light); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: #FFFCF4; }   /* v20.363 */
+.fete-butoir-l1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.fete-butoir-l1 .fbw-label { flex: 1; min-width: 120px; }
+.fete-butoir-l2 { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fete-butoir-l2 span { display: flex; flex-direction: column; gap: 2px; }
+.fete-butoir-l2 small { font-size: 11px; font-weight: 700; color: #8a8676; text-transform: uppercase; }
 .fete-card { background: #fff; border: 1px solid #e8e0cf; border-radius: 10px; margin: 6px 10px; padding: 10px 12px; }
 .fete-card.annulee { opacity: .5; }
 .fete-card.recuperee { opacity: .42; }  /* v20.229b — client venu : on n'en parle plus */
@@ -2983,7 +2989,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.362';
+const APP_VERSION  = 'v20.363';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -4765,7 +4771,52 @@ async function loadFeteOrders() {
   feteSpecialOrders = so.map(function(o) { o.items = items.filter(function(i) { return i.order_id === o.id; }); return o; });
 }
 function feteEUR(n) { return (Math.round((+n || 0) * 100) / 100).toFixed(2).replace('.', ',') + ' €'; }
-function feteButoirPasse() { return !!(feteActive && feteActive.butoir && new Date() > new Date(feteActive.butoir)); }
+// v20.363 — BUTOIRS PAR JOUR DE RETRAIT ET PAR BOUTIQUE (flyer Noël 2026 : Noël clôturé le dim 20/12 à St-Avertin,
+// le lun 21/12 à Tours et Veigné ; Jour de l'An le 27 et le 28). `fete_events.butoirs` (jsonb, migration v20.363) =
+// [{ label, retrait_de, retrait_a, par_boutique: { 'saint-avertin': '2026-12-20T23:59', tours: …, veigne: … } }].
+// Heures locales (tablettes en France). Une boutique absente de la fenêtre (Le Local, marchés) prend la plus tardive.
+// Aucune fenêtre pour la date → l'ancien butoir commun `fete_events.butoir` (vide = pas de butoir).
+function feteButoirFenetre(iso) {
+  if (!feteActive || !Array.isArray(feteActive.butoirs) || !iso) return null;
+  return feteActive.butoirs.find(function(w) { return w && w.retrait_de && w.retrait_a && w.retrait_de <= iso && iso <= w.retrait_a; }) || null;
+}
+function feteButoirPour(iso, boutique) {
+  const w = feteButoirFenetre(iso);
+  if (w) {
+    const pb = w.par_boutique || {};
+    let v = pb[boutique] || null;
+    if (!v) Object.keys(pb).forEach(function(k) { if (pb[k] && (!v || pb[k] > v)) v = pb[k]; });
+    if (v) { const dt = new Date(v); if (!isNaN(dt)) return dt; }
+  }
+  if (feteActive && feteActive.butoir) return new Date(feteActive.butoir);
+  return null;
+}
+function feteButoirPasse(iso, boutique) {
+  if (!feteActive) return false;
+  const bu = (iso || boutique) ? feteButoirPour(iso, boutique) : (feteActive.butoir ? new Date(feteActive.butoir) : null);
+  return !!(bu && new Date() > bu);
+}
+function feteButoirTxt(dt, long) { return dt ? dt.toLocaleString('fr-FR', { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', hour: '2-digit', minute: '2-digit' }) : ''; }
+// Bandeau : « Retraits 24-25 déc : commandes jusqu'au lun. 21 déc 23:59 » pour la boutique affichée
+function feteButoirsResumeHtml(boutique) {
+  if (!feteActive) return '';
+  if (Array.isArray(feteActive.butoirs) && feteActive.butoirs.length) {
+    return feteActive.butoirs.filter(function(w) { return w && w.retrait_de && w.retrait_a; }).map(function(w) {
+      const bu = feteButoirPour(w.retrait_de, boutique);
+      const r = w.retrait_de === w.retrait_a ? formatDateFr(w.retrait_de) : formatDateFr(w.retrait_de).replace(/ \S+$/, '') + ' au ' + formatDateFr(w.retrait_a);
+      return ' · ' + escapeHtml((w.label ? w.label + ' (' : 'Retraits ') + r + (w.label ? ')' : '')) + ' : commandes jusqu\'au ' + escapeHtml(feteButoirTxt(bu)) + (bu && new Date() > bu ? ' <strong style="color:var(--red)">— clos</strong>' : '');
+    }).join('');
+  }
+  return feteActive.butoir ? ' · carte jusqu\'au ' + escapeHtml(new Date(feteActive.butoir).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : '';
+}
+// v20.363 — horaires de retrait des jours de fête (flyer 2026) : 24 et 31/12 → 7h-15h partout, 25/12 → Veigné 7h-12h
+// (Tours et St-Avertin fermés, voir boutiqueOuverte). Le menu des heures grise ce qui dépasse.
+const RETRAIT_HEURE_MAX_FETE = { '12-24': { '*': '15:00' }, '12-25': { veigne: '12:00' }, '12-31': { '*': '15:00' } };
+function retraitHeureMax(boutique, iso) {
+  const j = RETRAIT_HEURE_MAX_FETE[String(iso || '').slice(5)];
+  if (!j) return null;
+  return j[boutique] || j['*'] || null;
+}
 function feteOrderTotal(items) { return (items || []).reduce(function(s, it) { return s + (+it.prix || 0) * (+it.qty || 0); }, 0); }
 // v20.328 — commandes vues par la vue Production : anciennes fete_orders + lignes de la carte des
 // commandes spéciales qui n'ont PAS de fiche produit (bûches, douceurs…). Les produits de la carte reliés
@@ -4790,7 +4841,7 @@ function feteBandeauHtml() {
   }).length : 0;
   let html = '<div class="fete-banner"><span><strong>' + escapeHtml(feteActive.label) + '</strong> — toutes les commandes clients</span>'
     + '<small>Retraits du ' + escapeHtml(formatDateFr(feteActive.date_debut)) + ' au ' + escapeHtml(formatDateFr(feteActive.date_fin))
-    + (feteActive.butoir ? ' · carte jusqu\'au ' + escapeHtml(new Date(feteActive.butoir).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : '') + '</small></div>';
+    + feteButoirsResumeHtml(currentBoutique) + '</small></div>';   // v20.363 — butoirs par retrait × boutique
   if (showProd) {
     html += '<div class="recap-toggle">'
       + '<button class="recap-toggle-btn ' + (feteView !== 'prod' ? 'active' : '') + '" onclick="feteSetView(\'list\')">📋 Commandes</button>'
@@ -5029,7 +5080,8 @@ async function renderAdminFetes() {
   html += '<div class="section reappro-section"><div class="section-header section-header-reappro"><span>' + escapeHtml(ev.label) + '</span></div><div style="padding:10px 12px">';
   html += '<div class="fete-frow"><label>Onglet boutiques</label><button class="' + (ev.actif ? 'btn-gold-sm' : 'btn-grey') + '" onclick="feteAdminToggle(\'' + ev.id + '\',' + (ev.actif ? 'false' : 'true') + ')">' + (ev.actif ? '✓ ACTIVÉ — cliquer pour désactiver' : 'Désactivé — cliquer pour activer') + '</button></div>';
   html += '<div class="fete-frow"><label>Visible du → au</label><input type="date" id="fevD1" value="' + (ev.date_debut || '') + '" onchange="feteAdminDates(\'' + ev.id + '\')"> <input type="date" id="fevD2" value="' + (ev.date_fin || '') + '" onchange="feteAdminDates(\'' + ev.id + '\')"></div>';
-  html += '<div class="fete-frow"><label>Butoir commandes</label><input type="datetime-local" id="fevBut" value="' + (ev.butoir ? feteIsoLocal(ev.butoir) : '') + '" onchange="feteAdminDates(\'' + ev.id + '\')"> <span class="npf-hint" style="margin:0">vide = pas de butoir</span></div>';
+  html += '<div class="fete-frow"><label>Butoir commun</label><input type="datetime-local" id="fevBut" value="' + (ev.butoir ? feteIsoLocal(ev.butoir) : '') + '" onchange="feteAdminDates(\'' + ev.id + '\')"> <span class="npf-hint" style="margin:0">vide = pas de butoir · ne sert que si aucune fenêtre ci-dessous ne correspond au jour de retrait</span></div>';
+  html += feteAdminButoirsHtml(ev);   // v20.363
   html += '</div></div>';
   // v20.328 — 💶 TARIFS ET NOMS (Phil, 31/10 : « code pour que ce soit facile de changer les tarifs », pareil
   // pour le nom des bûches). Nom, taille et prix dans des cases : on tape, on quitte la case, c'est enregistré.
@@ -5121,6 +5173,50 @@ async function feteAdminToggle(id, on) {
   const r = await supa.from('fete_events').update({ actif: on }).eq('id', id);
   if (r.error) { showToast(r.error.message, 'error'); return; }
   await loadFetes(); renderAdminFetes();
+}
+// v20.363 — fenêtres de clôture : par jours de retrait, une heure limite par boutique (flyer : « nous clôturons vos
+// commandes de Noël le dimanche 20 décembre à Saint-Avertin et le lundi 21 à Tours et Veigné »)
+const FETE_BUTOIR_SHOPS = ['saint-avertin', 'tours', 'veigne'];
+function feteAdminButoirsHtml(ev) {
+  const ws = Array.isArray(ev.butoirs) ? ev.butoirs : [];
+  let html = '<div class="fete-frow" style="align-items:flex-start"><label>Clôtures par retrait</label><div style="flex:1;min-width:260px">';
+  html += '<div class="npf-hint" style="margin:0 0 6px">Passé l\'heure limite de la boutique, la carte se ferme pour ces jours de retrait (le hors carte reste possible). Le Local et les marchés suivent la plus tardive.</div>';
+  ws.forEach(function(w, i) {
+    const pb = w.par_boutique || {};
+    html += '<div class="fete-butoir-w" data-i="' + i + '">'
+      + '<div class="fete-butoir-l1"><input type="text" class="fbw-label" placeholder="Nom (Noël, Jour de l\'An…)" value="' + escapeHtml(w.label || '') + '" onchange="feteAdminButoirs(\'' + ev.id + '\')">'
+      + ' retraits du <input type="date" class="fbw-de" value="' + escapeHtml(w.retrait_de || '') + '" onchange="feteAdminButoirs(\'' + ev.id + '\')"> au <input type="date" class="fbw-a" value="' + escapeHtml(w.retrait_a || '') + '" onchange="feteAdminButoirs(\'' + ev.id + '\')">'
+      + ' <button class="sp-del-btn" title="Retirer" onclick="feteAdminButoirRetire(\'' + ev.id + '\',' + i + ')">🗑</button></div>'
+      + '<div class="fete-butoir-l2">' + FETE_BUTOIR_SHOPS.map(function(sh) {
+        return '<span><small>' + escapeHtml(BOUTIQUE_NAMES[sh] || sh) + '</small><input type="datetime-local" class="fbw-sh" data-shop="' + sh + '" value="' + escapeHtml(pb[sh] || '') + '" onchange="feteAdminButoirs(\'' + ev.id + '\')"></span>';
+      }).join('') + '</div></div>';
+  });
+  html += '<button class="btn-gold-sm" onclick="feteAdminButoirAjoute(\'' + ev.id + '\')">+ Ajouter une fenêtre de retrait</button>';
+  return html + '</div></div>';
+}
+function feteAdminButoirsLire() {
+  return Array.from(document.querySelectorAll('.fete-butoir-w')).map(function(el) {
+    const pb = {};
+    el.querySelectorAll('.fbw-sh').forEach(function(inp) { if (inp.value) pb[inp.dataset.shop] = inp.value; });
+    return { label: (el.querySelector('.fbw-label').value || '').trim(), retrait_de: el.querySelector('.fbw-de').value || null, retrait_a: el.querySelector('.fbw-a').value || null, par_boutique: pb };
+  });
+}
+async function feteAdminButoirsSauve(id, ws) {
+  const r = await supa.from('fete_events').update({ butoirs: ws }).eq('id', id);
+  if (r.error) { showToast(/butoirs/.test(r.error.message || '') ? 'Lance d\'abord migration-v20.363-fete-butoirs.sql' : r.error.message, 'error'); return false; }
+  await loadFetes(); return true;
+}
+async function feteAdminButoirs(id) {
+  const ws = feteAdminButoirsLire().map(function(w) { if (w.retrait_de && w.retrait_a && w.retrait_a < w.retrait_de) w.retrait_a = w.retrait_de; return w; });
+  if (await feteAdminButoirsSauve(id, ws)) showToast('Clôtures enregistrées ✓', 'success');
+}
+async function feteAdminButoirAjoute(id) {
+  const ws = feteAdminButoirsLire(); ws.push({ label: '', retrait_de: null, retrait_a: null, par_boutique: {} });
+  if (await feteAdminButoirsSauve(id, ws)) renderAdminFetes();
+}
+async function feteAdminButoirRetire(id, i) {
+  const ws = feteAdminButoirsLire(); ws.splice(i, 1);
+  if (await feteAdminButoirsSauve(id, ws)) renderAdminFetes();
 }
 async function feteAdminDates(id) {
   const d1 = document.getElementById('fevD1').value || null;
@@ -22938,7 +23034,10 @@ if (field === 'product_id' || field === 'product_name_custom') specialMajDelai()
 // === v20.328 — CARTE DE LA FÊTE dans le formulaire des Spéciales ===
 // Une ligne de la carte garde dans le brouillon son nom, son prix et son atelier tels qu'au moment où on
 // l'a choisie : une commande déjà prise garde son prix même si le tarif change ensuite en BackOffice.
-function speCarteOuverte() { return !!(feteActive && speFeteReady && feteProducts.some(function(fp) { return fp.actif !== false; }) && !feteButoirPasse()); }
+function speCarteOuverte(d) {   // v20.363 — selon le jour de retrait et la boutique du brouillon
+  if (!(feteActive && speFeteReady && feteProducts.some(function(fp) { return fp.actif !== false; }))) return false;
+  return !feteButoirPasse(d && d.pickup_date, (d && d.origin_shop) || currentBoutique);
+}
 function speCarteEntree(fp) {
   return { qty: 0, tranche: false, nom: fp.nom + (fp.taille ? ' ' + fp.taille : ''), prix: +fp.prix || 0,
     prod_site: fp.prod_site || 'veigne', product_id: fp.product_id || null, groupe: fp.groupe || '', event_id: fp.event_id };
@@ -22980,7 +23079,7 @@ function speCarteRowHtml(key, e, cachee) {
 }
 function speCarteHtml(d) {
   const f = d.fete || (d.fete = {});
-  const ouverte = speCarteOuverte();
+  const ouverte = speCarteOuverte(d);
   const q = planNorm(d.carteQ || '');
   const cache = function(e) { return q.length >= 2 && planNorm(e.nom).indexOf(q) === -1; };
   let rows = '';
@@ -23016,11 +23115,13 @@ function speCarteHtml(d) {
     rows += '<div class="sp-carte-g">' + (ouverte ? 'Déjà dans la commande' : 'Produits de fête de cette commande') + '</div>';
     autres.forEach(function(k) { rows += speCarteRowHtml(k, f[k], false); });
   }
-  if (!rows) return '';
+  // v20.363 — carte close pour ce retrait : on le dit même quand la commande n'a encore aucune ligne de carte
+  const close = !ouverte && feteActive && speFeteReady && feteButoirPasse(d.pickup_date, d.origin_shop || currentBoutique);
+  if (!rows && !close) return '';
   const nb = feteProducts.filter(function(fp) { return fp.actif !== false; }).length;
   let html = '<div class="sp-carte" id="sp-carte"><div class="sp-carte-h"><span>' + escapeHtml(feteActive ? feteActive.label : 'Fête') + ' — la carte'
     + (ouverte ? ' <small style="font-weight:400">· ' + nb + ' produits</small>' : '') + '</span><span>' + feteEUR(speCarteTotal(d)) + '</span></div>';
-  if (!ouverte && feteActive && feteButoirPasse()) html += '<div class="sp-carte-g" style="text-transform:none;letter-spacing:0;color:var(--red)">Carte close depuis le ' + escapeHtml(new Date(feteActive.butoir).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) + '</div>';
+  if (close) html += '<div class="sp-carte-g" style="text-transform:none;letter-spacing:0;color:var(--red)">Carte close pour un retrait le ' + escapeHtml(formatDateFr(d.pickup_date)) + ' — commandes jusqu\'au ' + escapeHtml(feteButoirTxt(feteButoirPour(d.pickup_date, d.origin_shop || currentBoutique), true)) + '. Le hors carte reste possible.</div>';   // v20.363
   if (ouverte) html += '<input class="sp-carte-search" type="text" autocomplete="off" placeholder="🔍 Chercher dans la carte… (ex. meule)" value="' + escapeHtml(d.carteQ || '') + '" oninput="speCarteFiltre(this.value)">';
   return html + rows + '</div>';
 }
@@ -23088,19 +23189,25 @@ const today = serviceDateISO();
 // v20.328 — pendant une fête, jusqu'au dernier jour de retrait de la fête (ex. 1er janvier depuis le 1er décembre)
 let jMax = 30;
 if (feteActive && feteActive.date_fin) jMax = Math.max(30, Math.round((new Date(feteActive.date_fin + 'T12:00') - new Date(today + 'T12:00')) / 86400000));
+const shopRetrait = d.origin_shop || currentBoutique;   // v20.363
 for (let i = -7; i <= jMax; i++) {
 const iso = addDaysISO(today, i);
 const dd = new Date(iso + 'T12:00');
 const lbl = DOW_ABBR[dd.getDay()] + '. ' + dd.getDate() + ' ' + ['jan', 'fev', 'mar', 'avr', 'mai', 'juin', 'juil', 'aou', 'sep', 'oct', 'nov', 'dec'][dd.getMonth()] + '.';
-dateOpts.push({ v: iso, l: lbl + (iso === today ? ' (auj.)' : '') });
+// v20.363 — boutique fermée ce jour-là (férié, 25/12 à Tours et St-Avertin, 1er janvier partout) : grisé, sauf si la commande est déjà dessus
+const st = boutiqueOuverte(shopRetrait, iso);
+const ferme = !st.ouvert && d.pickup_date !== iso;
+dateOpts.push({ v: iso, l: lbl + (iso === today ? ' (auj.)' : '') + (ferme ? ' — fermé' : ''), off: ferme });
 }
 
-// Heures : par 15 min de 06:00 a 20:00
+// Heures : par 15 min de 06:00 a 20:00 — v20.363 : plafonnées les jours de fête (24 et 31/12 15h, 25/12 Veigné 12h)
 const timeOpts = [{ v: '', l: '-- heure --' }];
+const hMax = retraitHeureMax(shopRetrait, d.pickup_date);
 for (let h = 6; h <= 20; h++) {
 for (let m = 0; m < 60; m += 15) {
 const v = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-timeOpts.push({ v: v, l: v });
+const tard = !!(hMax && v > hMax && d.pickup_time !== v);
+timeOpts.push({ v: v, l: v + (tard ? ' — fermé' : ''), off: tard });
 }
 }
 
@@ -23151,15 +23258,16 @@ html += '</div></div>';
 html += '<div class="sp-form-row-double">';
 html += '<div><label class="sp-lbl">Date retrait *</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_date\', this.value); renderSpecials()">';
 dateOpts.forEach(function(o) {
-html += '<option value="' + o.v + '"' + (d.pickup_date === o.v ? ' selected' : '') + '>' + escapeHtml(o.l) + '</option>';
+html += '<option value="' + o.v + '"' + (d.pickup_date === o.v ? ' selected' : '') + (o.off ? ' disabled' : '') + '>' + escapeHtml(o.l) + '</option>';
 });
 html += '</select></div>';
 html += '<div><label class="sp-lbl">Heure</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_time\', this.value); renderSpecials()">';
 timeOpts.forEach(function(o) {
-html += '<option value="' + o.v + '"' + (d.pickup_time === o.v ? ' selected' : '') + '>' + escapeHtml(o.l) + '</option>';
+html += '<option value="' + o.v + '"' + (d.pickup_time === o.v ? ' selected' : '') + (o.off ? ' disabled' : '') + '>' + escapeHtml(o.l) + '</option>';
 });
 html += '</select></div>';
 html += '</div>';
+if (hMax) html += '<div class="npf-hint" style="margin:-4px 0 6px">🕒 Retrait jusqu\'à ' + escapeHtml(hMax.replace(':00', 'h').replace(':', 'h')) + ' ce jour-là</div>';   // v20.363
 html += '<div id="spDelaiWarn">' + cmdDelaiWarnHtml(d.pickup_date, d.pickup_time, d.items.concat(speCarteLignes(d))) + '</div>'; // v20.263 — 24h / 48h selon la famille, 72h les jours de fête
 
 // v20.328 — la carte de la fête (prix fixes) en tête, le reste « hors carte » en dessous
