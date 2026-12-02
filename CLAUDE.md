@@ -455,6 +455,14 @@ remonté **juste sous les produits**, avant total et paiement. Règle : tout nou
   qui l'avaient (Dakota ×2, Boui Boui, Bon d'Ici, Kami, QG de Loulou, philippe) et ses 8 lignes de commandes pointent `vp_trg`.
   Prod. Boulangers du Local : une ligne, la part pros dans 💼 Pros (détail par pro d'un appui). `tradition_graines_precuite` (surgelée) inchangée.
   Retour arrière : `data-backups/2026-11-01-tradition-graines-avant.json`.
+- **Grands cookies : une seule fiche par cookie (02/12/2026, données seulement, option A de Phil)** : Tours avait créé le 25/11 deux fiches
+  réassort en viennoiserie (« Grand cookie caramel / choco », Tours = Veigné, commandées dans Cmd Veigné Pât.) puis le 02/12 trois fiches
+  gâteaux secs vente + réassort (« Grand cookies caramel / pépites », « Grand coonies ») réglées **Tours = sur place** → invisibles dans Cmd
+  Veigné Pât. (et absentes du catalogue du pâtissier, règle v20.78 pour un gâteau sec commandé à Veigné). Gardées : les 3 du 02/12,
+  Tours et St-Avertin = `veigne`, Veigné = `on_site`, inscrites à `veigne_pat_stock` (pièce, 3 boutiques) comme Brownie / Brookie ;
+  les 2 du 25/11 désactivées, leurs réassorts / ventes / ligne de spéciale basculés (choco → pépites). Sauvegarde
+  `data-backups/2026-12-02-grands-cookies-avant.json`. **Règle** : un gâteau sec fait à Veigné pour une autre boutique = fiche gâteaux secs
+  + supply `veigne` + ligne au catalogue du pâtissier, sinon la boutique ne peut pas le commander.
   Tests : specs 54, 55 (+ specs 12 et 40 : plaquettes sur des tartes, tiroirs).
 
 **Écrans Stock refaits — congélo (v20.335, 01/11/2026, maquette `stock-congelo-mockup.html`, migration `migration-v20.335-stocks-congelo.sql`)** :
