@@ -271,6 +271,11 @@ chacun de leurs deux liens ouvrait une page avec les DEUX cafés côte à côte,
 « ↳ Total Dakota » de Pièces par client. `migration-v20.346-pros-page-separee.sql` (colonne + fonction + Dakota remis en groupe, pages séparées ;
 le 10/11 le groupe avait été retiré en urgence, sauvegarde `data-backups/2026-11-10-dakota-groupe-avant.json`). pro.html inchangé. Test : spec 36.
 
+**Pros — couper une fiche demande confirmation (v20.365, 06/12/2026, cas Kami)** : le bouton ON/OFF de BackOffice → Pros coupait d'un appui,
+sans question ; Kami a été coupé par erreur → leur page affichait « Compte temporairement inactif » (= fiche `actif = false` ; lien supprimé =
+« Lien invalide ou expiré »). Désormais ON → OFF passe par un `confirm` qui nomme le pro et prévient que le lien ne marchera plus ; OFF → ON reste
+en un appui (`togglePro`). Pas de SQL. Test : spec 65.
+
 **Commandes internes = fiches pros « interne » (10/11/2026, données seulement)** : Phil : « ça nous arrive de faire des commandes que nous venons
 chercher dans les différents sites, moi aussi ; il faudrait pouvoir commander et venir chercher comme un pro ». Fiches `marc_antoine` (06 64 43 58 75)
 et `philippe` (réactivée) : boutique principale Le Local, **tout le catalogue** (`catalogue_restreint = null`), tous les jours en **retrait 8h**,

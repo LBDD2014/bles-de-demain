@@ -2994,7 +2994,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.364';
+const APP_VERSION  = 'v20.365';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -13465,6 +13465,8 @@ async function saveProForm() {
 async function togglePro(pid) {
   const p = adminPros.find(function(x) { return x.id === pid; });
   if (!p) return;
+  // v20.365 — couper un pro demande confirmation (06/12/2026, Kami coupé d'un appui par erreur → « Compte temporairement inactif »)
+  if (p.actif && !confirm('Désactiver « ' + p.nom + ' » ?\n\nIls ne pourront plus commander par leur lien (« Compte temporairement inactif ») tant que la fiche n\'est pas remise sur ON.')) return;
   setSyncStatus('syncing');
   const { data, error } = await supa.from('pros').update({ actif: !p.actif }).eq('id', pid).select();
   if (error) { setSyncStatus('error'); showToast(error.message, 'error'); return; }
