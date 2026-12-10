@@ -149,37 +149,53 @@ function lignes(){
     return Object.assign({n,at},r);
   }).filter(Boolean).sort((a,b)=>(a.at==='v'?0:1)-(b.at==='v'?0:1));
 }
+// Marché d'Amboise du 24/12 (EXEMPLE, pas de vraies données) : [marché, cmd, cmd 🔪]
+const MA={'24':{'Tradition':[120,10,0],'Tradition Graines':[30,0,0],'Baguette Épeautre':[20,0,0],'Figues':[20,2,1],'Noix':[15,1,0],'Seigle':[20,0,2],'Seigle citron':[15,0,0],'Châtaigne':[10,0,0],'Pain de mie':[10,0,2],'Grande tourte de meule':[6,0,1]}};
+const SRC=[['veigne','Veigné'],['tours','Tours'],['saint-avertin','St-Avertin'],['marche','Marché Amboise']];
+let show25=true, on={veigne:true,tours:true,'saint-avertin':true,marche:true};
+SITES.splice(3,0,['marche','🧺 Marché Amboise']);SITES.push(['global','🌍 Vue globale']);
+function srcLigne(s,n){ // {obj,c:[e,t]} total d'une source pour un pain
+  if(s==='marche'){const m=((MA[day]||{})[n]);return m?{obj:m[0]+m[1]+m[2],c:[m[1],m[2]],mag:m[0]}:null}
+  const at=atOf(n); if(s==='tours'&&n!=='Pain de mie')return null;
+  const r=ligneSite(s,n); if(!r)return null; return r;
+}
 function render(){
   document.getElementById('days').innerHTML=DAYS.map(([k,l])=>`<button aria-pressed="${k===day}" data-d="${k}">${l}</button>`).join('');
-  document.getElementById('sites').innerHTML=SITES.map(([k,l])=>`<button aria-pressed="${k===site}" data-s="${k}">${l}</button>`).join('');
-  const L=lignes();
-  const infos={veigne:'Veigné : objectif 2026 = ton prévu 2025, moins ce qu\'il fallait enlever (écart −). Un écart + = on avait trop produit, le prévu reste bon. Les commandes se déduisent, le magasin est ce qui reste.',
-    'saint-avertin':'St-Avertin : objectif = ton prévis déjà tapé (boulangerie, 24/12). Les commandes se déduisent. Feuille 2025 à venir.',
-    tours:'Tours fait tout son pain sur place : seul le pain de mie vient du Local.',
-    'a-v':'Ce que l\'atelier de Veigné produit ce jour-là (violet).',
-    'a-l':'Ce que le Local produit : la part jaune de Veigné + tout St-Avertin + le pain de mie de Tours.'};
-  document.getElementById('info').innerHTML=(day==='31'&&(site==='veigne'||site==='a-v')?'<b>31/12/2025 : feuille à venir.</b> ':'')+infos[site];
-  const sum=k=>L.reduce((a,r)=>a+(r[k]||0),0),c0=L.reduce((a,r)=>a+r.c[0],0),c1=L.reduce((a,r)=>a+r.c[1],0),obj=sum('obj');
-  document.getElementById('kpis').innerHTML=[[f(obj)||'—','objectif 2026'],[f(c0),'commandes'],[f(c1),'commandes tranchées'],[f(obj-c0-c1),'magasin'],[f(sum('p25'))||'—','prévu 2025']]
-    .map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
-  let h=`<thead><tr><th></th><th colspan="3" class="c25">${day}/12/2025</th><th colspan="5" class="c26">${day}/12/2026</th></tr>
-  <tr><th>Pain</th><th class="c25">Prévu</th><th class="c25">Fait<br>(mag. + cmd + rajout)</th><th class="c25">Écart</th><th class="c26">Objectif</th><th class="c26">Cmd</th><th class="c26">Cmd 🔪</th><th class="c26">Magasin</th><th class="c26"></th></tr></thead><tbody>`;
+  document.getElementById('sites').innerHTML=SITES.map(([k,l])=>`<button aria-pressed="${k===site}" data-s="${k}">${l}</button>`).join('')
+   +(site==='global'?'<div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:14px;margin-top:4px">'+SRC.map(([k,l])=>`<label style="font-weight:600;display:flex;gap:6px;align-items:center;min-height:36px"><input type="checkbox" data-c="${k}" ${on[k]?'checked':''} style="width:20px;height:20px">${l}</label>`).join('')+'</div>'
+     :`<label style="display:flex;gap:6px;align-items:center;margin-left:auto;font-weight:600"><input type="checkbox" data-y="1" ${show25?'checked':''} style="width:20px;height:20px">Voir 2025</label>`);
+  const infos={veigne:'Veigné : objectif = prévu 2025 moins l\'écart négatif. Total à droite, modifiable.',
+    'saint-avertin':'St-Avertin : tout au Local.',tours:'Tours : pain de mie (vu au Local).',
+    marche:'Marché d\'Amboise : ce que tu tapes dans le Tableau marché du 24/12 (marché / commande / tranchée). CHIFFRES D\'EXEMPLE.',
+    'a-v':'Atelier Veigné (violet).','a-l':'Atelier Local (jaune de Veigné + St-Av + Tours + marché).',
+    global:'Vue globale : une colonne par destination, coche ce que tu veux voir. Case violette = fait à Veigné, jaune = fait au Local. Chaque case = total (magasin + commandes), le détail des commandes en petit.'};
+  document.getElementById('info').innerHTML=infos[site];
+  document.getElementById('kpis').innerHTML='';
+  if(site==='global'){
+    const cols=SRC.filter(([k])=>on[k]);
+    let h=`<thead><tr><th>Pain</th>${cols.map(([k,l])=>`<th class="c26">${l}</th>`).join('')}<th class="c26">Total</th></tr></thead><tbody>`;let g=null;
+    NOMS.forEach(n=>{const at=atOf(n);const cells=cols.map(([k])=>{const r=srcLigne(k,n);return r&&(r.obj||r.c[0]||r.c[1])?r:null});
+      if(!cells.some(Boolean))return;
+      let tot=0;h+=`<tr><td>${n}</td>`+cells.map((r,i)=>{if(!r)return '<td class="c26"><span class="na">—</span></td>';const t=Math.max(r.obj||0,r.c[0]+r.c[1]);tot+=t;const bg=(cols[i][0]==='veigne'&&at==='v')?'var(--veigne)':'var(--local)';return `<td style="background:${bg}"><b>${f(t)}</b>${r.c[0]||r.c[1]?`<span class="det">dont ${r.c[0]} cmd${r.c[1]?' + '+r.c[1]+' 🔪':''}</span>`:''}</td>`}).join('')+`<td class="c26 tot">${f(tot)}</td></tr>`});
+    document.getElementById('t').innerHTML=h+'</tbody>';return;
+  }
+  let L=site==='marche'?NOMS.map(n=>{const m=(MA[day]||{})[n];return m?{n,at:'l',obj:m[0]+m[1]+m[2],c:[m[1],m[2]]}:null}).filter(Boolean):lignes();
+  const y=show25&&site!=='marche'&&site!=='saint-avertin'&&site!=='tours';
+  let h=`<thead><tr><th></th>${y?`<th colspan="3" class="c25">${day}/12/2025</th>`:''}<th colspan="5" class="c26">${day}/12/2026</th></tr>
+  <tr><th>Pain</th>${y?'<th class="c25">Prévu</th><th class="c25">Fait</th><th class="c25">Écart</th>':''}<th class="c26">${site==='marche'?'Cmd':'Cmd'}</th><th class="c26">Cmd 🔪</th><th class="c26">${site==='marche'?'Marché':'Magasin'}</th><th class="c26">Total<br><small>(objectif)</small></th><th class="c26"></th></tr></thead><tbody>`;
   let g=null;
   for(const r of L){
     if(site!=='tours'&&r.at!==g){g=r.at;h+=`<tr class="grp ${g}"><td colspan="9">${g==='v'?'🟣 Fait à Veigné':'🟡 Fait au Local'}</td></tr>`}
     const mag=r.obj==null?null:r.obj-r.c[0]-r.c[1],tot=Math.max(r.obj||0,r.c[0]+r.c[1])||1;
     const bar=`<div class="bar"><i class="bc" style="width:${r.c[0]/tot*100}%"></i><i class="bt" style="width:${r.c[1]/tot*100}%"></i><i class="bm" style="width:${Math.max(0,mag||0)/tot*100}%"></i></div>`;
-    h+=`<tr><td>${r.n}</td><td class="c25">${r.p25!=null?f(r.p25):'<span class="na">—</span>'}</td>
-    <td class="c25">${r.vd!=null?'<b>'+f(r.vd)+'</b><span class="det">'+r.det+'</span>':(r.p25!=null?'<span class="na">prévu seul.</span>':'<span class="na">—</span>')}</td>
-    <td class="c25">${ecart(r.p25,r.vd)}</td>
-    <td class="c26"><span class="pv${r.obj==null?' vide':''}">${r.obj==null?'à taper':f(r.obj)}</span></td>
-    <td class="c26">${r.c[0]?f(r.c[0]):'<span class="na">0</span>'}</td>
-    <td class="c26">${r.c[1]?f(r.c[1]):'<span class="na">0</span>'}</td>
-    <td class="c26 tot">${mag==null?'<span class="na">—</span>':(mag<0?'<span class="neg">'+mag+'</span>':f(mag))}</td>
-    <td class="c26">${bar}</td></tr>`;
+    h+=`<tr><td>${r.n}</td>`+(y?`<td class="c25">${r.p25!=null?f(r.p25):'<span class="na">—</span>'}</td><td class="c25">${r.vd!=null?'<b>'+f(r.vd)+'</b><span class="det">'+r.det+'</span>':'<span class="na">—</span>'}</td><td class="c25">${ecart(r.p25,r.vd)}</td>`:'')
+    +`<td class="c26">${r.c[0]?f(r.c[0]):'<span class="na">0</span>'}</td><td class="c26">${r.c[1]?f(r.c[1]):'<span class="na">0</span>'}</td>
+    <td class="c26">${mag==null?'<span class="na">—</span>':(mag<0?'<span class="neg">'+mag+'</span>':f(mag))}</td>
+    <td class="c26 tot"><span class="pv${r.obj==null?' vide':''}">${r.obj==null?'à taper':f(r.obj)}</span></td><td class="c26">${bar}</td></tr>`;
   }
   document.getElementById('t').innerHTML=h+'</tbody>';
 }
+document.addEventListener('change',e=>{const c=e.target;if(c.dataset.c){on[c.dataset.c]=c.checked;render()}if(c.dataset.y){show25=c.checked;render()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d){day=b.dataset.d;render()}if(b.dataset.s){site=b.dataset.s;render()}});
 render();
 }

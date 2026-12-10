@@ -366,6 +366,12 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   Commandes rattachées par la fiche, sinon par le nom (`noelCleItem` : « Ciabatta comté noix », « Petit pain de table », « Tranches de fruité » ;
   bûches et douceurs ignorées). ⚠️ Le routage habituel ne change pas : « À produire » de Veigné affiche aussi les pains jaunes (figues le 24…) ; la
   répartition du jour se lit dans Prod Noël. Sans la migration : lecture seule (le Prévis tient lieu d'objectif). En attente : feuilles du 31/12/2025 et de St-Av 2025. Test : spec 69.
+- **v20.372 (10/12, maquette validée)** : colonnes **Cmd | Cmd 🔪 | Magasin | Total (objectif)**, le total (modifiable) au bout ; case **« Voir 2025 »**
+  (cache les colonnes de l'an dernier, mémorisée par tablette `lbdd_pn_25`). Vue **🧺 Marché Amboise** = ce qui est tapé dans le **Tableau marché**
+  d'Amboise à cette date (`market_entries` : marché / commande / tranchée, `noelChargeMarche`), lecture seule ici, fait au Local et compté dans
+  🟡 Atelier Local (produits du marché hors liste de Noël en lignes de plus, `noelLignesMarche`). Vue **🌍 Vue globale** (`prodNoelGlobal`) : une ligne
+  par pain, une colonne par destination **Veigné / Tours (pain de mie) / St-Avertin / Marché Amboise** + Total, **cases à cocher** (`lbdd_pn_src`),
+  case violette = fait à Veigné, jaune = fait au Local, « dont N cmd + N 🔪 » en petit. Les vues Atelier restent (feuilles de production).
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.

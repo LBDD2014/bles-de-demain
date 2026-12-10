@@ -25,6 +25,9 @@ function db() {
   o('sa1', 'saint-avertin', [{ product_id: 'vp_tra', qty: 13 }, { product_id: 'vp_fig', qty: 4, tranche: true }]);
   o('v1', 'veigne', [{ product_id: 'vp_tra', qty: 11 }, { product_name_custom: 'Ciabatta comté noix', qty: 2 }, { product_name_custom: 'Bûche Fraîcheur fruitée (sans gluten) Grande', qty: 3 }, { product_name_custom: 'Tranches de fruité 250 g', qty: 1, tranche: true }, { product_name_custom: 'Pain de mie carré (700 g) tranché', product_id: 'vp_mie', qty: 2 }]);
   o('v2', 'veigne', [{ product_id: 'vp_tra', qty: 50 }]);
+  d.market_entries = [{ tenant_id: T, market_id: 'amboise', service_date: J24, product_id: 'vp_tra', marche: 120, commande: 10, commande_tranchee: null },
+    { tenant_id: T, market_id: 'amboise', service_date: J24, product_id: 'vp_fig', marche: 20, commande: 2, commande_tranchee: 1 },
+    { tenant_id: T, market_id: 'amboise', service_date: '2026-12-25', product_id: 'vp_tra', marche: 99, commande: 0, commande_tranchee: 0 }];
   d.special_orders.find((x) => x.id === 'v2').status = 'annulee';   // annulée : ne compte pas
   return d;
 }
@@ -60,14 +63,14 @@ export const tests = [
       assertEq(await prev(page, 'veigne', 'vp_mie'), 108, 'Pain de mie Veigné = 110 − 2 tranchés');
 
       let r = await ligne(page, 'vp_tra');
-      assertEq([r[4], r[5], r[6], r[7]], ['800', '11', '0', '789'], 'ligne Tradition : objectif / cmd / cmd 🔪 / magasin');
+      assertEq([r[4], r[5], r[6], r[7]], ['11', '0', '789', '800'], 'ligne Tradition : cmd / cmd 🔪 / magasin / total (objectif) au bout');
       assert(/\+63/.test(r[3]) && /trop produit/.test(r[3]), 'écart +63 trop produit : ' + r[3]);
       r = await ligne(page, 'noel_comte_noix');
-      assertEq(r[5], '2', 'commande « Ciabatta comté noix » sans fiche rattachée par le nom');
+      assertEq(r[4], '2', 'commande « Ciabatta comté noix » sans fiche rattachée par le nom');
       r = await ligne(page, 'vp_fru');
-      assertEq([r[5], r[6]], ['0', '1'], 'Fruité : les tranches comptent, pas la bûche « fruitée »');
+      assertEq([r[4], r[5]], ['0', '1'], 'Fruité : les tranches comptent, pas la bûche « fruitée »');
       r = await ligne(page, 'vp_mie');
-      assertEq(r[6], '2', 'pain de mie tranché dans la colonne 🔪');
+      assertEq(r[5], '2', 'pain de mie tranché dans la colonne 🔪');
 
       // St-Avertin : tout au Local, jamais « Fait à Veigné » (Phil : « Veigné ne produit pas le pain pour St-Avertin »)
       await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
@@ -77,11 +80,36 @@ export const tests = [
       grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
       assertEq(grp, ['🟡 Fait au Local'], 'Atelier Local : tout sous « Fait au Local »');
       r = await ligne(page, 'vp_tra');
-      assertEq([r[4], r[5]], ['640', '13'], 'Atelier Local : la Tradition de St-Av seule (celle de Veigné est faite à Veigné le 24)');
+      assertEq([r[7], r[4]], ['770', '23'], 'Atelier Local : Tradition de St-Av (640, 13 cmd) + marché d\'Amboise (130, 10 cmd), pas celle de Veigné (faite à Veigné le 24)');
       // Atelier Local le 24 : figues jaunes (Veigné 90) + St-Av (4 tranchées)
       await page.evaluate(() => prodNoelSet('vue', 'a-l'));
       r = await ligne(page, 'vp_fig');
-      assertEq([r[4], r[5], r[6]], ['90', '0', '4'], 'Atelier Local : figues de Veigné + commandes tranchées de St-Av');
+      assertEq([r[7], r[4], r[5]], ['113', '2', '5'], 'Atelier Local : figues de Veigné (90) + St-Av (4 🔪) + marché (23 : 2 cmd, 1 🔪)');
+      // Vue Marché Amboise : cmd / 🔪 / marché / total, le 25 n'y est pas
+      await page.evaluate(() => prodNoelSet('vue', 'amboise'));
+      r = await ligne(page, 'vp_tra');
+      assertEq(r.slice(1, 5), ['10', '0', '120', '130'], 'marché : cmd / cmd 🔪 / marché / total');
+      assert(!(await page.$('.pn-t input')), 'marché : pas de saisie ici (Tableau marché)');
+      // Vue globale + coches
+      await page.evaluate(() => prodNoelSet('vue', 'global'));
+      r = await ligne(page, 'vp_tra');
+      assertEq(r.slice(0, 5).map((x) => x.split(' ')[0]), ['Tradition', '800', '—', '640', '130'], 'globale : Veigné / Tours / St-Av / marché');
+      assert(/^1\D?570$/.test(r[5]), 'total Tradition 1 570 : ' + r[5]);
+      assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_tra"] td:nth-child(2)').className), 'pn-cv', 'Tradition de Veigné en violet');
+      assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_tra"] td:nth-child(4)').className), 'pn-cl', 'Tradition de St-Av en jaune');
+      r = await ligne(page, 'vp_mie');
+      assertEq(r[2], '—', 'Tours : pas d\'objectif pain de mie ici');
+      await page.evaluate(() => prodNoelSource('tours', false));
+      const ths = await page.evaluate(() => [...document.querySelectorAll('.pn-glob thead th')].map((t) => t.innerText.trim()));
+      assertEq(ths, ['Pain', 'Veigné', 'St-Avertin', 'Marché Amboise', 'Total'], 'Tours décoché : colonne cachée');
+      assertEq(await page.evaluate(() => JSON.parse(localStorage.getItem('lbdd_pn_src')).tours), false, 'coche mémorisée sur la tablette');
+      // Voir 2025 décoché : colonnes de l'an dernier cachées, total toujours au bout
+      await page.evaluate(() => prodNoelSet('vue', 'veigne'));
+      await page.evaluate(() => prodNoelVoir25(false));
+      r = await ligne(page, 'vp_tra');
+      assertEq(r.slice(0, 5), ['Tradition', '11', '0', '789', '800'], 'sans 2025 : pain / cmd / 🔪 / magasin / total');
+      await page.evaluate(() => prodNoelVoir25(true));
+      await page.evaluate(() => prodNoelSet('vue', 'a-l'));
       assert(!(await ligne(page, 'vp_cia')), 'Ciabatta faite à Veigné le 24 : pas dans l\'atelier Local');
       await page.evaluate(() => prodNoelSet('md', '12-25'));
       assert(await ligne(page, 'vp_mai') === null || true, 'le 25 se rend');

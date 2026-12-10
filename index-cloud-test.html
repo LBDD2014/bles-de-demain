@@ -2888,6 +2888,14 @@ outline: none; border-color: var(--gold); background: white;
 .pn-bar i{display:block}.pn-bar .c{background:#2C5F8A}.pn-bar .t{background:#B83232}.pn-bar .m{background:#CEAB52}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:#6b6d78;margin-top:8px}
 .pn-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+/* v20.372 — total au bout, 2025 masquable, vue globale */
+.pn-y,.pn-checks label{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-weight:600;font-size:15px;cursor:pointer}
+.pn-y{margin:0 0 6px}
+.pn-checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 10px}
+.pn-y input,.pn-checks input{width:22px;height:22px;accent-color:var(--grey-dark)}
+.pn-cv{background:#E4DBF5}.pn-cl{background:#F8EDC4}
+.pn-glob{min-width:0}.pn-glob td b{font-size:16px}.pn-glob th,.pn-glob td{padding:6px 7px}
+.pn-totrow td{font-weight:700;border-top:2px solid #e2d6bb}
 </style>
 
 </head>
@@ -3066,7 +3074,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.371';
+const APP_VERSION  = 'v20.372';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -20684,7 +20692,24 @@ const NOEL_2025 = {
   '12-31': {}
 };
 let noelUnlocked = false;
-let prodNoel = { md: null, vue: 'veigne', loaded: false, tableOk: true, obj: {}, cmd: {}, prev: {} };
+let prodNoel = { md: null, vue: 'veigne', loaded: false, tableOk: true, obj: {}, cmd: {}, prev: {}, mkt: {} };
+// v20.372 — réglages par tablette : colonnes 2025 visibles, colonnes cochées de la vue globale
+const NOEL_SOURCES = [['veigne', 'Veigné'], ['tours', 'Tours'], ['saint-avertin', 'St-Avertin'], ['amboise', 'Marché Amboise']];
+function noelVoir25() { try { return localStorage.getItem('lbdd_pn_25') !== '0'; } catch (e) { return true; } }
+function noelSourcesOn() { let o = null; try { o = JSON.parse(localStorage.getItem('lbdd_pn_src') || 'null'); } catch (e) {} const r = {}; NOEL_SOURCES.forEach(function(x) { r[x[0]] = !o || o[x[0]] !== false; }); return r; }
+function prodNoelVoir25(on) { try { localStorage.setItem('lbdd_pn_25', on ? '1' : '0'); } catch (e) {} renderProdNoel(); }
+function prodNoelSource(k, on) { const o = noelSourcesOn(); o[k] = !!on; try { localStorage.setItem('lbdd_pn_src', JSON.stringify(o)); } catch (e) {} renderProdNoel(); }
+// Marché d'Amboise : ce qui est tapé dans le Tableau marché ce jour-là → { date: { pid: [marché, commande, tranchée] } }
+async function noelChargeMarche(dates) {
+  const out = {};
+  const r = await supa.from('market_entries').select('product_id,service_date,marche,commande,commande_tranchee').eq('tenant_id', TENANT_ID).eq('market_id', 'amboise').in('service_date', dates);
+  (r.data || []).forEach(function(e) {
+    const v = [parseQty(e.marche) || 0, parseQty(e.commande) || 0, parseQty(e.commande_tranchee) || 0];
+    if (!v[0] && !v[1] && !v[2]) return;
+    (out[e.service_date] = out[e.service_date] || {})[e.product_id] = v;
+  });
+  return out;
+}
 
 function noelAnnee() { return todayISO().slice(0, 4); }
 function noelDate(md) { return noelAnnee() + '-' + md; }
@@ -20779,6 +20804,7 @@ async function loadProdNoel() {
   const dates = NOEL_JOURS.map(noelDate);
   s.obj = {}; s.prev = {}; s.cmd = {};
   try { s.cmd = await noelChargeCommandes(dates, ['veigne', 'saint-avertin', 'tours']); } catch (e) { showToast(e.message, 'error'); }
+  try { s.mkt = await noelChargeMarche(dates); } catch (e) { s.mkt = {}; }
   for (const site of NOEL_SITES_PREVIS) {
     s.prev[site] = {};
     const r = await supa.from('previs').select('product_id,service_date,qty').eq('tenant_id', TENANT_ID).eq('boutique_id', site).in('service_date', dates);
@@ -20822,35 +20848,78 @@ async function loadProdNoel() {
 }
 
 // Lignes d'une vue : { k, n, at, p25, fait, det, obj, c:[entières, tranchées] }
+// Produits du marché d'Amboise ce jour-là qui ne sont pas dans la liste de Noël (une ligne de plus, faite au Local)
+function noelLignesMarche(d) {
+  const m = prodNoel.mkt[d] || {}, out = [];
+  Object.keys(m).forEach(function(pid) {
+    if (noelLigne(pid)) return;
+    const p = (products || []).find(function(x) { return x.id === pid; });
+    out.push({ k: pid, n: p ? p.name : pid, marche: true });
+  });
+  return out.sort(function(a, b) { return a.n.localeCompare(b.n, 'fr'); });
+}
 function prodNoelLignes() {
   const s = prodNoel, md = s.md, d = noelDate(md), v = s.vue;
   const objOf = function(site, k) { const o = ((s.obj[site] || {})[d] || {})[k]; return o == null ? null : o; };
   const ligneSite = function(site, l) {
+    if (site === 'amboise') {   // marché : total = marché + commandes + tranchées, tapé dans le Tableau marché
+      const m = (s.mkt[d] || {})[l.k];
+      return m ? { obj: m[0] + m[1] + m[2], c: [m[1], m[2]] } : { obj: null, c: [0, 0] };
+    }
+    if (site === 'tours' && !l.tours) return { obj: null, c: [0, 0] };
+    if (l.marche) return { obj: null, c: [0, 0] };
     const r = { obj: objOf(site, l.k), c: noelCmd(s.cmd, site, d, l.k).slice() };
     if (site === 'veigne') { const h = (NOEL_2025[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.fait = h[1]; r.det = h[2]; } }
     return r;
   };
   const vide = function(r) { return r.obj == null && !r.c[0] && !r.c[1] && r.p25 == null; };
+  const somme = function(parts) {
+    const objs = parts.map(function(x) { return x.obj; }).filter(function(x) { return x != null; });
+    return { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }) };
+  };
   const out = [];
-  NOEL_LIGNES.forEach(function(l) {
-    const atV = noelAtelier(l.k, md);   // répartition du jour… pour le pain de VEIGNÉ seulement
-    const at = (v === 'veigne' || v === 'a-v') ? atV : 'l';   // St-Avertin et Tours : tout est fait au Local, jamais à Veigné
+  NOEL_LIGNES.concat(noelLignesMarche(d)).forEach(function(l) {
+    const atV = l.marche ? 'l' : noelAtelier(l.k, md);   // répartition du jour… pour le pain de VEIGNÉ seulement
+    const at = (v === 'veigne' || v === 'a-v') ? atV : 'l';   // St-Avertin, Tours et le marché : tout est fait au Local, jamais à Veigné
     let r;
-    if (v === 'veigne') r = ligneSite('veigne', l);
+    if (v === 'veigne') { if (l.marche) return; r = ligneSite('veigne', l); }
     else if (v === 'saint-avertin') { r = ligneSite('saint-avertin', l); if (vide(r)) return; }
     else if (v === 'tours') { if (!l.tours) return; r = ligneSite('tours', l); }
+    else if (v === 'amboise') { r = ligneSite('amboise', l); if (vide(r)) return; }
     else if (v === 'a-v') { if (atV !== 'v') return; r = ligneSite('veigne', l); if (vide(r)) return; }
     else {
-      const parts = [ligneSite('saint-avertin', l)];
+      const parts = [ligneSite('saint-avertin', l), ligneSite('amboise', l)];
       if (atV === 'l') parts.push(ligneSite('veigne', l));
       if (l.tours) parts.push(ligneSite('tours', l));
-      const objs = parts.map(function(x) { return x.obj; }).filter(function(x) { return x != null; });
-      r = { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }) };
+      r = somme(parts);
       if (r.obj == null && !r.c[0] && !r.c[1]) return;
     }
     out.push(Object.assign({ k: l.k, n: l.n, at: at }, r));
   });
   return out.sort(function(a, b) { return (a.at === 'v' ? 0 : 1) - (b.at === 'v' ? 0 : 1); });
+}
+// Vue globale : une ligne par pain, une case par destination cochée (total + détail des commandes)
+function prodNoelGlobal(on) {
+  const s = prodNoel, md = s.md, d = noelDate(md);
+  const cols = NOEL_SOURCES.filter(function(x) { return on[x[0]]; });
+  const saveVue = s.vue, rows = [];
+  NOEL_LIGNES.concat(noelLignesMarche(d)).forEach(function(l) {
+    const atV = l.marche ? 'l' : noelAtelier(l.k, md);
+    const cells = cols.map(function(c) {
+      let r;
+      if (c[0] === 'amboise') { const m = (s.mkt[d] || {})[l.k]; r = m ? { obj: m[0] + m[1] + m[2], c: [m[1], m[2]] } : null; }
+      else if (l.marche || (c[0] === 'tours' && !l.tours)) r = null;
+      else { const o = ((s.obj[c[0]] || {})[d] || {})[l.k]; const cm = noelCmd(s.cmd, c[0], d, l.k); r = (o == null && !cm[0] && !cm[1]) ? null : { obj: o, c: cm }; }
+      if (!r) return null;
+      r.tot = Math.max(r.obj || 0, r.c[0] + r.c[1]);
+      r.at = (c[0] === 'veigne') ? atV : 'l';
+      return r.tot || r.c[0] || r.c[1] ? r : null;
+    });
+    if (!cells.some(Boolean)) return;
+    rows.push({ k: l.k, n: l.n, cells: cells, tot: cells.reduce(function(a, r) { return a + (r ? r.tot : 0); }, 0) });
+  });
+  s.vue = saveVue;
+  return { cols: cols, rows: rows };
 }
 
 function renderProdNoel() {
@@ -20859,9 +20928,8 @@ function renderProdNoel() {
   if (!s.loaded) { mc.innerHTML = '<div class="loading">Chargement...</div>'; return; }
   const md = s.md, jour = md.slice(3);
   const nomJour = function(m) { const dt = new Date(noelDate(m) + 'T12:00'); return ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'][dt.getDay()] + ' ' + m.slice(3); };
-  const vues = [['veigne', 'Veigné'], ['saint-avertin', 'St-Avertin'], ['tours', 'Tours (pain de mie)'], ['a-v', '🟣 Atelier Veigné'], ['a-l', '🟡 Atelier Local']];
+  const vues = [['veigne', 'Veigné'], ['saint-avertin', 'St-Avertin'], ['tours', 'Tours (pain de mie)'], ['amboise', '🧺 Marché Amboise'], ['a-v', '🟣 Atelier Veigné'], ['a-l', '🟡 Atelier Local'], ['global', '🌍 Vue globale']];
   const editable = s.tableOk && ['veigne', 'saint-avertin', 'tours'].indexOf(s.vue) !== -1;
-  const L = prodNoelLignes();
   const f = function(n) { return n == null ? '' : formatQty(n); };
   let h = '<div class="pn">';
   h += '<div class="pn-head"><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste (écrit dans le Prévis de la boutique).</span></div>';
@@ -20873,16 +20941,39 @@ function renderProdNoel() {
     'saint-avertin': 'St-Avertin : objectif = le prévis tapé (chiffre global). Tout est fait au Local.',
     tours: 'Tours fait son pain sur place : seul le pain de mie vient du Local (pas écrit dans le Prévis de Tours).',
     'a-v': 'Ce que l\'atelier de Veigné produit ce jour-là (violet sur la feuille).',
-    'a-l': 'Ce que le Local produit : la part jaune de Veigné + tout St-Avertin + le pain de mie de Tours.'
+    amboise: 'Marché d\'Amboise : ce qui est tapé dans le Tableau marché ce jour-là (marché, commandes, tranchées). Fait au Local. Pour changer un chiffre : Tableau marché.',
+    'a-l': 'Ce que le Local produit : la part jaune de Veigné + tout St-Avertin + le pain de mie de Tours + le marché d\'Amboise.',
+    global: 'Vue globale : une colonne par destination, coche ce que tu veux voir. Case violette = fait à Veigné, jaune = fait au Local. Chaque case = total (magasin + commandes), les commandes en petit.'
   };
   h += '<div class="pn-info">' + (md === '12-31' && (s.vue === 'veigne' || s.vue === 'a-v') ? '<b>31/12/2025 : feuille à venir.</b> ' : '') + infos[s.vue] + '</div>';
+  if (s.vue === 'global') {
+    const on = noelSourcesOn(), G = prodNoelGlobal(on);
+    h += '<div class="pn-checks">' + NOEL_SOURCES.map(function(x) { return '<label><input type="checkbox" data-src="' + x[0] + '"' + (on[x[0]] ? ' checked' : '') + ' onchange="prodNoelSource(\'' + x[0] + '\', this.checked)">' + x[1] + '</label>'; }).join('') + '</div>';
+    if (!G.cols.length) { h += '<div class="pn-info">Coche au moins une colonne.</div></div>'; mc.innerHTML = h; return; }
+    h += '<div class="pn-scroll"><table class="pn-t pn-glob"><thead><tr><th>Pain</th>' + G.cols.map(function(c) { return '<th class="pn-26">' + c[1] + '</th>'; }).join('') + '<th class="pn-26">Total</th></tr></thead><tbody>';
+    const tc = G.cols.map(function() { return 0; });
+    G.rows.forEach(function(r) {
+      h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>' + r.cells.map(function(c, i) {
+        if (!c) return '<td class="pn-26"><span class="pn-na">—</span></td>';
+        tc[i] += c.tot;
+        const det = (c.c[0] || c.c[1]) ? '<small>dont ' + [c.c[0] ? f(c.c[0]) + ' cmd' : '', c.c[1] ? f(c.c[1]) + ' 🔪' : ''].filter(Boolean).join(' + ') + '</small>' : '';
+        return '<td class="pn-c' + c.at + '"><b>' + f(c.tot) + '</b>' + det + '</td>';
+      }).join('') + '<td class="pn-26 pn-mag">' + f(r.tot) + '</td></tr>';
+    });
+    h += '<tr class="pn-totrow"><td>Total</td>' + tc.map(function(t) { return '<td class="pn-26">' + f(t) + '</td>'; }).join('') + '<td class="pn-26 pn-mag">' + f(tc.reduce(function(a, b) { return a + b; }, 0)) + '</td></tr>';
+    h += '</tbody></table></div><div class="pn-leg"><span><i style="background:#E4DBF5"></i>Fait à Veigné</span><span><i style="background:#F8EDC4"></i>Fait au Local</span></div></div>';
+    mc.innerHTML = h; return;
+  }
+  const L = prodNoelLignes();
   const sum = function(fn) { return L.reduce(function(a, r) { return a + (fn(r) || 0); }, 0); };
   const tObj = sum(function(r) { return r.obj; }), tC = sum(function(r) { return r.c[0]; }), tT = sum(function(r) { return r.c[1]; });
   const tMag = sum(function(r) { return r.obj == null ? 0 : Math.max(0, r.obj - r.c[0] - r.c[1]); });
-  h += '<div class="pn-kpis">' + [[f(tObj), 'objectif'], [f(tC), 'commandes'], [f(tT), 'commandes 🔪 tranchées'], [f(tMag), 'magasin']].map(function(x) { return '<div class="pn-kpi"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
-  const avec25 = s.vue === 'veigne' || s.vue === 'a-v' || s.vue === 'a-l';
+  const libMag = s.vue === 'amboise' ? 'Marché' : 'Magasin';
+  h += '<div class="pn-kpis">' + [[f(tC), 'commandes'], [f(tT), 'commandes 🔪 tranchées'], [f(tMag), libMag.toLowerCase()], [f(tObj), 'total (objectif)']].map(function(x) { return '<div class="pn-kpi"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+  const a25 = s.vue === 'veigne' || s.vue === 'a-v' || s.vue === 'a-l', avec25 = a25 && noelVoir25();
+  if (a25) h += '<label class="pn-y"><input type="checkbox" data-y="1"' + (avec25 ? ' checked' : '') + ' onchange="prodNoelVoir25(this.checked)">Voir 2025</label>';
   h += '<div class="pn-scroll"><table class="pn-t"><thead><tr><th></th>' + (avec25 ? '<th colspan="3" class="pn-25">' + jour + '/12/2025</th>' : '') + '<th colspan="5" class="pn-26">' + jour + '/12/' + noelAnnee() + '</th></tr>';
-  h += '<tr><th>Pain</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26">Objectif</th><th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">Magasin</th><th class="pn-26"></th></tr></thead><tbody>';
+  h += '<tr><th>Pain</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">' + libMag + '</th><th class="pn-26">Total<small>(objectif)</small></th><th class="pn-26"></th></tr></thead><tbody>';
   let g = null;
   L.forEach(function(r) {
     if (s.vue !== 'tours' && r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + (avec25 ? 9 : 6) + '">' + (g === 'v' ? '🟣 Fait à Veigné' : '🟡 Fait au Local') + '</td></tr>'; }
@@ -20892,9 +20983,9 @@ function renderProdNoel() {
     if (r.fait != null && r.p25 != null) { const dd = r.fait - r.p25; ec = Math.abs(dd) <= 3 ? '<span class="pn-ok">ok</span>' : (dd > 0 ? '<span class="pn-plus">+' + dd + '</span><small>trop produit</small>' : '<span class="pn-moins">' + dd + '</span><small>à enlever</small>'); }
     h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>';
     if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
-    h += '<td class="pn-26">' + (editable ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
     h += '<td class="pn-26">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
-    h += '<td class="pn-26 pn-mag">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
+    h += '<td class="pn-26">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
+    h += '<td class="pn-26 pn-mag">' + (editable ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
     h += '<td class="pn-26"><div class="pn-bar"><i class="c" style="width:' + (r.c[0] / tot * 100) + '%"></i><i class="t" style="width:' + (r.c[1] / tot * 100) + '%"></i><i class="m" style="width:' + (Math.max(0, mag || 0) / tot * 100) + '%"></i></div></td></tr>';
   });
   h += '</tbody></table></div>';
