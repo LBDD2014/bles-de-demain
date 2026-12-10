@@ -2751,6 +2751,29 @@ outline: none; border-color: var(--gold); background: white;
 .pw-grid tr.pw-foot td { font-weight:700; background:#FAF6EE; }
 .pw-grid tr.pw-foot td span { font-weight:400; font-size:10px; color:var(--grey-light); }
 .pw-grid tr.pw-site td { text-align:left; font-weight:700; background:var(--gold-light); color:var(--brown); }
+/* v20.366 — 🗓️ Production de la semaine */
+.ps-box { max-width:1100px; width:96vw; max-height:94vh; overflow-y:auto; }
+.ps-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:4px 0 8px; font-size:13px; color:var(--brown-mid); }
+.ps-legend label { display:flex; align-items:center; gap:6px; min-height:36px; cursor:pointer; }
+.ps-legend input { width:20px; height:20px; accent-color:var(--gold); }
+.ps-dot { display:inline-block; width:11px; height:11px; border-radius:3px; }
+.ps-grid td.ps-c { min-width:70px; padding:6px 4px; }
+.ps-grid td.ps-tap { cursor:pointer; }
+.ps-grid td.ps-tap:active, .ps-grid td.sel { background:#FFF4D6; }
+.ps-grid td.today { background:#FFFBEF; }
+.ps-tot { font-family:Georgia,serif; font-size:17px; font-weight:800; color:var(--brown); font-variant-numeric:tabular-nums; }
+.ps-grid td.est .ps-tot { font-style:italic; font-weight:600; color:var(--brown-mid); }
+.ps-zero { color:#CCC; }
+.ps-strip { display:flex; height:6px; border-radius:3px; overflow:hidden; margin:4px 2px 0; background:#EDE5D2; }
+.ps-strip i { display:block; height:100%; }
+.ps-detail { margin-top:10px; border-top:3px solid var(--gold); background:#FFFCF2; border-radius:0 0 12px 12px; padding:12px; }
+.ps-detail-t { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; color:var(--brown); }
+.ps-dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
+.ps-dsrc { background:#fff; border-radius:10px; border-left:5px solid var(--gold); padding:8px 10px; }
+.ps-dsrc-h { display:flex; justify-content:space-between; font-weight:700; color:var(--brown); }
+.ps-dsrc-h b { font-family:Georgia,serif; font-size:18px; }
+.ps-dline { display:flex; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--brown-mid); padding-top:3px; }
+.ps-week-btn { margin:0 0 8px; }
 .prod-done-btn { width:38px; height:38px; margin:auto; border-radius:50%; border:2px solid var(--gold); background:#fff; color:#fff; font-size:20px; font-weight:800; line-height:1; padding:0; }
 .prod-done-btn.on { background:var(--green); border-color:var(--green); }
 .prod-row.prod-done { opacity:.5; background:#F1F6F2; }
@@ -2994,7 +3017,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.365';
+const APP_VERSION  = 'v20.366';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -9446,6 +9469,416 @@ async function goToProductionDate(dateISO) {
   await changeProductionDate(delta);
 }
 
+// ============================================================
+// v20.366 — 🗓️ PRODUCTION DE LA SEMAINE (Phil, 10/12/2026 ; maquette production-semaine-mockup.html)
+// « Mes pâtissiers ont besoin d'une vision pour les trois boutiques » + « un visuel à la semaine comme celui des pros ».
+// Une grille produit × jour par atelier, chaque case = tout ce que cet atelier fabrique ce jour-là, barre de couleurs = pour qui.
+// Sources validées par Phil (10/12) :
+//   Le Local · Boulangers / Touriers : marchés + magasin St-Avertin + pros du Local (+ spéciales, + réassorts V/T)
+//   Veigné · Boulangerie : magasin Veigné + pros de Veigné ; Pâtisserie : magasin + commandes de Tours / St-Av à Veigné + pros
+//   Tours · Boulangerie / Tourier : magasin Tours + pros de Tours
+//   Spéciales clients partout (lignes fabriquées ICI seulement, getItemProductionShop).
+// Mêmes règles que l'écran du jour : St-Av au Local = prévis (+ Aprem chez les boulangers) − restes d'hier ; touriers = le plus
+// grand de prévis / réassort St-Av (jamais la somme, v20.198) ; Veigné / Tours = prévis − restes d'hier (productionNetQty).
+// Touriers du Local : réassorts surgelés V/T = congélo (Stock Tourier), affichables à la demande (case décochée d'office, Phil : « je
+// veux pouvoir le cacher si je veux »). Magasin pas encore saisi (aujourd'hui et après) → « ≈ » chiffre de la même journée J-7.
+// Lecture seule, rien n'est écrit.
+// ============================================================
+const PS_ATELIERS = {
+  local:  [['boul', '🥖 Boulangers'], ['tour', '🥐 Touriers']],
+  veigne: [['boul', '🥖 Boulangerie'], ['pat', '🍰 Pâtisserie'], ['tout', 'Tout']],
+  tours:  [['boul', '🥖 Boulangerie'], ['trait', '🥪 Traiteur'], ['tout', 'Tout']]   // Phil (10/12) : à Tours c'est boulanger / traiteur
+};
+const PS_PAT_CATS = ['patisserie_petits', 'patisserie_gros', 'gateaux_secs', 'traiteur', 'sec_traiteur'];
+const PS_TRAIT_CATS = ['traiteur', 'sec_traiteur'];
+const PS_SRC_COL = { ma: 'var(--orange)', sa: 'var(--green)', ve: 'var(--gold-dark)', to: 'var(--blue)', vt: '#8a8f98', pr: '#6b4fa0', sp: 'var(--red)' };
+let psState = null;   // { site, atelier, start, vue, data, loading, detail:{pid,date} }
+
+function psSources(site, atelier) {
+  if (site === 'local') return atelier === 'tour' ? ['ma', 'sa', 'pr', 'sp', 'vt'] : ['ma', 'sa', 'vt', 'pr', 'sp'];
+  if (site === 'veigne') return ['ve', 'to', 'sa', 'pr', 'sp'];
+  return ['to', 'pr', 'sp'];
+}
+function psSrcLbl(site, k) {
+  const L = {
+    ma: 'Marchés', pr: site === 'local' ? 'Pros du Local' : (site === 'veigne' ? 'Pros de Veigné' : 'Pros de Tours'), sp: 'Spéciales clients',
+    ve: 'Magasin Veigné', vt: (psState && psState.atelier === 'tour') ? 'Réassorts surgelés Veigné / Tours' : 'Réassorts Veigné / Tours',
+    sa: site === 'veigne' ? 'St-Avertin' : 'Magasin St-Avertin',
+    to: site === 'veigne' ? 'Tours (commande à Veigné)' : 'Magasin Tours'
+  };
+  return L[k] || k;
+}
+function psOffKey(site, atelier) { return 'lbdd_ps_off_' + site + '_' + atelier; }
+function psOff(site, atelier) {
+  try { const v = localStorage.getItem(psOffKey(site, atelier)); if (v) return JSON.parse(v) || []; } catch (e) {}
+  return (site === 'local' && atelier === 'tour') ? ['vt'] : [];   // congélo : caché d'office
+}
+function psToggleSrc(k, on) {
+  const s = psState; if (!s) return;
+  let off = psOff(s.site, s.atelier).filter(function(x) { return x !== k; });
+  if (!on) off.push(k);
+  try { localStorage.setItem(psOffKey(s.site, s.atelier), JSON.stringify(off)); } catch (e) {}
+  renderProdSemaine();
+}
+function psProductsById() {
+  const m = {};
+  (adminProducts || []).forEach(function(p) { m[p.id] = p; });
+  (products || []).forEach(function(p) { m[p.id] = p; });
+  return m;
+}
+// Le produit est-il fabriqué par cet atelier ? (même découpage que les écrans de production)
+function psDansAtelier(p, site, atelier) {
+  if (!p) return false;
+  if (site === 'local') {
+    if (atelier === 'boul') return isProdBoulProduct(p);
+    if (p.category === 'viennoiserie' || p.category === 'brioches_special') return true;
+    return ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1
+      && getProductSupply(p, 'saint-avertin') === 'local' && (p.usage === 'ventes' || p.usage === 'both');
+  }
+  if (site === 'tours') {
+    // v20.234 : la pâtisserie de Tours = ce qu'elle cuit elle-même (local / sur place), pas le frais livré par Veigné
+    if (['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1) {
+      const sT = getProductSupply(p, 'tours');
+      if (sT !== 'local' && sT !== 'on_site') return false;
+    }
+    if (atelier === 'tout') return true;
+    const trait = PS_TRAIT_CATS.indexOf(p.category) !== -1;   // traiteur = sandwiches ; boulangerie = pains, viennoiserie, tartes cuites sur place
+    return atelier === 'trait' ? trait : !trait;
+  }
+  if (atelier === 'tout') return true;
+  const pat = PS_PAT_CATS.indexOf(p.category) !== -1;
+  return atelier === 'pat' ? pat : !pat;
+}
+
+async function openProdSemaine() {
+  const site = currentBoutique;
+  if (!PS_ATELIERS[site]) return;
+  let atelier = null;
+  if (site === 'local') atelier = currentVue === 'prod_tour' ? 'tour' : 'boul';
+  else { try { atelier = localStorage.getItem('lbdd_ps_atelier_' + site); } catch (e) {} }
+  if (!atelier || !PS_ATELIERS[site].some(function(a) { return a[0] === atelier; })) atelier = site === 'veigne' ? 'pat' : 'boul';
+  psState = { site: site, atelier: atelier, start: mondayOfWeek(currentReapproDate || todayISO()), vue: 'produit', data: null, loading: true, detail: null };
+  renderProdSemaine();
+  await loadProdSemaine();
+}
+function closeProdSemaine() { const el = document.getElementById('ps-modal'); if (el) el.classList.remove('show'); psState = null; }
+function psSet(k, v) {
+  const s = psState; if (!s) return;
+  if (k === 'atelier') { s.atelier = v; s.detail = null; try { localStorage.setItem('lbdd_ps_atelier_' + s.site, v); } catch (e) {} }
+  else if (k === 'vue') s.vue = v;
+  renderProdSemaine();
+}
+async function psWeek(delta) {
+  const s = psState; if (!s) return;
+  s.start = delta === 0 ? mondayOfWeek(todayISO()) : addDays(s.start, 7 * delta);
+  s.detail = null;
+  await loadProdSemaine();
+}
+function psDetail(pid, date) {
+  const s = psState; if (!s) return;
+  s.detail = (s.detail && s.detail.pid === pid && s.detail.date === date) ? null : { pid: pid, date: date };
+  renderProdSemaine();
+  const el = document.getElementById('ps-detail'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+}
+
+async function loadProdSemaine() {
+  const s = psState; if (!s) return;
+  s.loading = true; renderProdSemaine();
+  const site = s.site, d0 = s.start, d1 = addDays(s.start, 6), dPrev = addDays(s.start, -7), dVeille = addDays(s.start, -1);
+  const shopsPrevis = site === 'local' ? ['saint-avertin'] : (site === 'veigne' ? ['veigne', 'saint-avertin'] : ['tours']);
+  const shopsReap = site === 'local' ? ['veigne', 'tours', 'saint-avertin'] : (site === 'veigne' ? ['tours', 'saint-avertin'] : []);
+  const empty = Promise.resolve({ data: [] });
+  const res = await Promise.all([
+    oublisFetchAll(function(a, b) { return supa.from('previs').select('boutique_id,product_id,service_date,qty').eq('tenant_id', TENANT_ID).in('boutique_id', shopsPrevis).gte('service_date', dPrev).lte('service_date', d1).order('service_date').range(a, b); }),
+    shopsReap.length ? oublisFetchAll(function(a, b) { return supa.from('reappros').select('boutique_id,product_id,service_date,commander').eq('tenant_id', TENANT_ID).in('boutique_id', shopsReap).gte('service_date', dPrev).lte('service_date', d1).order('service_date').range(a, b); }) : empty,
+    oublisFetchAll(function(a, b) { return supa.from('sales').select('boutique_id,product_id,date,aprem,reste_j1,reste_j2').eq('tenant_id', TENANT_ID).in('boutique_id', shopsPrevis).gte('date', dVeille).lte('date', d1).order('date').range(a, b); }),
+    site === 'local' ? supa.from('market_entries').select('*').eq('tenant_id', TENANT_ID).gte('service_date', d0).lte('service_date', d1) : empty,
+    supa.from('special_orders').select('*').eq('tenant_id', TENANT_ID).gte('pickup_date', d0).lte('pickup_date', d1),
+    supa.from('pro_orders').select('*, pro_order_items(*)').eq('tenant_id', TENANT_ID).eq('boutique_source', site).gte('date_livraison', d0).lte('date_livraison', d1).neq('statut', 'annule'),
+    supa.from('veigne_pat_stock').select('product_id,stock_unit,unit_pieces').eq('tenant_id', TENANT_ID)
+  ]);
+  if (!adminPros.length) await loadAdminPros();
+  if (psState !== s) return;
+  const bad = res.find(function(r) { return r && r.error; });
+  if (bad) showToast('Semaine : ' + bad.error.message, 'error');
+  const nest = function(rows, dateKey, val) {   // { shop: { date: { pid: n } } }
+    const out = {};
+    (rows || []).forEach(function(r) {
+      const v = val(r); if (v == null) return;
+      const sh = (out[r.boutique_id] = out[r.boutique_id] || {});
+      const dd = (sh[r[dateKey]] = sh[r[dateKey]] || {});
+      dd[r.product_id] = v;
+    });
+    return out;
+  };
+  const data = {
+    previs: nest(res[0].data, 'service_date', function(r) { const q = parseQty(r.qty); return q > 0 ? q : null; }),
+    reap: nest(res[1].data, 'service_date', function(r) { const q = parseQty(r.commander); return q > 0 ? q : null; }),
+    sales: nest(res[2].data, 'date', function(r) {
+      const j1 = parseQty(r.reste_j1), j2 = parseQty(r.reste_j2);
+      const ap = (r.aprem == null || r.aprem === '' || String(r.aprem) === '0') ? null : parseQty(r.aprem);
+      return { reste: j1 + j2, aprem: ap };
+    }),
+    markets: {}, spe: [], pros: (res[5].data || []), vps: {}
+  };
+  (res[3].data || []).forEach(function(r) {
+    const t = (r.marche || 0) + (r.commande || 0) + (r.commande_tranchee || 0);
+    if (!t) return;
+    const dd = (data.markets[r.service_date] = data.markets[r.service_date] || {});
+    const pp = (dd[r.product_id] = dd[r.product_id] || {});
+    pp[r.market_id] = (pp[r.market_id] || 0) + t;
+  });
+  (res[6].data || []).forEach(function(v) { data.vps[v.product_id] = v; });
+  const orders = (res[4].data || []).filter(function(o) { return o.status !== 'annulee'; });
+  if (orders.length) {
+    const its = await supa.from('special_order_items').select('*').in('order_id', orders.map(function(o) { return o.id; }));
+    orders.forEach(function(o) { o.items = (its.data || []).filter(function(i) { return i.order_id === o.id; }); });
+  }
+  data.spe = orders;
+  if (psState !== s) return;
+  s.data = data; s.loading = false;
+  renderProdSemaine();
+}
+
+// Calcul : { rows:[{ p, days:{ iso:{ total, est, parts:{ k:{ q, est, det:[[lbl,q]] } } } }, week }], foot:{ iso:n } }
+function psCompute() {
+  const s = psState, D = s.data, site = s.site, at = s.atelier;
+  const byId = psProductsById();
+  const srcs = psSources(site, at), off = psOff(site, at);
+  const on = function(k) { return srcs.indexOf(k) !== -1 && off.indexOf(k) === -1; };
+  const today = todayISO();
+  const days = []; for (let i = 0; i < 7; i++) days.push(addDays(s.start, i));
+  const rows = {};   // pid (fiche vendue) → row
+  const venteKey = {};
+  const add = function(pid, iso, k, q, est, det) {
+    if (!(q > 0)) return;
+    const p = byId[pid]; if (!psDansAtelier(p, site, at)) return;
+    // fiche réassort → la fiche vendue de même nom (une seule ligne « Eclair Chocolat », règle de l'onglet Pièces v20.344)
+    const key = venteKey[pid] || (venteKey[pid] = pbVenteKey(pid));
+    const r = (rows[key] = rows[key] || { p: byId[key] || p, days: {}, week: 0 });
+    const c = (r.days[iso] = r.days[iso] || { total: 0, est: false, parts: {} });
+    const pt = (c.parts[k] = c.parts[k] || { q: 0, est: false, det: [] });
+    pt.q += q; if (est) { pt.est = true; c.est = true; }
+    if (det) pt.det.push(det);
+    c.total += q; r.week += q;
+  };
+  // magasin : chiffre du jour, sinon (aujourd'hui et après) ≈ même jour la semaine dernière
+  const jour = function(map, shop, iso) {
+    const cur = (map[shop] || {})[iso];
+    if (cur && Object.keys(cur).length) return { v: cur, est: false };
+    if (iso < today) return { v: {}, est: false };
+    return { v: (map[shop] || {})[addDays(iso, -7)] || {}, est: true };
+  };
+  const restes = function(shop, iso) { return ((D.sales[shop] || {})[addDays(iso, -1)]) || {}; };
+  const net = function(shop, iso, pid, brut) {   // = productionNetQty, sur les restes de la veille de ce jour
+    const p = byId[pid], r = restes(shop, iso)[pid], jr = ((D.sales[shop] || {})[iso] || {})[pid];
+    if (p && usesSortieModel(p.category) && jr && jr.aprem != null) return jr.aprem;
+    return Math.max(0, brut - ((r && r.reste) || 0));
+  };
+  const mult = function(pid) { return pbMult(byId[pid], D.vps); };
+  days.forEach(function(iso) {
+    if (site === 'local') {
+      if (on('ma')) Object.keys(D.markets[iso] || {}).forEach(function(pid) {
+        const mm = D.markets[iso][pid];
+        Object.keys(mm).forEach(function(mid) { add(pid, iso, 'ma', mm[mid], false, [BOUTIQUE_NAMES[mid] || mid, mm[mid]]); });
+      });
+      if (on('sa')) {
+        const pv = jour(D.previs, 'saint-avertin', iso);
+        const rp = (D.reap['saint-avertin'] || {})[iso] || {};
+        const ap = (D.sales['saint-avertin'] || {})[iso] || {};
+        const rs = restes('saint-avertin', iso);
+        // regroupé par fiche vendue : prévis (fiche vente) et réassort (fiche réassort) = le même besoin
+        const G = {};
+        const g = function(pid) { const k = venteKey[pid] || (venteKey[pid] = pbVenteKey(pid)); return (G[k] = G[k] || { pv: 0, reap: 0, ap: 0, re: 0 }); };
+        Object.keys(pv.v).forEach(function(pid) { g(pid).pv += pv.v[pid]; });
+        if (at === 'tour') Object.keys(rp).forEach(function(pid) {
+          const sup = getProductSupply(byId[pid], 'saint-avertin');
+          if (sup === 'local' || sup == null) g(pid).reap += rp[pid];
+        });
+        if (at === 'boul') Object.keys(ap).forEach(function(pid) { if (ap[pid].aprem) g(pid).ap += ap[pid].aprem; });
+        Object.keys(rs).forEach(function(pid) { const k = venteKey[pid] || (venteKey[pid] = pbVenteKey(pid)); if (G[k]) G[k].re += rs[pid].reste || 0; });
+        Object.keys(G).forEach(function(k) {
+          const x = G[k];
+          let brut, txt;
+          if (at === 'tour') {
+            brut = Math.max(x.pv, x.reap);   // v20.198 : le plus grand, jamais la somme
+            txt = 'prévis ' + formatQty(x.pv) + (x.reap ? ' · réassort ' + formatQty(x.reap) : '');
+          } else {
+            brut = x.pv + x.ap;
+            txt = 'prévis ' + formatQty(x.pv) + (x.ap ? ' + après-midi ' + formatQty(x.ap) : '');
+          }
+          const re = Math.min(x.re, brut);
+          if (re) txt += ' − reste d\'hier ' + formatQty(re);
+          add(k, iso, 'sa', brut - re, pv.est, [pv.est ? '≈ comme la semaine dernière (' + txt + ')' : txt, brut - re]);
+        });
+      }
+      if (on('vt')) ['veigne', 'tours'].forEach(function(b) {
+        const rp = (D.reap[b] || {})[iso] || {};
+        Object.keys(rp).forEach(function(pid) {
+          const p = byId[pid]; if (!p || pbExclu(p)) return;
+          const sup = getProductSupply(p, b);
+          if (!(sup == null || sup === 'local')) return;
+          const q = at === 'tour' ? rp[pid] * mult(pid) : rp[pid];   // surgelé en caisses → pièces ; boulangers : comme l'écran du jour
+          add(pid, iso, 'vt', q, false, [BOUTIQUE_NAMES[b] || b, q]);
+        });
+      });
+    }
+    if (site === 'veigne') {
+      if (on('ve')) {
+        const pv = jour(D.previs, 'veigne', iso);
+        Object.keys(pv.v).forEach(function(pid) {
+          const q = net('veigne', iso, pid, pv.v[pid]);
+          add(pid, iso, 've', q, pv.est, [pv.est ? '≈ prévision de la semaine dernière' : 'prévision' + (q !== pv.v[pid] ? ' ' + formatQty(pv.v[pid]) + ', restes d\'hier déduits' : ''), q]);
+        });
+      }
+      if (on('to')) {
+        const rp = jour(D.reap, 'tours', iso);
+        Object.keys(rp.v).forEach(function(pid) {
+          if (getProductSupply(byId[pid], 'tours') !== 'veigne') return;
+          const q = rp.v[pid] * mult(pid);
+          add(pid, iso, 'to', q, rp.est, [rp.est ? '≈ commande de la semaine dernière' : 'commande ' + formatQty(rp.v[pid]) + (mult(pid) > 1 ? ' × ' + mult(pid) + ' pièces' : ''), q]);
+        });
+      }
+      if (on('sa')) {
+        const pv = jour(D.previs, 'saint-avertin', iso);
+        const rp = jour(D.reap, 'saint-avertin', iso);
+        const G = {};
+        const g = function(pid) { const k = venteKey[pid] || (venteKey[pid] = pbVenteKey(pid)); return (G[k] = G[k] || { pv: 0, rq: 0 }); };
+        // v20.23 : Veigné ne fabrique le prévis St-Av que pour traiteur / gros gâteaux / gâteaux secs
+        Object.keys(pv.v).forEach(function(pid) {
+          const p = byId[pid];
+          if (p && ['traiteur', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1) g(pid).pv += net('saint-avertin', iso, pid, pv.v[pid]);
+        });
+        Object.keys(rp.v).forEach(function(pid) {
+          if (getProductSupply(byId[pid], 'saint-avertin') === 'veigne') g(pid).rq += rp.v[pid] * mult(pid);
+        });
+        Object.keys(G).forEach(function(k) {
+          const x = G[k];
+          const q = Math.max(x.pv, x.rq);   // même besoin par deux chemins (prévis / commande) : le plus grand, jamais la somme
+          const est = x.pv >= x.rq ? pv.est : rp.est;
+          add(k, iso, 'sa', q, est, [(est ? '≈ semaine dernière · ' : '') + (x.pv ? 'prévis ' + formatQty(x.pv) : '') + (x.pv && x.rq ? ' · ' : '') + (x.rq ? 'commande ' + formatQty(x.rq) : '') + (x.pv && x.rq ? ' → le plus grand' : ''), q]);
+        });
+      }
+    }
+    if (site === 'tours' && on('to')) {
+      const pv = jour(D.previs, 'tours', iso);
+      Object.keys(pv.v).forEach(function(pid) {
+        const q = net('tours', iso, pid, pv.v[pid]);
+        add(pid, iso, 'to', q, pv.est, [pv.est ? '≈ prévision de la semaine dernière' : 'prévision' + (q !== pv.v[pid] ? ' ' + formatQty(pv.v[pid]) + ', restes d\'hier déduits' : ''), q]);
+      });
+    }
+  });
+  if (on('pr')) D.pros.forEach(function(o) {
+    if (days.indexOf(o.date_livraison) === -1) return;
+    const pro = adminPros.find(function(x) { return x.id === o.pro_id; });
+    (o.pro_order_items || []).forEach(function(it) {
+      const p = byId[it.product_id], q = Number(it.qty) || 0;
+      // Touriers du Local : comme l'écran du jour, seulement viennoiserie / brioches côté pros
+      if (site === 'local' && at === 'tour' && p && p.category !== 'viennoiserie' && p.category !== 'brioches_special') return;
+      add(it.product_id, o.date_livraison, 'pr', q, false, [(pro ? pro.nom : o.pro_id) + (o.creneau === 'apres_midi' ? ' 🌇' : '') + (o.statut === 'brouillon' ? ' ⏳' : ''), q]);
+    });
+  });
+  if (on('sp')) D.spe.forEach(function(o) {
+    (o.items || []).forEach(function(it) {
+      if (!it.product_id || getItemProductionShop(it, o) !== site) return;
+      const q = parseQty(it.qty);
+      add(it.product_id, o.pickup_date, 'sp', q, false, [(o.pickup_time ? String(o.pickup_time).slice(0, 5) + ' ' : '') + (o.customer_name || 'client') + ' · retrait ' + (BOUTIQUE_NAMES[o.origin_shop] || o.origin_shop), q]);
+    });
+  });
+  const list = Object.keys(rows).map(function(k) { return rows[k]; }).filter(function(r) { return r.week > 0; });
+  const foot = {};
+  list.forEach(function(r) { Object.keys(r.days).forEach(function(iso) { foot[iso] = (foot[iso] || 0) + r.days[iso].total; }); });
+  return { rows: list, foot: foot, days: days, srcs: srcs, off: off };
+}
+
+function psCellHtml(r, iso, c, srcs) {
+  const today = iso === todayISO() ? ' today' : '';
+  if (!c || !(c.total > 0)) return '<td class="ps-c' + today + '"><span class="ps-zero">—</span></td>';
+  const parts = srcs.filter(function(k) { return c.parts[k]; });
+  const strip = parts.map(function(k) { return '<i style="width:' + (c.parts[k].q / c.total * 100) + '%;background:' + PS_SRC_COL[k] + '"></i>'; }).join('');
+  const sel = psState.detail && psState.detail.pid === r.p.id && psState.detail.date === iso ? ' sel' : '';
+  return '<td class="ps-c ps-tap' + today + (c.est ? ' est' : '') + sel + '" onclick="psDetail(\'' + escapeHtml(r.p.id) + '\',\'' + iso + '\')">'
+    + '<div class="ps-tot">' + (c.est ? '≈ ' : '') + formatQty(c.total) + '</div><div class="ps-strip">' + strip + '</div></td>';
+}
+
+function renderProdSemaine() {
+  const s = psState; if (!s) return;
+  let el = document.getElementById('ps-modal');
+  if (!el) { el = document.createElement('div'); el.id = 'ps-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
+  const seg = function(id, cur, opts) { return '<div class="rj-seg">' + opts.map(function(o) { return '<button type="button" class="' + (cur === o[0] ? 'on' : '') + '" onclick="psSet(\'' + id + '\',\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>'; };
+  const d1 = addDays(s.start, 6), isCur = s.start === mondayOfWeek(todayISO());
+  let h = '<div class="modal ps-box">'
+    + '<div class="modal-title" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>🗓️ Production de la semaine · ' + escapeHtml(BOUTIQUE_NAMES[s.site] || s.site) + '</span>'
+    + '<button type="button" class="btn-gold-sm" onclick="closeProdSemaine()">✕ Fermer</button></div>'
+    + '<div class="rj-bar">' + (PS_ATELIERS[s.site].length > 1 ? seg('atelier', s.atelier, PS_ATELIERS[s.site]) : '') + seg('vue', s.vue, [['produit', 'Par produit'], ['source', 'Pour qui']]) + '</div>'
+    + '<div class="pw-week-nav"><button class="tour-btn" onclick="psWeek(-1)">◀</button><div><strong>Semaine du ' + escapeHtml(formatDateFr(s.start)) + '</strong><br><span>au ' + escapeHtml(formatDateFr(d1)) + (isCur ? ' · en cours' : '') + '</span></div><button class="tour-btn" onclick="psWeek(1)">▶</button></div>'
+    + (isCur ? '' : '<div style="text-align:center;margin-bottom:8px"><button class="btn-gold-sm" onclick="psWeek(0)">⏎ Revenir à la semaine en cours</button></div>');
+  if (s.loading || !s.data) { el.innerHTML = h + '<div class="empty-state">Chargement de la semaine…</div></div>'; el.classList.add('show'); return; }
+  const R = psCompute();
+  h += '<div class="ps-legend">' + R.srcs.map(function(k) {
+    return '<label><input type="checkbox" ' + (R.off.indexOf(k) === -1 ? 'checked' : '') + ' onchange="psToggleSrc(\'' + k + '\', this.checked)"><span class="ps-dot" style="background:' + PS_SRC_COL[k] + '"></span>' + escapeHtml(psSrcLbl(s.site, k)) + '</label>';
+  }).join('') + '</div>';
+  const head = function(first) {
+    return '<thead><tr><th>' + first + '</th>' + R.days.map(function(iso, i) { const dd = new Date(iso + 'T12:00'); return '<th' + (iso === todayISO() ? ' class="today"' : '') + '>' + GRID_DOW[i] + '<br><span>' + dd.getDate() + '</span></th>'; }).join('') + '<th>Semaine</th></tr></thead>';
+  };
+  const catOrder = Object.keys(CAT_LABELS);
+  const sortRows = function(list) {
+    return list.slice().sort(function(a, b) {
+      const ia = catOrder.indexOf(a.p.category), ib = catOrder.indexOf(b.p.category);
+      if (ia !== ib) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      return String(a.p.name).localeCompare(String(b.p.name));
+    });
+  };
+  let t = '';
+  if (!R.rows.length) t = '<div class="empty-state">Rien à produire cette semaine pour cet atelier (ou toutes les sources sont décochées).</div>';
+  else if (s.vue === 'produit') {
+    t = '<table class="pw-grid ps-grid">' + head('Produit') + '<tbody>';
+    let cat = null;
+    sortRows(R.rows).forEach(function(r) {
+      if (r.p.category !== cat) { cat = r.p.category; t += '<tr class="pw-site"><td colspan="9">' + escapeHtml(CAT_LABELS[cat] || cat || 'Autre') + '</td></tr>'; }
+      t += '<tr><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + R.days.map(function(iso) { return psCellHtml(r, iso, r.days[iso], R.srcs); }).join('') + '<td class="pw-tot">' + formatQty(r.week) + '</td></tr>';
+    });
+    t += '<tr class="pw-foot"><td>Total pièces</td>' + R.days.map(function(iso) { return '<td>' + (R.foot[iso] ? formatQty(R.foot[iso]) : '') + '</td>'; }).join('')
+      + '<td>' + formatQty(R.rows.reduce(function(a, r) { return a + r.week; }, 0)) + '</td></tr></tbody></table>';
+  } else {
+    t = '<table class="pw-grid ps-grid">' + head('Pour qui') + '<tbody>';
+    R.srcs.filter(function(k) { return R.off.indexOf(k) === -1; }).forEach(function(k) {
+      const lignes = sortRows(R.rows).filter(function(r) { return Object.keys(r.days).some(function(iso) { return r.days[iso].parts[k]; }); });
+      if (!lignes.length) return;
+      t += '<tr class="pw-site"><td colspan="9"><span class="ps-dot" style="background:' + PS_SRC_COL[k] + '"></span> ' + escapeHtml(psSrcLbl(s.site, k)) + '</td></tr>';
+      lignes.forEach(function(r) {
+        let wk = 0;
+        t += '<tr><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + R.days.map(function(iso) {
+          const pt = r.days[iso] && r.days[iso].parts[k];
+          if (!pt) return '<td class="ps-c' + (iso === todayISO() ? ' today' : '') + '"><span class="ps-zero">—</span></td>';
+          wk += pt.q;
+          return '<td class="ps-c ps-tap' + (iso === todayISO() ? ' today' : '') + (pt.est ? ' est' : '') + '" onclick="psDetail(\'' + escapeHtml(r.p.id) + '\',\'' + iso + '\')"><div class="ps-tot">' + (pt.est ? '≈ ' : '') + formatQty(pt.q) + '</div></td>';
+        }).join('') + '<td class="pw-tot">' + formatQty(wk) + '</td></tr>';
+      });
+    });
+    t += '</tbody></table>';
+  }
+  h += '<div class="pw-grid-scroll">' + t + '</div>';
+  if (s.detail) {
+    const r = R.rows.find(function(x) { return x.p.id === s.detail.pid; });
+    const c = r && r.days[s.detail.date];
+    if (c) {
+      h += '<div class="ps-detail" id="ps-detail"><div class="ps-detail-t"><strong>' + escapeHtml(r.p.name) + ' · ' + escapeHtml(formatDateFr(s.detail.date)) + '</strong> — ' + formatQty(c.total) + ' pièce' + (c.total > 1 ? 's' : '')
+        + ' <button type="button" class="btn-gold-sm" onclick="psDetail(\'' + escapeHtml(r.p.id) + '\',\'' + s.detail.date + '\')">✕</button></div><div class="ps-dl">';
+      R.srcs.filter(function(k) { return c.parts[k]; }).forEach(function(k) {
+        const pt = c.parts[k];
+        h += '<div class="ps-dsrc" style="border-left-color:' + PS_SRC_COL[k] + '"><div class="ps-dsrc-h"><span>' + escapeHtml(psSrcLbl(s.site, k)) + '</span><b>' + (pt.est ? '≈ ' : '') + formatQty(pt.q) + '</b></div>'
+          + pt.det.map(function(d) { return '<div class="ps-dline"><span>' + escapeHtml(d[0]) + '</span><span>' + formatQty(d[1]) + '</span></div>'; }).join('') + '</div>';
+      });
+      h += '</div></div>';
+    }
+  }
+  h += '<div class="pw-grid-hint" style="margin-top:8px">≈ en italique : le magasin n\'a pas encore saisi ce jour-là, c\'est le chiffre de la même journée la semaine dernière. Restes d\'hier déduits quand ils sont connus, comme sur l\'écran du jour. Un appui sur une case = le détail (pros, clients, boutiques).'
+    + (s.site === 'local' && s.atelier === 'tour' ? ' Réassorts surgelés : c\'est le congélo (Stock Tourier), coche la case pour les voir.' : '') + '</div>';
+  el.innerHTML = h + '</div>';
+  el.classList.add('show');
+}
+
 // v20.42 — Bande "À anticiper" : calendrier 7 jours cliquable avec total Pros
 function renderProductionWeekStrip(vue) {
   const allProds = (adminProducts && adminProducts.length) ? adminProducts : products;
@@ -10039,6 +10472,10 @@ let html = '<div class="date-bar">'
 + '<button class="date-nav" onclick="changeProductionDate(' + prodNavDelta + ')">' + (prodNavDelta === 7 ? '»' : '→') + '</button>'
 + '</div>';
 
+// v20.366 — 🗓️ Production de la semaine (chaque atelier, sans code)
+if (isLocalBoul || isLocalTour || isVeignePat || isToursProd) {
+  html += '<div class="ps-week-btn"><button type="button" class="btn-gold-sm" onclick="openProdSemaine()">🗓️ Semaine — tout ce qu\'il y a à produire</button></div>';
+}
 // v20.42 — Bande "Pros à anticiper sur 7 jours" (Le Local prod_boul/prod_tour uniquement)
 if (isLocalBoul || isLocalTour) {
   html += renderProductionWeekStrip(currentVue);

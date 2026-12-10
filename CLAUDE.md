@@ -310,6 +310,26 @@ semaines + mois, `prodRows`), puis ses livraisons ; la ligne « ↳ Total Dakota
 Boutons **Par client / Par produit** (`proRecapVue`) : la vue produits = une ligne par produit tous clients confondus, un produit déplié = qui en a
 pris. Même filtre de site, mêmes exclusions (brouillons, annulées), CSV inchangé. Le Récap du BackOffice (par pro, en €) ne change pas. Test : spec 37.
 
+**🗓️ Production de la semaine (v20.366, 10/12/2026, maquette `production-semaine-mockup.html`)** : Phil : « mes pâtissiers ont besoin
+d'une vision pour les trois boutiques » + « un visuel à la semaine comme celui des pros ». Bouton **« 🗓️ Semaine »** en haut de l'écran de
+production de chaque atelier (Prod. Boulangers / Prod. Touriers du Local, « À produire » de Veigné et de Tours), sans code, **lecture seule**.
+Grille produit × jour (lun → dim, ◀ ▶) : chaque case = tout ce que l'atelier fabrique ce jour-là, **barre de couleurs = pour qui**, un appui
+= le détail (pros par nom, clients des spéciales avec heure et boutique de retrait, prévis / commande). Vues **Par produit / Pour qui**,
+une case à cocher par source (mémorisée par tablette, `lbdd_ps_off_<site>_<atelier>`). Sources validées par Phil :
+- **Le Local · Boulangers** : marchés + magasin St-Avertin (prévis + après-midi − restes d'hier) + réassorts V/T (pain de mie…) + pros du Local + spéciales.
+- **Le Local · Touriers** : marchés + St-Avertin (le plus grand de prévis / réassort, v20.198) + pros (viennoiserie / brioches) + spéciales ;
+  **réassorts surgelés V/T = congélo (Stock Tourier), case décochée d'office** (Phil : « je veux pouvoir le cacher si je veux »), cochée = caisses × pièces.
+- **Veigné** : Boulangerie / 🍰 Pâtisserie (pâtisserie, gâteaux secs, traiteur) / Tout. Magasin Veigné (prévis − restes) + **Tours et St-Av
+  (Cmd Veigné Pât., grilles × pièces via `pbMult`)** + St-Av prévis (traiteur / gros gâteaux / gâteaux secs, le plus grand avec sa commande) + pros + spéciales.
+- **Tours** : 🥖 Boulangerie (pains, viennoiserie, tartes cuites sur place) / 🥪 Traiteur (traiteur, sec traiteur) / Tout (Phil, 10/12 : « à Tours c'est boulanger / traiteur »). Magasin Tours (prévis − restes) + pros + spéciales.
+- Spéciales : seulement les lignes fabriquées ICI (`getItemProductionShop`) ; texte libre et carte de fête sans fiche restent dans les tiroirs de l'écran du jour.
+- **« ≈ » en italique** : magasin (prévis ou commande) pas encore saisi pour ce jour, **aujourd'hui et après seulement** → chiffre de la même journée J-7.
+- **Fiche réassort rattachée à la fiche vendue de même nom** (`pbVenteKey`, une seule ligne « Eclair Chocolat ») ; le max prévis / commande
+  se prend **après** ce regroupement (constat sur les vraies données le 10/12 : Brookie St-Av prévis 4 sur la fiche vente + commande 50 sur la
+  fiche réassort donnait 54).
+Fonctions `openProdSemaine`, `loadProdSemaine` (7 requêtes en parallèle, lecture paginée), `psCompute`, `renderProdSemaine`, `psDansAtelier`. Pas de SQL. Test : spec 66.
+Le **Récap du jour** (commandes clients) reste par boutique de retrait : la version « Veigné / Tours / St-Av / Les 3 » n'est pas codée (en attente de Phil).
+
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
 Un mois (◀ ▶) : par boutique (Veigné, Tours, St-Avertin) puis par produit, ou **Par produit** puis par boutique. Colonnes **Commandé** (réassorts

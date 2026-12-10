@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Production de la semaine</title>
+<meta name="claude:search" content="Maquette d'écran tablette pour une boulangerie : une grille de la semaine qui montre, produit par produit et jour par jour, tout ce que l'atelier doit fabriquer pour les trois boutiques, les commandes clients et les pros. Onglets pâtisserie et boulangers, détail par boutique d'un appui sur une case. Ressemble à un planning de production hebdomadaire.">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil d'atelier, clair, chiffres gros, zéro jargon
+   IDEA: la feuille de production punaisée au mur, mais qui se remplit toute seule
+   PICTURE: la grille semaine elle-même, en haut, sous un titre modeste
+   COLOUR and TYPE: charte LBDD (or, brun, crème), Playfair pour les titres, Georgia pour les chiffres
+   LAYOUT: maquette iPad : barre d'onglets, grille, tiroir détail ; récap du jour en dessous */
+:root{color-scheme:light dark;
+--gold:#CEAB52;--gold-l:#E8D5A3;--gold-d:#8B6914;
+--bg:light-dark(#FAF6EE,#1f1a15);--card:light-dark(#fff,#2a231c);--ink:light-dark(#3D2B1F,#f1e7d6);--mid:light-dark(#6B4226,#cbb393);
+--line:light-dark(#EDE5D2,#3d3329);--head:light-dark(#F5F0E5,#332a21);
+--ve:#8B6914;--to:#2C5F8A;--sa:#4A7C59;--sp:#B83232;--pr:#6b4fa0;--ma:#D4701A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:16px max(3vw,16px) 60px}
+h1{font:700 clamp(24px,3.4vw,34px)/1.1 'Playfair Display',Georgia,serif;margin:4px 0 2px}
+h2{font:700 21px/1.2 'Playfair Display',Georgia,serif;margin:36px 0 6px}
+.sub{color:var(--mid);margin:0 0 14px;max-width:70ch}
+.note{font-size:13px;color:var(--mid);font-style:italic}
+.app{background:var(--card);border-radius:16px;box-shadow:0 4px 20px rgba(61,43,31,.08);overflow:hidden}
+.topbar{background:#2E3044;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.topbar b{font-family:'Playfair Display',Georgia,serif;font-size:17px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:inherit;font:600 14px Georgia,serif;cursor:pointer}
+.seg button.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+.topbar .seg button{color:#fff}
+.bar{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.week{display:flex;align-items:center;gap:10px}
+.week button{width:44px;height:44px;border-radius:10px;border:1px solid var(--gold);background:var(--card);color:var(--ink);font-size:16px;cursor:pointer}
+.week div{text-align:center;line-height:1.2}.week span{font-size:12px;color:var(--mid)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px 14px 0;font-size:13px;color:var(--mid)}
+.legend label{display:flex;align-items:center;gap:5px;cursor:pointer;min-height:32px}
+.legend input{width:18px;height:18px;accent-color:var(--gold)}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:10px 14px 14px}
+table.g{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
+.g th{background:var(--head);font:600 11px Georgia,serif;text-transform:uppercase;color:var(--mid);padding:7px 4px;border:1px solid var(--line)}
+.g th span{display:block;font-size:15px;color:var(--ink);text-transform:none}
+.g th.today{background:var(--gold-l);color:#3D2B1F}.g th.today span{color:#3D2B1F}
+.g td{border:1px solid var(--line);padding:6px 5px;text-align:center;vertical-align:top;min-width:86px}
+.g td.n{text-align:left;font-weight:700;min-width:150px;background:var(--card)}
+.g td.n small{display:block;font-weight:400;color:var(--mid);font-size:12px}
+.g tr.cat td{background:var(--head);text-align:left;font:700 13px 'Playfair Display',Georgia,serif;color:var(--gold-d);padding:6px 8px}
+.g td.c{cursor:pointer}.g td.c:hover{background:light-dark(#FFFCF2,#30281f)}
+.g td.today{background:light-dark(#FFFBEF,#2f281c)}
+.tot{font:800 19px Georgia,serif;font-variant-numeric:tabular-nums}
+.tot.zero{color:light-dark(#ccc,#5a4e42);font-weight:400}
+.strip{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 2px 3px;background:var(--line)}
+.strip i{display:block;height:100%}
+.chips{font-size:11px;color:var(--mid);line-height:1.25;white-space:nowrap}
+.est .tot{color:var(--mid);font-style:italic}.est .tot::before{content:'≈ '}
+.g td.wk{font-weight:800;background:var(--head)}
+.g tr.foot td{background:var(--head);font-weight:800}
+.drawer{border-top:3px solid var(--gold);background:light-dark(#FFFCF2,#2b241b);padding:14px;display:none}
+.drawer.show{display:block}
+.drawer h3{margin:0 0 8px;font:700 17px 'Playfair Display',Georgia,serif;display:flex;justify-content:space-between;gap:10px}
+.drawer h3 button{min-height:36px;border:0;background:none;font-size:20px;color:var(--mid);cursor:pointer}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.dl div{background:var(--card);border-radius:10px;padding:9px 11px;border-left:5px solid var(--c);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dl b{font:800 20px Georgia,serif}
+.dl em{display:block;font-size:12px;color:var(--mid);font-style:normal}
+.why{margin-top:10px;font-size:13px;color:var(--mid)}
+/* récap du jour */
+.rj{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.rj .app{padding:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tag{font-size:11px;font-weight:700;color:#fff;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.cmp{font-size:14px}.cmp li{margin:5px 0}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:8px}
+.q{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 2px 8px rgba(61,43,31,.05)}
+.q b{font-family:'Playfair Display',Georgia,serif}
+@media(max-width:700px){.rj{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🗓️ Production de la semaine</h1>
+  <p class="sub">Une grille par atelier, sur chaque site : chaque case = <b>ce qu'il faut faire ce jour-là, pour tous ceux que cet atelier sert</b>. La barre de couleurs dit pour qui. Un appui sur une case = le détail.</p>
+  <p class="note">Maquette : chiffres inventés pour l'exemple. Rien n'est branché.</p>
+
+  <div class="app" id="app">
+    <div class="topbar">
+      <div class="seg" id="site">
+        <button data-s="local" class="on">Le Local</button>
+        <button data-s="veigne">Veigné</button>
+        <button data-s="tours">Tours</button>
+      </div>
+      <div class="seg" id="atelier"></div>
+    </div>
+    <div class="bar">
+      <div class="week"><button aria-label="Semaine précédente">◀</button><div><strong>Semaine du lun 14 déc.</strong><br><span>au dim 20 · en cours</span></div><button aria-label="Semaine suivante">▶</button></div>
+      <div class="seg" id="vue">
+        <button data-v="prod" class="on">Par produit</button>
+        <button data-v="bout">Par boutique</button>
+        <button title="Imprimer en A4">🖨️ A4</button>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="scroll"><table class="g" id="grid"></table></div>
+    <div class="drawer" id="drawer"></div>
+  </div>
+  <p class="note" style="margin-top:8px">En italique avec « ≈ » : le magasin n'a pas encore saisi sa prévision ou sa commande pour ce jour → l'app affiche ce qu'elle avait commandé la semaine dernière, pour prévoir. Le chiffre devient vrai dès que la commande est envoyée.</p>
+
+  <h2>📋 Et le récap du jour ?</h2>
+  <p class="sub">Aujourd'hui, à Veigné, il ne montre que les commandes clients <b>retirées à Veigné</b>. Les gâteaux commandés à Tours ou St-Avertin et faits à Veigné n'y sont pas. Proposition : un choix de boutique en haut.</p>
+  <div class="rj">
+    <div class="app">
+      <div class="seg" id="rjs" style="margin-bottom:8px">
+        <button data-s="ve" class="on">Veigné</button><button data-s="to">Tours</button><button data-s="sa">St-Avertin</button><button data-s="all">Les 3</button>
+      </div>
+      <div class="note" style="margin-bottom:4px">Jeudi 17 déc. · commandes clients à faire ici</div>
+      <div id="rjl"></div>
+    </div>
+    <div class="q">
+      <b>Ce que ça change</b>
+      <ul class="cmp">
+        <li>La boutique de retrait est écrite sur chaque ligne (pastille couleur).</li>
+        <li>« Les 3 » = tout ce que l'atelier doit sortir pour des clients ce jour-là, où qu'ils viennent chercher.</li>
+        <li>Les boutons « Mis de côté » et tickets restent réservés à la boutique de retrait (on ne coche pas à la place de Tours).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Questions à trancher avant de coder</h2>
+  <div class="qs">
+    <div class="q"><b>1. Spéciales clients</b><br>Tu ne les as pas citées. Je les mets dans chaque atelier (seulement les lignes que cet atelier fabrique, règle actuelle) ?</div>
+    <div class="q"><b>2. Touriers du Local</b><br>Les réassorts surgelés de Veigné et Tours restent dans Stock Tourier (congélo), pas dans cette grille ?</div>
+    <div class="q"><b>3. Chiffre « magasin »</b><br>Magasin = sa prévision du jour (Prev. Pain / Prev. Pât.). Pas encore saisie → ≈ semaine dernière en italique ?</div>
+    <div class="q"><b>4. Où la mettre</b><br>Bouton « 🗓️ Semaine » en haut de l'écran de production de chaque atelier, sans code, comme la grille des Pros ?</div>
+  </div>
+</div>
+
+<script>
+{
+// sources : [clé, libellé, couleur, explication dans le détail]
+const S={
+  ma:['ma','Marchés','var(--ma)','Amboise (ven) · Beaujardin (sam)'],
+  sa:['sa','Magasin St-Avertin','var(--sa)','prévision de St-Avertin'],
+  prL:['pr','Pros du Local','var(--pr)','Dakota Tours 30, QG de Loulou 12, Kami 8…'],
+  prV:['pr','Pros de Veigné','var(--pr)','fiches pros dont Veigné est la boutique'],
+  prT:['pr','Pros de Tours','var(--pr)','Le Strapontin, Le Châteauneuf…'],
+  ve:['ve','Magasin Veigné','var(--ve)','prévision de la boutique (Prev.)'],
+  to:['to','Magasin Tours','var(--to)','prévision de la boutique (Prev.)'],
+  toP:['to','Tours (Cmd Veigné Pât.)','var(--to)','commande de Tours à Veigné'],
+  saP:['sa','St-Avertin (Cmd Veigné Pât.)','var(--sa)','commande de St-Avertin à Veigné'],
+  sp:['sp','Spéciales clients','var(--sp)','2 commandes · Mme Lefèvre 10h, M. Roux 15h30']
+};
+const ATELIERS={
+  local:[['boul','🥖 Boulangers',[S.ma,S.sa,S.prL,S.sp]],['tour','🥐 Touriers',[S.ma,S.sa,S.prL,S.sp]]],
+  veigne:[['boul','🥖 Boulangerie',[S.ve,S.prV,S.sp]],['pat','🍰 Pâtisserie',[S.ve,S.toP,S.saP,S.prV,S.sp]]],
+  tours:[['boul','🥖 Boulangerie',[S.to,S.prT,S.sp]],['trait','🥪 Traiteur',[S.to,S.prT,S.sp]]]
+};
+const PROD={
+  boul:[['Pains',['Tradition','Tradition Graines','Baguette Épeautre','Grande tourte de meule','Pain de mie carré 700 g','Petit épeautre']]],
+  tour:[['Viennoiserie',['Croissant','Pain au chocolat','Pain aux raisins','Chausson aux pommes']],['Tartes et tartelettes',['Tartelette pomme','Vigneronne','Flan 6 pers.']]],
+  trait:[['Traiteur',['Sandwich jambon beurre','Wrap saumon','Club poulet','Quiche lorraine']]],
+  pat:[['Gros gâteaux',['Fraisier 6 pers.','Tarte citron meringuée','Paris-Brest 6 pers.']],['Petits gâteaux',['Éclair chocolat','Éclair café','Religieuse']],['Gâteaux secs',['Brownie','Grand cookie pépites']]]
+};
+const DAYS=['lun','mar','mer','jeu','ven','sam','dim'],DATES=[14,15,16,17,18,19,20],TODAY=3;
+const CLOSED={local:[0],veigne:[],tours:[6]};
+let site='local',at='boul',vue='prod',off={};
+const closed={};
+function cur(){return ATELIERS[site].find(x=>x[0]===at)}
+// générateur stable pour des chiffres crédibles
+function rnd(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return((h>>>0)%1000)/1000}
+function qty(a,p,d,src){
+  if(CLOSED[site].includes(d))return 0;
+  const r=rnd(site+a+p+d+src),big=p==='Tradition'?3:(a==='tour'&&p.startsWith('Croissant')?4:1),w=d>=4?1.6:1;
+  const base={ve:6,to:6,sa:4,sp:1.2,pr:a==='pat'?2:10,ma:d===4||d===5?16:0}[src];
+  if(src==='sp'&&r<.55)return 0;if(src==='pr'&&r<.35)return 0;
+  return Math.round(base*big*w*(.5+r));
+}
+function est(d,src){return d>TODAY+1&&['to','sa','ve'].includes(src)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function srcs(){return cur()[2].filter(s=>!off[site+at+s[0]])}
+function cell(p,d){
+  const parts=srcs().map(s=>({s,q:qty(at,p,d,s[0]),e:est(d,s[0])})).filter(x=>x.q>0);
+  const t=parts.reduce((a,x)=>a+x.q,0);return{parts,t,e:parts.some(x=>x.e)};
+}
+function legend(){
+  document.getElementById('legend').innerHTML=cur()[2].map(s=>`<label><input type="checkbox" data-k="${s[0]}" ${off[site+at+s[0]]?'':'checked'}><span class="dot" style="background:${s[2]}"></span>${esc(s[1])}</label>`).join('');
+}
+function head(first){
+  return '<thead><tr><th>'+first+'</th>'+DAYS.map((d,i)=>`<th class="${i===TODAY?'today':''}">${d}<span>${DATES[i]}</span></th>`).join('')+'<th>Semaine</th></tr></thead>';
+}
+function tdCell(p,d,c){
+  if(CLOSED[site].includes(d))return '<td class="'+(d===TODAY?'today':'')+'"><span class="chips">fermé</span></td>';
+  if(!c.t)return `<td class="${d===TODAY?'today':''}"><span class="tot zero">—</span></td>`;
+  const strip=c.parts.map(x=>`<i style="width:${x.q/c.t*100}%;background:${x.s[2]}"></i>`).join('');
+  const chips=c.parts.map(x=>x.s[1].replace(/^(Magasin|Pros du|Pros de|Spéciales) ?/,m=>m.startsWith('Pros')?'Pro ':m.startsWith('Sp')?'Spé ':'').slice(0,4)+' '+x.q).join(' · ');
+  return `<td class="c ${d===TODAY?'today':''} ${c.e?'est':''}" data-p="${esc(p)}" data-d="${d}"><div class="tot">${c.t}</div><div class="strip">${strip}</div><div class="chips">${esc(chips)}</div></td>`;
+}
+function render(){
+  const g=document.getElementById('grid');let h='';
+  if(vue==='prod'){
+    h=head('Produit')+'<tbody>';
+    const foot=Array(7).fill(0);
+    PROD[at].forEach(([cat,list])=>{
+      h+=`<tr class="cat"><td colspan="9">${esc(cat)}</td></tr>`;
+      list.forEach(p=>{
+        let wk=0;h+=`<tr><td class="n">${esc(p)}</td>`;
+        for(let d=0;d<7;d++){const c=cell(p,d);wk+=c.t;foot[d]+=c.t;h+=tdCell(p,d,c)}
+        h+=`<td class="wk">${wk}</td></tr>`;
+      });
+    });
+    h+='<tr class="foot"><td>Total pièces</td>'+foot.map(x=>`<td>${x||''}</td>`).join('')+`<td>${foot.reduce((a,b)=>a+b,0)}</td></tr></tbody>`;
+  }else{
+    h=head('Pour qui')+'<tbody>';
+    srcs().forEach(s=>{
+      h+=`<tr class="cat"><td colspan="9"><span class="dot" style="background:${s[2]}"></span> ${esc(s[1])}</td></tr>`;
+      PROD[at].flatMap(x=>x[1]).forEach(p=>{
+        const q=DAYS.map((_,d)=>qty(at,p,d,s[0]));if(!q.some(Boolean))return;
+        h+=`<tr><td class="n">${esc(p)}</td>`+q.map((x,d)=>`<td class="${d===TODAY?'today':''} ${x&&est(d,s[0])?'est':''}"><span class="tot ${x?'':'zero'}" style="font-size:16px">${x||'—'}</span></td>`).join('')+`<td class="wk">${q.reduce((a,b)=>a+b,0)}</td></tr>`;
+      });
+    });
+    h+='</tbody>';
+  }
+  g.innerHTML=h;
+  document.getElementById('drawer').classList.remove('show');
+}
+function detail(p,d){
+  const c=cell(p,+d),dr=document.getElementById('drawer');
+  dr.innerHTML=`<h3><span>${esc(p)} · ${DAYS[d]} ${DATES[d]} déc. — ${c.t} pièces</span><button aria-label="Fermer">✕</button></h3>
+  <div class="dl">${c.parts.map(x=>`<div style="--c:${x.s[2]}"><span>${esc(x.s[1])}<em>${esc(x.e?'pas encore saisi · ≈ semaine dernière':x.s[3])}</em></span><b>${x.q}</b></div>`).join('')}</div>
+  <div class="why">Les notes des vendeuses (✏️ plaquettes, ⭐ messages) restent dans le tiroir « Spéciales du jour » de l'écran du jour.</div>`;
+  dr.classList.add('show');dr.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function ateliers(){document.getElementById('atelier').innerHTML=ATELIERS[site].map(x=>`<button data-a="${x[0]}" class="${x[0]===at?'on':''}">${x[1]}</button>`).join('')}
+document.getElementById('site').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;site=b.dataset.s;at=ATELIERS[site][0][0];[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));ateliers();legend();render()});
+document.getElementById('atelier').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;at=b.dataset.a;ateliers();legend();render()});
+document.getElementById('vue').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;vue=b.dataset.v;e.currentTarget.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b));render()});
+document.getElementById('legend').addEventListener('change',e=>{off[site+at+e.target.dataset.k]=!e.target.checked;render()});
+document.getElementById('grid').addEventListener('click',e=>{const td=e.target.closest('td.c');if(td)detail(td.dataset.p,td.dataset.d)});
+document.getElementById('drawer').addEventListener('click',e=>{if(e.target.closest('button'))e.currentTarget.classList.remove('show')});
+// récap du jour
+const RJ=[['09h30','Mme Lefèvre','Fraisier 6 pers. · plaquette « Joyeux anniversaire Léa »','to'],['10h00','M. Bernard','2 Paris-Brest 6 pers.','ve'],['11h15','Mme Diallo','Tarte citron meringuée · 6 éclairs café','sa'],['15h30','M. Roux','Fraisier 6 pers.','ve'],['16h00','Mme Petit','Religieuse ×8','to']];
+const COL={ve:['Veigné','var(--ve)'],to:['Tours','var(--to)'],sa:['St-Av','var(--sa)']};
+function rj(s){document.getElementById('rjl').innerHTML=RJ.filter(r=>s==='all'||r[3]===s).map(r=>`<div class="row"><span><b>${r[0]}</b> ${esc(r[1])}<br><span class="note" style="font-style:normal">${esc(r[2])}</span></span><span class="tag" style="background:${COL[r[3]][1]}">${COL[r[3]][0]}</span></div>`).join('')}
+document.getElementById('rjs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));rj(b.dataset.s)});
+ateliers();legend();render();rj('ve');
+}
+</script>
+</body>
+</html>
