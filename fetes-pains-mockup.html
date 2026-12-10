@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prod Noël 24 · 25 · 31 décembre</title>
+<meta name="claude:search" content="Maquette d'un écran de boulangerie pour préparer les pains des 24, 25 et 31 décembre. Pour chaque pain : le prévu et le vendu de l'année dernière avec l'écart, puis la prévision et les commandes de cette année. Onglets par jour et par boutique, tableau sur fond crème avec accents or.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  : outil d'atelier, calme et lisible sur tablette, chiffres d'abord
+   IDEA   : la feuille « Quantités Veigné » aimantée au frigo, remise au propre : 2025 à gauche, 2026 à droite
+   PICTURE: le tableau lui-même, avec bandeaux de couleur par atelier (bleu Veigné, or Local) comme sur la feuille
+   COLOUR : crème LBDD, gris foncé, or ; vert / rouge seulement pour l'écart
+   TYPE   : Playfair Display pour les titres, Source Sans 3 pour les chiffres
+   LAYOUT : onglets jour + boutique en haut, tableau pleine largeur, questions en bas */
+:root{color-scheme:light dark;
+--bg:light-dark(#FAF6EE,#1d1e26);--card:light-dark(#fff,#272935);--ink:light-dark(#2E3044,#f1ece0);--mute:light-dark(#6b6d78,#a7a8b2);
+--line:light-dark(#e6dcc6,#3a3c4a);--gold:#CEAB52;--golddk:light-dark(#8B6914,#E8D5A3);--green:light-dark(#3d7a50,#7cc493);--red:light-dark(#B83232,#ef7d7d);
+--veigne:light-dark(#e6dcf5,#33264f);--veigneInk:light-dark(#4b2f8f,#c9b6f2);--local:light-dark(#fbe7ad,#4a3c14);--localInk:light-dark(#7a5a00,#f2d27a);
+--y25:light-dark(#f3efe6,#23242e);--y26:light-dark(#fff8e4,#2f2b1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",Georgia,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(26px,4vw,40px)/1.08 "Playfair Display",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.tabs button{font:600 16px "Source Sans 3",sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:#2E3044;border-color:#2E3044;color:#fff}
+:root[data-theme=dark] .tabs button[aria-pressed=true],.dk .tabs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2E3044}
+.tabs.day button{font:700 18px "Playfair Display",serif;border-radius:10px}
+.tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.info{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:10px 14px;margin:6px 0 14px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "Playfair Display",serif}
+.kpi span{color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td:first-child,th:first-child{text-align:left;white-space:normal}
+thead tr:first-child th{font:700 15px "Playfair Display",serif;color:var(--ink);text-align:center}
+.c25{background:var(--y25)}.c26{background:var(--y26)}
+.grp td{font-weight:700;text-align:left;font-size:14px;padding:6px 10px}
+.grp.v td{background:var(--veigne);color:var(--veigneInk)}.grp.l td{background:var(--local);color:var(--localInk)}
+.det{display:block;font-size:12px;color:var(--mute)}
+.ec{font-weight:700;border-radius:6px;padding:2px 7px;font-size:14px}
+.ec.p{color:var(--orange,#D4701A)}.ec.m{color:var(--red)}.ec.o{color:var(--mute);font-weight:600}
+.pv{display:inline-block;min-width:70px;padding:5px 8px;border:1.5px dashed var(--gold);border-radius:6px;font-weight:700}
+.pv.vide{font-weight:400;color:var(--mute);font-size:13px;border-style:dotted}
+.tot{font:700 18px "Source Sans 3",sans-serif}
+.na{color:var(--mute);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:10px 0 0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-top:18px}
+.q h2{font:700 20px "Playfair Display",serif;margin:0 0 8px}
+.q ol{margin:0;padding-left:22px}.q li{margin:5px 0}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+@media(max-width:600px){th,td{padding:6px 7px}table{font-size:14px}}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px;min-width:90px}
+.bar i{display:block}.bar .bc{background:#2C5F8A}.bar .bt{background:#B83232}.bar .bm{background:#CEAB52}
+.lock{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:0 0 14px;font-size:15px}
+.lock b{font:700 18px "Playfair Display",serif}
+.neg{color:var(--red);font-weight:700}
+.only{font-size:12px;color:var(--mute);display:block}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>🎄 Prod Noël</h1>
+  <p class="sub">Maquette. Onglet présent dans toutes les boutiques et au Local, ouvert avec le code <b>24</b>. Chiffres 2025 = tes feuilles, 2026 = l'app le 10/12.</p>
+  <div class="lock">🔒 <span>Code de l'onglet : <b>24</b> (le même pour tout le monde)</span></div>
+
+  <div class="tabs day" id="days"></div>
+  <div class="tabs" id="sites"></div>
+  <div class="info" id="info"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="scroll"><table id="t"></table></div>
+  <div class="legend">
+    <span><i class="sw" style="background:#5b3fa0"></i>Fait à Veigné (violet)</span>
+    <span><i class="sw" style="background:#e9b949"></i>Fait au Local (jaune)</span>
+    <span><i class="sw" style="background:#2C5F8A"></i>Commandes</span>
+    <span><i class="sw" style="background:#B83232"></i>Commandes 🔪 tranchées</span>
+    <span><i class="sw" style="background:#CEAB52"></i>Magasin (ce qui reste)</span>
+  </div>
+
+  <div class="q">
+    <h2>Comment ça marche</h2>
+    <ol>
+      <li><b>Objectif</b> = le total de la journée, magasin + commandes. Veigné : ton prévu 2025 ; écart + (trop produit) → on garde le prévu ; écart − → on enlève l'écart. St-Avertin : ton prévis déjà tapé (640 Tradition…). Modifiable dans la case, ici ou dans Prévis de la boutique.</li>
+      <li>Chaque commande prise <b>se déduit</b> de l'objectif : <b>Magasin = Objectif − Commandes − Commandes tranchées</b>. Le total à produire ne bouge pas tant que l'objectif ne bouge pas.</li>
+      <li>Une ligne passe en rouge si les commandes dépassent l'objectif (il faut monter l'objectif).</li>
+      <li>Vues atelier : 🟣 Veigné = ce que Veigné fait pour son magasin ; 🟡 Local = la part jaune de Veigné + tout St-Avertin + le pain de mie de Tours.</li>
+    </ol>
+    <p class="note">2025 : 2ᵉ colonne de tes feuilles = ce qui a été fait : magasin + commandes + rajout (les « kg » retirés). Produits ajoutés de la feuille du frigo (petits pains, ficelles, 3 chocolats, focaccia, pain blanc, baguette blanc, brioches, pain d'épices) : prévu 2025 seulement, pas de vendu. Pain de mie rond + carré fusionnés. 31/12/2025 et St-Avertin 2025 : en attente de tes feuilles.</p>
+  </div>
+</div>
+
+<script>
+{
+// Liste dans l'ordre de ta feuille
+const NOMS=['Tradition','Petits pains trad','Ficelles','Tradition Graines','Petits pains graines','Baguette Épeautre','Ciabatta','Fruité','Petits pains 3 chocolats','Focaccia','Comté noix','Pain au sarrasin','Pain au Maïs','Pain blanc','Baguette blanc','Grande tourte de meule','Petite tourte de meule','Intégral','Petit Automne','Châtaigne','Engrain / Petit épeautre','Norvégien','Idéal','Essentiel','Mathis','Blé de population','Khorasan','Figues','Noix','Seigle','Seigle citron','Pain de mie','Brioche cannelle','Brioche Gabriel','Brioche pépites de chocolat','Brioche grand-mère','Pain d\'épices'];
+const BRIO=['Brioche cannelle','Brioche Gabriel','Brioche pépites de chocolat','Brioche grand-mère','Pain d\'épices'];
+// Violet / jaune par jour (31 = comme le 24)
+const L24=['Figues','Noix','Seigle','Seigle citron','Pain de mie','Pain au sarrasin',...BRIO];
+const LOCAL={'24':L24,'31':L24,'25':['Comté noix','Pain au sarrasin','Pain au Maïs','Grande tourte de meule','Petite tourte de meule','Intégral','Petit Automne','Châtaigne','Engrain / Petit épeautre','Norvégien','Idéal','Essentiel','Mathis','Blé de population','Khorasan','Figues','Noix','Seigle','Seigle citron','Pain de mie',...BRIO]};
+// 2025 Veigné : produit -> [prévu, détail, vendu]   (vendu null = prévu seulement)
+const V25={
+'24':{'Tradition':[800,'645 + 218',863],'Petits pains trad':[0],'Ficelles':[20],'Tradition Graines':[180,'118 + 80',200],'Petits pains graines':[0],'Baguette Épeautre':[100,'110 + 22',132],'Ciabatta':[40,'28 + 3',31],'Fruité':[13,'soit 18 fruités',18],'Petits pains 3 chocolats':[20],'Focaccia':[10],'Comté noix':[40,'6 + 10',16],'Pain au Maïs':[40,'11 + 9',20],'Pain blanc':[20],'Baguette blanc':[140],
+ 'Grande tourte de meule':[15,'5 + 12',15],'Petite tourte de meule':[15,'6 + 2',8],'Intégral':[20,'7 + 11 + 6',33],'Petit Automne':[20,'23 + 9',32],'Châtaigne':[50,'30 + 25',55],'Engrain / Petit épeautre':[15,'15 + 5 + 12',37],'Norvégien':[12,'6 + 2 + 12',20],'Idéal':[40,'6 + 1 + 9',30],'Essentiel':[30,'6 + 5 + 10',37],'Mathis':[40,'9 + 10 + 20',39],'Blé de population':[30,'7 + 5 + 16',28],'Khorasan':[25,'16 + 10 + 15',41],'Figues':[90,'49 + 66',115],'Noix':[80,'35 + 32',67],'Seigle':[85,'41 + 18 + 22',81],'Seigle citron':[85,'35 + 41',76],'Pain de mie':[110],
+ 'Brioche cannelle':[12],'Brioche Gabriel':[12],'Brioche pépites de chocolat':[12],'Brioche grand-mère':[20],'Pain d\'épices':[20]},
+'25':{'Tradition':[750,'228 + 428',656],'Petits pains trad':[71],'Ficelles':[20],'Tradition Graines':[100,'74 + 76',150],'Petits pains graines':[25],'Baguette Épeautre':[80,'15 + 53',68],'Ciabatta':[20,'4 + 15',19],'Fruité':[4,'1 + 5',6],'Petits pains 3 chocolats':[10],'Comté noix':[20,'4 + 9',13],'Pain au Maïs':[20,'10 + 8',18],'Pain blanc':[10],'Baguette blanc':[80],
+ 'Grande tourte de meule':[8,'2 + 3 + 2',7],'Petite tourte de meule':[10,'3 + 5',8],'Intégral':[10,'7 + 4 + 4',15],'Petit Automne':[12,'5 + 6',11],'Châtaigne':[20,'17 + 13',30],'Engrain / Petit épeautre':[15,'2 + 4 + 5',11],'Norvégien':[7,'1 + 2',3],'Idéal':[20,'10 + 6 + 5',21],'Essentiel':[20,'5 + 8 + 2',15],'Mathis':[12,'9 + 6 + 4',19],'Blé de population':[12,'2 + 2 + 4',8],'Khorasan':[17,'2 + 1 + 5',8],'Figues':[45,'24 + 26',50],'Noix':[40,'26 + 11',37],'Seigle':[30,'18 + 14',32],'Seigle citron':[35,'25 + 7',32],'Pain de mie':[55]},
+'31':{}};
+// 2026 dans l'app : prévis St-Av (= objectif) et commandes [entières, tranchées]
+const PREV_SA={'24':{'Tradition':640,'Ficelles':20,'Tradition Graines':140,'Baguette Épeautre':80,'Ciabatta':20,'Fruité':9,'Petits pains 3 chocolats':20,'Pain au sarrasin':20,'Pain au Maïs':30,'Grande tourte de meule':16,'Petite tourte de meule':20,'Intégral':20,'Petit Automne':20,'Châtaigne':20,'Engrain / Petit épeautre':20,'Norvégien':10,'Idéal':20,'Essentiel':20,'Mathis':20,'Blé de population':25,'Khorasan':21,'Figues':50,'Noix':40,'Seigle':50,'Seigle citron':40,'Pain de mie':50}};
+const CMD={
+veigne:{'24':{'Tradition':[11,0],'Ficelles':[1,0],'Tradition Graines':[2,0],'Baguette Épeautre':[1,0],'Fruité':[0,1],'Pain au Maïs':[0,1],'Baguette blanc':[10,0],'Engrain / Petit épeautre':[0,1],'Khorasan':[0,1],'Figues':[1,3],'Noix':[2,0],'Seigle':[0,1],'Pain de mie':[0,2]},
+        '25':{'Tradition':[4,0],'Ficelles':[1,0],'Pain blanc':[8,0],'Baguette blanc':[10,0],'Grande tourte de meule':[0,1],'Blé de population':[0,2],'Noix':[0,1]},
+        '31':{'Ficelles':[1,0],'Baguette blanc':[10,0]}},
+'saint-avertin':{'24':{'Tradition':[13,0],'Baguette Épeautre':[2,0],'Comté noix':[0,2],'Grande tourte de meule':[0,1],'Petite tourte de meule':[0,1],'Figues':[0,4],'Noix':[0,4],'Seigle':[0,3],'Seigle citron':[0,3],'Pain de mie':[0,4]}},
+tours:{'24':{'Pain de mie':[0,0]}}};
+const SITES=[['veigne','Veigné'],['saint-avertin','St-Avertin'],['tours','Tours (pain de mie)'],['a-v','🟣 Atelier Veigné'],['a-l','🟡 Atelier Local']];
+const DAYS=[['24','Mer. 24'],['25','Jeu. 25'],['31','Jeu. 31']];
+let day='24',site='veigne';
+const f=n=>n==null?'':Number(n).toLocaleString('fr-FR');
+const atOf=n=>LOCAL[day].includes(n)?'l':'v';
+const cmdOf=(s,n)=>((CMD[s]||{})[day]||{})[n]||[0,0];
+function ecart(p,v){if(v==null||p==null)return '<span class="na">—</span>';const d=v-p;if(Math.abs(d)<=3)return '<span class="ec o">ok</span>';return d>0?'<span class="ec p">+'+d+'</span><span class="det">trop produit</span>':'<span class="ec m">'+d+'</span><span class="det">à enlever</span>'}
+// une ligne d'un site : objectif, commandes
+function ligneSite(s,n){
+  if(s==='veigne'){const r=(V25[day]||{})[n];const obj=r?(r[2]!=null?Math.min(r[0],r[2]):r[0]):null;return {p25:r?r[0]:null,det:r?r[1]:null,vd:r?r[2]:null,obj,c:cmdOf('veigne',n)}}
+  if(s==='saint-avertin'){const o=((PREV_SA[day]||{})[n]);return {obj:o==null?null:o,c:cmdOf(s,n)}}
+  if(s==='tours'){return n==='Pain de mie'?{obj:null,c:cmdOf(s,n)}:null}
+}
+function lignes(){
+  return NOMS.map(n=>{
+    const at=atOf(n);let r;
+    if(site==='a-v'){if(at!=='v')return null;r=ligneSite('veigne',n)}
+    else if(site==='a-l'){
+      const parts=[at==='l'?ligneSite('veigne',n):null,ligneSite('saint-avertin',n),ligneSite('tours',n)].filter(Boolean);
+      const objs=parts.map(x=>x.obj).filter(x=>x!=null);
+      r={obj:objs.length?objs.reduce((a,b)=>a+b,0):null,c:[parts.reduce((a,x)=>a+x.c[0],0),parts.reduce((a,x)=>a+x.c[1],0)]};
+      if(at==='l'){const v=ligneSite('veigne',n);r.p25=v.p25;r.det=v.det;r.vd=v.vd}
+      if(r.obj==null&&!r.c[0]&&!r.c[1])return null;
+    } else {r=ligneSite(site,n);if(!r)return null;if(site==='saint-avertin'&&r.obj==null&&!r.c[0]&&!r.c[1])return null}
+    return Object.assign({n,at},r);
+  }).filter(Boolean).sort((a,b)=>(a.at==='v'?0:1)-(b.at==='v'?0:1));
+}
+function render(){
+  document.getElementById('days').innerHTML=DAYS.map(([k,l])=>`<button aria-pressed="${k===day}" data-d="${k}">${l}</button>`).join('');
+  document.getElementById('sites').innerHTML=SITES.map(([k,l])=>`<button aria-pressed="${k===site}" data-s="${k}">${l}</button>`).join('');
+  const L=lignes();
+  const infos={veigne:'Veigné : objectif 2026 = ton prévu 2025, moins ce qu\'il fallait enlever (écart −). Un écart + = on avait trop produit, le prévu reste bon. Les commandes se déduisent, le magasin est ce qui reste.',
+    'saint-avertin':'St-Avertin : objectif = ton prévis déjà tapé (boulangerie, 24/12). Les commandes se déduisent. Feuille 2025 à venir.',
+    tours:'Tours fait tout son pain sur place : seul le pain de mie vient du Local.',
+    'a-v':'Ce que l\'atelier de Veigné produit ce jour-là (violet).',
+    'a-l':'Ce que le Local produit : la part jaune de Veigné + tout St-Avertin + le pain de mie de Tours.'};
+  document.getElementById('info').innerHTML=(day==='31'&&(site==='veigne'||site==='a-v')?'<b>31/12/2025 : feuille à venir.</b> ':'')+infos[site];
+  const sum=k=>L.reduce((a,r)=>a+(r[k]||0),0),c0=L.reduce((a,r)=>a+r.c[0],0),c1=L.reduce((a,r)=>a+r.c[1],0),obj=sum('obj');
+  document.getElementById('kpis').innerHTML=[[f(obj)||'—','objectif 2026'],[f(c0),'commandes'],[f(c1),'commandes tranchées'],[f(obj-c0-c1),'magasin'],[f(sum('p25'))||'—','prévu 2025']]
+    .map(([b,t])=>`<div class="kpi"><b>${b}</b><span>${t}</span></div>`).join('');
+  let h=`<thead><tr><th></th><th colspan="3" class="c25">${day}/12/2025</th><th colspan="5" class="c26">${day}/12/2026</th></tr>
+  <tr><th>Pain</th><th class="c25">Prévu</th><th class="c25">Fait<br>(mag. + cmd + rajout)</th><th class="c25">Écart</th><th class="c26">Objectif</th><th class="c26">Cmd</th><th class="c26">Cmd 🔪</th><th class="c26">Magasin</th><th class="c26"></th></tr></thead><tbody>`;
+  let g=null;
+  for(const r of L){
+    if(site!=='tours'&&r.at!==g){g=r.at;h+=`<tr class="grp ${g}"><td colspan="9">${g==='v'?'🟣 Fait à Veigné':'🟡 Fait au Local'}</td></tr>`}
+    const mag=r.obj==null?null:r.obj-r.c[0]-r.c[1],tot=Math.max(r.obj||0,r.c[0]+r.c[1])||1;
+    const bar=`<div class="bar"><i class="bc" style="width:${r.c[0]/tot*100}%"></i><i class="bt" style="width:${r.c[1]/tot*100}%"></i><i class="bm" style="width:${Math.max(0,mag||0)/tot*100}%"></i></div>`;
+    h+=`<tr><td>${r.n}</td><td class="c25">${r.p25!=null?f(r.p25):'<span class="na">—</span>'}</td>
+    <td class="c25">${r.vd!=null?'<b>'+f(r.vd)+'</b><span class="det">'+r.det+'</span>':(r.p25!=null?'<span class="na">prévu seul.</span>':'<span class="na">—</span>')}</td>
+    <td class="c25">${ecart(r.p25,r.vd)}</td>
+    <td class="c26"><span class="pv${r.obj==null?' vide':''}">${r.obj==null?'à taper':f(r.obj)}</span></td>
+    <td class="c26">${r.c[0]?f(r.c[0]):'<span class="na">0</span>'}</td>
+    <td class="c26">${r.c[1]?f(r.c[1]):'<span class="na">0</span>'}</td>
+    <td class="c26 tot">${mag==null?'<span class="na">—</span>':(mag<0?'<span class="neg">'+mag+'</span>':f(mag))}</td>
+    <td class="c26">${bar}</td></tr>`;
+  }
+  document.getElementById('t').innerHTML=h+'</tbody>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d){day=b.dataset.d;render()}if(b.dataset.s){site=b.dataset.s;render()}});
+render();
+}
+</script>
+</body>
+</html>

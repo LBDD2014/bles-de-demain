@@ -347,6 +347,25 @@ en petit, **ni téléphone, ni paiement, ni « prise par »** ; heure + **n° av
 bande de couleur à gauche + pastille à droite ; **séparateurs par heure** (tri par heure, cachés par la loupe s'ils sont vides) ; boutons (`recapActHtml`)
 seulement sur les commandes de sa boutique. Feuille A4 « Les 3 » : n° avec la boutique. Une boutique seule : affichage inchangé (téléphone, paiement). Test : spec 67.
 
+**🎄 Prod Noël (v20.370, 10/12/2026, maquette `fetes-pains-mockup.html`, migration `migration-v20.370-fete-objectifs.sql` à lancer)** :
+Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses feuilles papier de Veigné) et 2026. Onglet **« 🎄 Prod Noël »** du 15/11 au
+31/12 dans Veigné, Tours, St-Avertin, Le Local et BackOffice, **code 24** (ou maître) une fois par session (`noelUnlocked`).
+- **Écart des feuilles** (Phil) : 2ᵉ colonne = ce qui a été **fait** (magasin + commandes + rajout ; les « kg » sont une erreur) ; **+ = on avait
+  trop produit, − = à enlever cette année** → **objectif de départ à Veigné = prévu 2025, moins l'écart quand il est négatif** (`noelDefaut2025`).
+- **Objectif = magasin + commandes** (`fete_objectifs` : site × jour × `product_id` TEXT, clé `noel_…` pour un pain sans fiche). Chaque commande
+  **se déduit** : **Magasin = Objectif − Commandes − Commandes 🔪 tranchées**, écrit dans le **Prévis** de Veigné / St-Avertin (`noelRecalc`),
+  recalculé à chaque commande enregistrée, annulée, supprimée (`noelApresCommande`) et à l'ouverture de l'onglet → les écrans de production ne changent
+  pas, rien n'est compté deux fois. **Taper le Prévis un jour de Noël = taper le magasin** : l'objectif suit (`noelPrevisSaisi`, dans `upsertPrevis`).
+  Prévis écrit seulement pour les fiches « pains » (brioches : objectif ici seulement). Magasin négatif (commandes > objectif) → 0 dans le Prévis, rouge à l'écran.
+- **Première ouverture** : objectif = Prévis déjà tapé (chiffre global, le prévis St-Av de Phil du 24), sinon les feuilles 2025 (Veigné).
+- **Violet = fait à Veigné, jaune = fait au Local, selon le jour** (`NOEL_LOCAL`) : le 24 (et le 31, « comme le 24 ») le Local ne fait que figues, noix,
+  seigle, seigle citron, pain de mie, sarrasin, brioches ; le 25 Veigné ne garde que baguettes et petits pains. St-Avertin : tout au Local.
+  **Tours** fait son pain : seul le pain de mie compte (objectif ici, pas de Prévis écrit). Pain de mie rond + carré fusionnés (pas de rond en 2026).
+- Vues : Veigné / St-Avertin / Tours (pain de mie) / 🟣 Atelier Veigné / 🟡 Atelier Local (part jaune de Veigné + St-Av + pain de mie de Tours).
+  Commandes rattachées par la fiche, sinon par le nom (`noelCleItem` : « Ciabatta comté noix », « Petit pain de table », « Tranches de fruité » ;
+  bûches et douceurs ignorées). ⚠️ Le routage habituel ne change pas : « À produire » de Veigné affiche aussi les pains jaunes (figues le 24…) ; la
+  répartition du jour se lit dans Prod Noël. Sans la migration : lecture seule (le Prévis tient lieu d'objectif). En attente : feuilles du 31/12/2025 et de St-Av 2025. Test : spec 69.
+
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
 Un mois (◀ ▶) : par boutique (Veigné, Tours, St-Avertin) puis par produit, ou **Par produit** puis par boutique. Colonnes **Commandé** (réassorts
