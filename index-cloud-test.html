@@ -1440,6 +1440,9 @@ background: var(--green); color: white; border-color: var(--green);
 .rj-list { display:grid; gap:6px; }
 .rj-row { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid #F0E8D6; border-radius:10px; padding:8px 10px; }
 .rj-row.done { opacity:.6; background:#F7F7F2; }
+.rj-shop { display:inline-block; font-size:11px; font-weight:700; color:#fff; border-radius:6px; padding:2px 7px; vertical-align:middle; background:var(--grey); }   /* v20.367 */
+.rj-shop-veigne { background:var(--gold-dark); } .rj-shop-tours { background:var(--blue); } .rj-shop-saint-avertin { background:var(--green); }
+.rj-ailleurs { color:var(--grey-light); font-weight:600; }
 .rj-n { font-size:22px; font-weight:800; min-width:40px; text-align:center; font-variant-numeric:tabular-nums; color:var(--grey-dark); }
 .rj-h { font-size:16px; font-weight:700; min-width:52px; font-variant-numeric:tabular-nums; }
 .rj-main { flex:1; min-width:0; }
@@ -3017,7 +3020,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.366';
+const APP_VERSION  = 'v20.367';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22752,6 +22755,16 @@ function closeTicketChoice() { const el = document.getElementById('ticket-choice
 // ---------- Récap du jour (écran de travail + feuille A4 + toutes les étiquettes sac) ----------
 let recapJour = null;   // { kind, date, site, sort, period, q, showDone, rows }
 const RECAP_SITES = ['veigne', 'tours', 'saint-avertin', 'local', 'amboise', 'beaujardin'];
+// v20.367 — Phil (10/12) : « le récap du jour est seulement pour la boutique » → choix Veigné / Tours / St-Av / Les 3 en haut.
+// « Les 3 » = les retraits des trois boutiques (pastille de la boutique sur chaque ligne). Mis de côté, contenants et tickets restent
+// à la boutique de retrait : on ne coche pas à la place de Tours (Le Local, le BackOffice et les marchés gardent la main).
+const RECAP_TROIS = ['veigne', 'tours', 'saint-avertin'];
+function recapSitesDe(s) { return s.site === 'trois' ? RECAP_TROIS : [s.site]; }
+function recapSiteOf(o) { return (recapJour && recapJour.site === 'trois') ? o.origin_shop : (recapJour ? recapJour.site : o.origin_shop); }
+function recapSiteLbl(site) { return site === 'trois' ? 'Veigné, Tours et St-Avertin' : ticketSiteNom(site); }
+function recapPeutAgir(o) {
+  return !(RECAP_TROIS.indexOf(currentBoutique) !== -1 && RECAP_TROIS.indexOf(o.origin_shop) !== -1 && o.origin_shop !== currentBoutique);
+}
 function recapIsDone(o) { return o.status === 'prete' || o.status === 'livree' || o.status === 'recuperee'; }
 function recapCustomerKey(n) { return String(n || '').replace(/^(mme|m\.|mr|mlle|madame|monsieur)\s+/i, '').toLowerCase(); }
 async function openRecapJour(kind, dateISO) {
@@ -22766,17 +22779,17 @@ async function loadRecapJour() {
   s.loading = true;
   let rows = [];
   if (s.kind === 'fete') {
-    const r = await supa.from('fete_orders').select('*').eq('tenant_id', TENANT_ID).eq('origin_shop', s.site).eq('pickup_date', s.date).neq('status', 'annulee');
+    const r = await supa.from('fete_orders').select('*').eq('tenant_id', TENANT_ID).in('origin_shop', recapSitesDe(s)).eq('pickup_date', s.date).neq('status', 'annulee');
     if (r.error) { showToast(r.error.message, 'error'); } else rows = r.data || [];
   } else {
-    const r = await supa.from('special_orders').select('*').eq('tenant_id', TENANT_ID).eq('origin_shop', s.site).eq('pickup_date', s.date).neq('status', 'annulee');
+    const r = await supa.from('special_orders').select('*').eq('tenant_id', TENANT_ID).in('origin_shop', recapSitesDe(s)).eq('pickup_date', s.date).neq('status', 'annulee');
     if (r.error) { showToast(r.error.message, 'error'); } else rows = r.data || [];
     if (rows.length) {
       const its = await supa.from('special_order_items').select('*').in('order_id', rows.map(function(o) { return o.id; })).order('position');
       rows.forEach(function(o) { o.items = (its.data || []).filter(function(i) { return i.order_id === o.id; }); });
     }
   }
-  await loadContenantsStats(s.site);   // v20.348
+  for (const b of recapSitesDe(s)) await loadContenantsStats(b);   // v20.348
   if (recapJour !== s) return;
   s.rows = rows; s.loading = false;
   renderRecapJour();
@@ -22788,7 +22801,7 @@ function recapHeureLabel(h) { return h === 'sans' ? 'Sans heure' : h + 'h'; }
 function recapRowsAvantHeure() {   // ce que le filtre d'heure voit : faites cachées / période appliquées, heure pas encore
   const s = recapJour; if (!s) return [];
   let list = s.rows.filter(function(o) { return s.showDone || !recapIsDone(o) || (s.justDone && s.justDone[o.id]); });   // v20.323 — ce qu'on vient de faire reste visible (pour annuler)
-  if (s.period !== 'all') list = list.filter(function(o) { return ticketPeriode(o, s.site) === s.period; });
+  if (s.period !== 'all') list = list.filter(function(o) { return ticketPeriode(o, recapSiteOf(o)) === s.period; });
   return list;
 }
 function recapHeures() {   // [{ h, n }] triées, « sans » en dernier
@@ -22813,14 +22826,15 @@ function renderRecapJour() {
   let el = document.getElementById('recap-jour-modal');
   if (!el) { el = document.createElement('div'); el.id = 'recap-jour-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
   const list = recapVisibleRows();
-  const nDone = s.rows.filter(recapIsDone).length, nAm = s.rows.filter(function(o) { return ticketPeriode(o, s.site) === 'am'; }).length;
+  const nDone = s.rows.filter(recapIsDone).length, nAm = s.rows.filter(function(o) { return ticketPeriode(o, recapSiteOf(o)) === 'am'; }).length;
   const seg = function(id, cur, opts) { return '<div class="rj-seg">' + opts.map(function(o) { return '<button type="button" class="' + (cur === o[0] ? 'on' : '') + '" onclick="recapSet(\'' + id + '\',\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>'; };
   let h = '<div class="modal" style="max-width:1000px;max-height:94vh;overflow-y:auto">'
     + '<div class="modal-title">📋 Récap du jour · ' + (s.kind === 'fete' ? '🎄 Fêtes' : '⭐ Commandes spéciales') + '</div>'
     + '<div class="rj-bar">'
     + '<input type="date" class="pro-input" style="width:auto" value="' + escapeHtml(s.date) + '" onchange="recapSet(\'date\', this.value)">'
-    + '<select class="pro-input" style="width:auto" onchange="recapSet(\'site\', this.value)">' + RECAP_SITES.map(function(b) { return '<option value="' + b + '"' + (b === s.site ? ' selected' : '') + '>' + escapeHtml(ticketSiteNom(b)) + '</option>'; }).join('') + '</select>'
-    + '<span class="rj-pill">' + s.rows.length + ' commande' + (s.rows.length > 1 ? 's' : '') + ' · ' + nAm + ' matin · ' + (s.rows.length - nAm) + ' après-midi · coupure ' + escapeHtml(coupureAprem(s.site).replace(':', 'h')) + '</span>'
+    + seg('site', s.site, [['veigne', 'Veigné'], ['tours', 'Tours'], ['saint-avertin', 'St-Avertin'], ['trois', 'Les 3']])   // v20.367
+    + '<select class="pro-input" style="width:auto" onchange="if(this.value)recapSet(\'site\', this.value)"><option value="">' + (RECAP_SITES.slice(3).indexOf(s.site) !== -1 ? '' : 'Autre lieu…') + '</option>' + RECAP_SITES.slice(3).map(function(b) { return '<option value="' + b + '"' + (b === s.site ? ' selected' : '') + '>' + escapeHtml(ticketSiteNom(b)) + '</option>'; }).join('') + '</select>'
+    + '<span class="rj-pill">' + s.rows.length + ' commande' + (s.rows.length > 1 ? 's' : '') + ' · ' + nAm + ' matin · ' + (s.rows.length - nAm) + ' après-midi' + (s.site === 'trois' ? '' : ' · coupure ' + escapeHtml(coupureAprem(s.site).replace(':', 'h'))) + '</span>'
     + '<button type="button" class="btn-gold-sm" onclick="loadRecapJour()" title="Recharger">↻</button>'
     + '</div>'
     + '<div class="rj-bar">'
@@ -22834,7 +22848,7 @@ function renderRecapJour() {
     h += '<div class="rj-bar rj-heures">' + seg('heure', s.heure || '', [['', 'Toutes les heures']].concat(heures.map(function(x) { return [x.h, recapHeureLabel(x.h) + ' (' + x.n + ')']; }))) + '</div>';
   }
   if (s.loading) h += '<div class="empty-state">Chargement…</div>';
-  else if (!list.length) h += '<div class="empty-state">' + (s.rows.length ? 'Tout est fait sur cette période 👍' : 'Aucune commande ce jour-là à ' + escapeHtml(ticketSiteNom(s.site)) + '.') + '</div>';
+  else if (!list.length) h += '<div class="empty-state">' + (s.rows.length ? 'Tout est fait sur cette période 👍' : 'Aucune commande ce jour-là à ' + escapeHtml(recapSiteLbl(s.site)) + '.') + '</div>';
   else {
     h += '<div class="rj-list">';
     list.forEach(function(o) {
@@ -22843,21 +22857,22 @@ function renderRecapJour() {
       h += '<div class="rj-row' + (done ? ' done' : '') + '" data-k="' + escapeHtml(key) + '">'
         + '<div class="rj-n">' + ticketNum(o.num_jour) + '</div>'
         + '<div class="rj-h">' + escapeHtml(ticketHeure(o)) + '</div>'
-        + '<div class="rj-main"><div class="rj-client">' + escapeHtml(o.customer_name || '') + (s.kind === 'fete' ? ' <span class="rj-fete">Fête</span>' : '') + (o.customer_phone ? ' <small>' + escapeHtml(o.customer_phone) + '</small>' : '') + '</div>'
+        + '<div class="rj-main"><div class="rj-client">' + (s.site === 'trois' ? '<span class="rj-shop rj-shop-' + escapeHtml(o.origin_shop) + '">' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</span> ' : '') + escapeHtml(o.customer_name || '') + (s.kind === 'fete' ? ' <span class="rj-fete">Fête</span>' : '') + (o.customer_phone ? ' <small>' + escapeHtml(o.customer_phone) + '</small>' : '') + '</div>'
         + '<div class="rj-cmd">' + escapeHtml(recapResume(o, s.kind)) + (o.notes && ticketLignes(o, s.kind).length ? ' <span class="rj-note">📝 ' + escapeHtml(o.notes) + '</span>' : '') + '</div>'
         + '<div class="rj-pay">' + escapeHtml(ticketPaiement(o, s.kind).big) + (o.taken_by ? ' · 👤 ' + escapeHtml(o.taken_by) : '') + '</div></div>'
         + '<div class="rj-act">'
-        + (done ? '<span class="rj-st">✓ ' + escapeHtml(o.status === 'prete' ? 'Mis de côté' : 'Venu chercher') + (o.prepared_by ? ' · 🧺 ' + escapeHtml(o.prepared_by) + (o.prepared_at ? ' ' + String(new Date(o.prepared_at).getHours()).padStart(2, '0') + 'h' + String(new Date(o.prepared_at).getMinutes()).padStart(2, '0') : '') : '') + '</span>'
+        + (!recapPeutAgir(o) ? '<span class="rj-st rj-ailleurs">🏪 Retrait ' + escapeHtml(ticketSiteNom(o.origin_shop)) + (done ? ' · ✓ ' + escapeHtml(o.status === 'prete' ? 'mis de côté' : 'venu chercher') : '') + '</span>' :
+          (done ? '<span class="rj-st">✓ ' + escapeHtml(o.status === 'prete' ? 'Mis de côté' : 'Venu chercher') + (o.prepared_by ? ' · 🧺 ' + escapeHtml(o.prepared_by) + (o.prepared_at ? ' ' + String(new Date(o.prepared_at).getHours()).padStart(2, '0') + 'h' + String(new Date(o.prepared_at).getMinutes()).padStart(2, '0') : '') : '') + '</span>'
                   + (o.status === 'prete' ? '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapAnnuleMisDeCote(\'' + escapeHtml(o.id) + '\')" title="Annuler la mise de côté">↩️ Annuler</button>' : '')
                 : '<button type="button" class="btn-gold-sm" onclick="recapMisDeCote(\'' + escapeHtml(o.id) + '\')">Mis de côté ✓</button>')
         + contenantsStepHtml('recap', o, s.kind)   // v20.348 — combien de contenants → autant de tickets retrait
-        + '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapPrintOne(\'' + escapeHtml(o.id) + '\')" title="Ticket retrait (avec le téléphone du client)">🏷️ Retrait</button>'
+        + '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapPrintOne(\'' + escapeHtml(o.id) + '\')" title="Ticket retrait (avec le téléphone du client)">🏷️ Retrait</button>')
         + '</div></div>';
     });
     h += '</div>';
   }
   h += '<div class="rj-bar" style="margin-top:12px">'
-    + '<button type="button" class="btn-gold" onclick="recapPrintSacs()"' + (list.length ? '' : ' disabled') + '>🏷️ ' + (s.heure ? 'Tickets retrait de ' + escapeHtml(recapHeureLabel(s.heure)) : 'Tous les tickets retrait') + ' (' + list.length + ') <small style="font-weight:500;opacity:.85">· Brother</small></button>'
+    + '<button type="button" class="btn-gold" onclick="recapPrintSacs()"' + (list.filter(recapPeutAgir).length ? '' : ' disabled') + '>🏷️ ' + (s.heure ? 'Tickets retrait de ' + escapeHtml(recapHeureLabel(s.heure)) : 'Tous les tickets retrait') + ' (' + list.filter(recapPeutAgir).length + ') <small style="font-weight:500;opacity:.85">· Brother</small></button>'
     + '<button type="button" class="btn-gold" onclick="recapPrintSheet()"' + (list.length ? '' : ' disabled') + '>🖨 Feuille A4 <small style="font-weight:500;opacity:.85">· imprimante classique</small></button>'
     + '<button type="button" class="btn-grey" style="margin-left:auto" onclick="closeRecapJour()">Fermer</button>'
     + '</div></div>';
@@ -22882,7 +22897,7 @@ function recapApplyFilter() {
 }
 async function recapMisDeCote(oid) {
   const s = recapJour; if (!s) return;
-  const o = s.rows.find(function(x) { return x.id === oid; }); if (!o) return;
+  const o = s.rows.find(function(x) { return x.id === oid; }); if (!o || !recapPeutAgir(o)) return;
   if (!ticketPreparateur() && shopPeopleReady && peopleOf(currentBoutique).length) { ticketDemandePreparateur(function() { recapMisDeCote(oid); }); return; }   // v20.322
   setSyncStatus('syncing');
   const r = await updateAvecPrepare(s.kind === 'fete' ? 'fete_orders' : 'special_orders', oid, { status: 'prete', updated_at: new Date().toISOString() });
@@ -22901,7 +22916,7 @@ async function recapMisDeCote(oid) {
 // v20.323 — erreur de clic : la commande repasse « à préparer », qui a préparé est effacé
 async function recapAnnuleMisDeCote(oid) {
   const s = recapJour; if (!s) return;
-  const o = s.rows.find(function(x) { return x.id === oid; }); if (!o || o.status !== 'prete') return;
+  const o = s.rows.find(function(x) { return x.id === oid; }); if (!o || o.status !== 'prete' || !recapPeutAgir(o)) return;
   const table = s.kind === 'fete' ? 'fete_orders' : 'special_orders', st = s.kind === 'fete' ? 'a_faire' : 'confirmee';
   setSyncStatus('syncing');
   const r = await updateAvecPrepare(table, oid, { status: st, updated_at: new Date().toISOString() }, true);
@@ -22916,8 +22931,9 @@ async function recapAnnuleMisDeCote(oid) {
 }
 async function recapPrintOne(oid) {
   const s = recapJour; if (!s) return;
+  const o0 = s.rows.find(function(x) { return x.id === oid; }); if (!o0 || !recapPeutAgir(o0)) return;   // v20.367
   printWindowOpen();   // v20.349
-  const o = s.rows.find(function(x) { return x.id === oid; }); if (!o) return;
+  const o = o0;
   const table = s.kind === 'fete' ? 'fete_orders' : 'special_orders';
   if (!o.num_jour) await assignOrderNum(table, o);
   const n = contenantsChoisi(o, s.kind);   // v20.348
@@ -22929,7 +22945,7 @@ async function recapPrintOne(oid) {
 async function recapPrintSacs() {
   const s = recapJour; if (!s) return;
   printWindowOpen();   // v20.349
-  const list = recapVisibleRows().filter(function(o) { const q = (s.q || '').trim().toLowerCase(); return !q || (recapCustomerKey(o.customer_name) + ' ' + ticketNum(o.num_jour)).indexOf(q) !== -1; });
+  const list = recapVisibleRows().filter(recapPeutAgir).filter(function(o) { const q = (s.q || '').trim().toLowerCase(); return !q || (recapCustomerKey(o.customer_name) + ' ' + ticketNum(o.num_jour)).indexOf(q) !== -1; });   // v20.367 — pas les tickets d'une autre boutique
   if (!list.length) return;
   const table = s.kind === 'fete' ? 'fete_orders' : 'special_orders';
   for (let i = 0; i < list.length; i++) if (!list[i].num_jour) await assignOrderNum(table, list[i]);
@@ -22940,11 +22956,11 @@ async function recapPrintSacs() {
 }
 function recapSheetHtml() {
   const s = recapJour; const list = recapVisibleRows();
-  let h = '<div class="rj-sheet"><div class="rj-sheet-head"><img src="' + TICKET_LOGO + '" alt="Les Blés de Demain"><h1>Retraits à ' + escapeHtml(ticketSiteNom(s.site)) + '</h1></div>'
+  let h = '<div class="rj-sheet"><div class="rj-sheet-head"><img src="' + TICKET_LOGO + '" alt="Les Blés de Demain"><h1>Retraits à ' + escapeHtml(recapSiteLbl(s.site)) + '</h1></div>'
     + '<div class="rj-sheet-sub">' + (s.kind === 'fete' ? 'Commandes de fêtes' : 'Commandes spéciales') + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + (s.period === 'am' ? 'matin' : s.period === 'pm' ? 'après-midi' : 'journée') + ' · ' + (s.sort === 'nom' ? 'par nom' : 'par heure') + ' · ' + list.length + ' commande' + (list.length > 1 ? 's' : '') + '</div>'
     + '<table><thead><tr><th>N°</th><th>Heure</th><th>Client</th><th>Commande</th><th>Paiement</th><th>Fait</th></tr></thead><tbody>';
   list.forEach(function(o) {
-    h += '<tr><td class="n">' + ticketNum(o.num_jour) + '</td><td class="h">' + escapeHtml(ticketHeure(o)) + '</td><td><strong>' + escapeHtml(o.customer_name || '') + '</strong>' + (o.customer_phone ? '<br><small>📞 ' + escapeHtml(o.customer_phone) + '</small>' : '') + (o.taken_by ? '<br><small>👤 ' + escapeHtml(o.taken_by) + '</small>' : '') + '</td><td>' + escapeHtml(recapResume(o, s.kind)) + (o.notes ? '<br><small>📝 ' + escapeHtml(o.notes) + '</small>' : '') + '</td><td>' + escapeHtml(ticketPaiement(o, s.kind).big) + '</td><td class="c">' + (recapIsDone(o) ? '✓' + (o.prepared_by ? '<br><small>' + escapeHtml(o.prepared_by) + '</small>' : '') : '☐') + '</td></tr>';
+    h += '<tr><td class="n">' + ticketNum(o.num_jour) + '</td><td class="h">' + escapeHtml(ticketHeure(o)) + '</td><td>' + (s.site === 'trois' ? '<small>🏪 ' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</small><br>' : '') + '<strong>' + escapeHtml(o.customer_name || '') + '</strong>' + (o.customer_phone ? '<br><small>📞 ' + escapeHtml(o.customer_phone) + '</small>' : '') + (o.taken_by ? '<br><small>👤 ' + escapeHtml(o.taken_by) + '</small>' : '') + '</td><td>' + escapeHtml(recapResume(o, s.kind)) + (o.notes ? '<br><small>📝 ' + escapeHtml(o.notes) + '</small>' : '') + '</td><td>' + escapeHtml(ticketPaiement(o, s.kind).big) + '</td><td class="c">' + (recapIsDone(o) ? '✓' + (o.prepared_by ? '<br><small>' + escapeHtml(o.prepared_by) + '</small>' : '') : '☐') + '</td></tr>';
   });
   return h + '</tbody></table></div>';
 }

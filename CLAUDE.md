@@ -328,7 +328,12 @@ une case à cocher par source (mémorisée par tablette, `lbdd_ps_off_<site>_<at
   se prend **après** ce regroupement (constat sur les vraies données le 10/12 : Brookie St-Av prévis 4 sur la fiche vente + commande 50 sur la
   fiche réassort donnait 54).
 Fonctions `openProdSemaine`, `loadProdSemaine` (7 requêtes en parallèle, lecture paginée), `psCompute`, `renderProdSemaine`, `psDansAtelier`. Pas de SQL. Test : spec 66.
-Le **Récap du jour** (commandes clients) reste par boutique de retrait : la version « Veigné / Tours / St-Av / Les 3 » n'est pas codée (en attente de Phil).
+**v20.367 — Récap du jour pour les 3 boutiques** (Phil, 10/12 : « oui fais le récap du jour 3 boutiques ») : en haut du 📋 Récap du jour,
+boutons **Veigné / Tours / St-Avertin / Les 3** (+ « Autre lieu… » : Le Local, marchés). « Les 3 » = les retraits des trois boutiques, **pastille de
+la boutique** sur chaque ligne, Matin / Après-midi selon la coupure de chaque boutique, feuille A4 « Retraits à Veigné, Tours et St-Avertin ».
+**Mis de côté, contenants et tickets retrait restent à la boutique de retrait** (`recapPeutAgir` : une des 3 boutiques ne coche pas pour une autre,
+ligne « 🏪 Retrait Tours » à la place des boutons ; Le Local, le BackOffice et les marchés gardent la main). « Tous les tickets retrait » ne compte
+que les siennes. `RECAP_TROIS`, `recapSitesDe`, `recapSiteOf`. Test : spec 67.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
