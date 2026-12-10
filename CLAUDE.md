@@ -359,7 +359,8 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   Prévis écrit seulement pour les fiches « pains » (brioches : objectif ici seulement). Magasin négatif (commandes > objectif) → 0 dans le Prévis, rouge à l'écran.
 - **Première ouverture** : objectif = Prévis déjà tapé (chiffre global, le prévis St-Av de Phil du 24), sinon les feuilles 2025 (Veigné).
 - **Violet = fait à Veigné, jaune = fait au Local, selon le jour** (`NOEL_LOCAL`) : le 24 (et le 31, « comme le 24 ») le Local ne fait que figues, noix,
-  seigle, seigle citron, pain de mie, sarrasin, brioches ; le 25 Veigné ne garde que baguettes et petits pains. St-Avertin : tout au Local.
+  seigle, seigle citron, pain de mie, sarrasin, brioches ; le 25 Veigné ne garde que baguettes et petits pains. **St-Avertin : tout au Local, jamais
+  à Veigné** (v20.371, Phil : « Veigné ne produit pas le pain pour St-Avertin » : la v20.370 rangeait les lignes de St-Av sous « 🟣 Fait à Veigné »).
   **Tours** fait son pain : seul le pain de mie compte (objectif ici, pas de Prévis écrit). Pain de mie rond + carré fusionnés (pas de rond en 2026).
 - Vues : Veigné / St-Avertin / Tours (pain de mie) / 🟣 Atelier Veigné / 🟡 Atelier Local (part jaune de Veigné + St-Av + pain de mie de Tours).
   Commandes rattachées par la fiche, sinon par le nom (`noelCleItem` : « Ciabatta comté noix », « Petit pain de table », « Tranches de fruité » ;

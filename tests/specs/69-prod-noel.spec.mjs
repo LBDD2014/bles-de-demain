@@ -69,6 +69,15 @@ export const tests = [
       r = await ligne(page, 'vp_mie');
       assertEq(r[6], '2', 'pain de mie tranché dans la colonne 🔪');
 
+      // St-Avertin : tout au Local, jamais « Fait à Veigné » (Phil : « Veigné ne produit pas le pain pour St-Avertin »)
+      await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
+      let grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
+      assertEq(grp, ['🟡 Fait au Local'], 'St-Av : un seul groupe, Local');
+      await page.evaluate(() => prodNoelSet('vue', 'a-l'));
+      grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
+      assertEq(grp, ['🟡 Fait au Local'], 'Atelier Local : tout sous « Fait au Local »');
+      r = await ligne(page, 'vp_tra');
+      assertEq([r[4], r[5]], ['640', '13'], 'Atelier Local : la Tradition de St-Av seule (celle de Veigné est faite à Veigné le 24)');
       // Atelier Local le 24 : figues jaunes (Veigné 90) + St-Av (4 tranchées)
       await page.evaluate(() => prodNoelSet('vue', 'a-l'));
       r = await ligne(page, 'vp_fig');

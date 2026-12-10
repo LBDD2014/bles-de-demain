@@ -3066,7 +3066,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.370';
+const APP_VERSION  = 'v20.371';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -20833,15 +20833,16 @@ function prodNoelLignes() {
   const vide = function(r) { return r.obj == null && !r.c[0] && !r.c[1] && r.p25 == null; };
   const out = [];
   NOEL_LIGNES.forEach(function(l) {
-    const at = noelAtelier(l.k, md);
+    const atV = noelAtelier(l.k, md);   // répartition du jour… pour le pain de VEIGNÉ seulement
+    const at = (v === 'veigne' || v === 'a-v') ? atV : 'l';   // St-Avertin et Tours : tout est fait au Local, jamais à Veigné
     let r;
     if (v === 'veigne') r = ligneSite('veigne', l);
     else if (v === 'saint-avertin') { r = ligneSite('saint-avertin', l); if (vide(r)) return; }
     else if (v === 'tours') { if (!l.tours) return; r = ligneSite('tours', l); }
-    else if (v === 'a-v') { if (at !== 'v') return; r = ligneSite('veigne', l); if (vide(r)) return; }
+    else if (v === 'a-v') { if (atV !== 'v') return; r = ligneSite('veigne', l); if (vide(r)) return; }
     else {
       const parts = [ligneSite('saint-avertin', l)];
-      if (at === 'l') parts.push(ligneSite('veigne', l));
+      if (atV === 'l') parts.push(ligneSite('veigne', l));
       if (l.tours) parts.push(ligneSite('tours', l));
       const objs = parts.map(function(x) { return x.obj; }).filter(function(x) { return x != null; });
       r = { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }) };
