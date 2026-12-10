@@ -334,6 +334,13 @@ la boutique** sur chaque ligne, Matin / Après-midi selon la coupure de chaque b
 **Mis de côté, contenants et tickets retrait restent à la boutique de retrait** (`recapPeutAgir` : une des 3 boutiques ne coche pas pour une autre,
 ligne « 🏪 Retrait Tours » à la place des boutons ; Le Local, le BackOffice et les marchés gardent la main). « Tous les tickets retrait » ne compte
 que les siennes. `RECAP_TROIS`, `recapSitesDe`, `recapSiteOf`. Test : spec 67.
+**v20.368 — Garde-fou : le code de la boutique pour en sortir** (Phil, 10/12 : « pour sortir de sa page boutique on met le même code que
+pour accéder à sa boutique, ça servira de garde-fou », « les deux ») : (1) le bouton **« Changer »** (retour à l'accueil) demande le code de la
+boutique affichée, à chaque fois (`changerBoutique` → `demanderCodeBoutique`, puis `goSplash`) ; (2) dans le **Récap du jour**, regarder une autre
+boutique que la sienne (Tours / St-Av / Les 3 / Autre lieu) demande ce code **une fois par ouverture du récap** (`recapJour.codeOk`) ; revenir sur sa
+boutique, jamais. Le **code maître** passe toujours ; Annuler = on reste. Pas concernés : BackOffice (PIN), marchés, une boutique sans code réglé.
+Vérification sur l'appareil (`authCodeMatchesLocal` + code mémorisé), la session ne change pas. Les déconnexions automatiques appellent toujours
+`goSplash` directement. Test : spec 68.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.

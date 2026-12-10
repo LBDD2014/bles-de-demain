@@ -2931,7 +2931,7 @@ outline: none; border-color: var(--gold); background: white;
     <div class="header-right">
       <button class="print-btn" id="print-btn" style="display:none" onclick="printCurrentView()" title="Imprimer">&#128424;</button>
       <button class="change-btn" onclick="openAide()" title="Aide — guide de l'app">&#10067;</button>
-      <button class="change-btn" onclick="goSplash()">Changer</button>
+      <button class="change-btn" onclick="changerBoutique()">Changer</button>
     </div>
   </div>
   <div class="sync-bar">
@@ -3020,7 +3020,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.367';
+const APP_VERSION  = 'v20.368';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -4338,6 +4338,32 @@ renderNav();
 setVue(vueVoulue && NAV_ITEMS[b].some(function(n) { return n.id === vueVoulue; }) ? vueVoulue : NAV_ITEMS[b][0].id);
 }
 
+// v20.368 — Phil (10/12) : « pour sortir de sa page boutique on met le même code que pour accéder à sa boutique, ça servira
+// de garde-fou ». Le code de la boutique (ou le code maître) est demandé à chaque fois pour : « Changer » (retour à l'accueil),
+// et dans le Récap du jour pour regarder une autre boutique que la sienne. Pas pour le BackOffice (PIN), les marchés,
+// ni une boutique sans code réglé. Vérifié sur l'appareil (session inchangée).
+function codeGardeId() {
+  if (!currentBoutique || currentBoutique === 'backoffice' || MARKET_IDS.indexOf(currentBoutique) !== -1) return null;
+  return currentBoutique;
+}
+function codeGardeMemorise(id) {
+  try { if (localStorage.getItem('boutiqueUnlocked') === id) return localStorage.getItem('boutiqueCode'); } catch (e) {}
+  return null;
+}
+async function demanderCodeBoutique(titre) {
+  const id = codeGardeId(); if (!id) return true;
+  const stored = codeGardeMemorise(id);
+  if (!boutiqueCodes[id] && !(authStrict && stored)) return true;   // aucun code réglé pour cette boutique : rien à demander
+  return askCodeModal(titre + ' — code ' + (BOUTIQUE_NAMES[id] || id), [], function(code) {
+    const c = String(code || '').trim();
+    if (c && (authCodeMatchesLocal(id, c) || (stored && c === String(stored).trim()))) return true;
+    codeShowError('Code incorrect'); return false;
+  });
+}
+async function changerBoutique() {
+  if (!(await demanderCodeBoutique('Quitter ' + (BOUTIQUE_NAMES[currentBoutique] || '')))) return;
+  goSplash();
+}
 function goSplash() {
 if (realtimeChannelReappro)    { supa.removeChannel(realtimeChannelReappro);    realtimeChannelReappro = null; }
 if (realtimeChannelSales)      { supa.removeChannel(realtimeChannelSales);      realtimeChannelSales = null; }
@@ -22882,6 +22908,14 @@ function renderRecapJour() {
 }
 function recapSet(k, v) {
   const s = recapJour; if (!s) return;
+  // v20.368 — regarder une autre boutique que la sienne = code de la boutique, une fois par ouverture du récap
+  if (k === 'site' && v !== s.site && v !== currentBoutique && !s.codeOk && RECAP_TROIS.indexOf(currentBoutique) !== -1) {
+    demanderCodeBoutique('Voir ' + (v === 'trois' ? 'les 3 boutiques' : ticketSiteNom(v))).then(function(ok) {
+      if (recapJour !== s) return;
+      if (ok) { s.codeOk = true; recapSet(k, v); } else renderRecapJour();
+    });
+    return;
+  }
   if (k === 'showDone') s.showDone = !!v;
   else if (k === 'heure') s.heure = v || null;   // v20.361
   else s[k] = v;
