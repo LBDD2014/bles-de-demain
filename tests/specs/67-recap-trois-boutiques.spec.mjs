@@ -21,7 +21,12 @@ function db() {
   d.special_order_items = ['v1', 't1', 'a1', 'l1', 'x1'].map((id, i) => ({ id: 'i' + i, order_id: id, product_id: 'pat_eclair', qty: 2, notes: null, tranche: false, position: 0 }));
   return d;
 }
-const lignes = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#recap-jour-modal .rj-row')).map((x) => x.querySelector('.rj-client').textContent.replace(/\s*0600000000/, '').trim() + ' / ' + x.querySelector('.rj-act').textContent.replace(/\s+/g, ' ').trim()));
+// v20.369 — en « Les 3 » : pastille + « pour <client> » ; boutique seule : la ligne habituelle
+const lignes = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#recap-jour-modal .rj-row')).map((x) => {
+  const qui = x.querySelector('.rj3-qui') ? x.querySelector('.rj-shop').textContent + ' ' + x.querySelector('.rj3-qui').textContent.replace(/^pour /, '') : x.querySelector('.rj-client').textContent.replace(/\s*0600000000/, '');
+  const act = x.querySelector('.rj-act');
+  return qui.trim() + ' / ' + (act ? act.textContent.replace(/\s+/g, ' ').trim() : (x.querySelector('.rj3-fait') || {}).textContent || '');
+}));
 
 export const tests = [
   {
@@ -52,7 +57,21 @@ export const tests = [
       await page.evaluate(async () => { await openRecapJour('special'); recapSet('site', 'trois'); await new Promise((r) => setTimeout(r, 200)); });
       const l = await lignes(page);
       assert(/Mis de côté ✓/.test(l[0]) && /🏷️ Retrait/.test(l[0]), 'Veigné : boutons sur sa commande : ' + l[0]);
-      assert(/🏪 Retrait Tours$/.test(l[1]) && !/Mis de côté/.test(l[1]), 'Tours : pas de bouton à Veigné : ' + l[1]);
+      assert(/^Tours M\. Tours \/ $/.test(l[1]), 'Tours : pas de bouton à Veigné : ' + l[1]);
+      // v20.369 — lisible en production : produit en gros d'abord, n° avec la boutique, séparateurs par heure, pas de téléphone
+      const v = await page.evaluate(() => {
+        const rows = Array.from(document.querySelectorAll('#recap-jour-modal .rj3'));
+        return { prod: rows.map((r) => r.querySelector('.rj3-prod').textContent.trim()), num: rows.map((r) => r.querySelector('.rj3-n').textContent),
+          seps: Array.from(document.querySelectorAll('#recap-jour-modal .rj-hsep')).map((x) => x.textContent).join('|'),
+          tel: /0600000000/.test(document.getElementById('recap-jour-modal').textContent), bande: rows[1].classList.contains('rj3-tours') };
+      });
+      assert(v.prod[0] === '2 Éclair Chocolat indiv.' && v.num.join('|') === 'pas de n°|pas de n°|pas de n°' && v.bande, 'lignes « Les 3 » : ' + JSON.stringify(v));
+      assert(v.seps === '09h|10h|11h' && !v.tel, 'séparateurs + pas de téléphone : ' + JSON.stringify(v));
+      const n = await page.evaluate(() => { recapJour.rows.forEach((o, i) => { o.num_jour = i + 2; }); renderRecapJour(); return Array.from(document.querySelectorAll('#recap-jour-modal .rj3-n')).map((x) => x.textContent).join('|'); });
+      assert(n === 'V-02|T-03|SA-04', 'numéros avec la boutique : ' + n);
+      const loupe = await page.evaluate(() => { recapFilter('avertin'); return Array.from(document.querySelectorAll('#recap-jour-modal .rj-hsep')).filter((x) => x.style.display !== 'none').map((x) => x.textContent).join('|'); });
+      assert(loupe === '11h', 'loupe : séparateurs vides cachés : ' + loupe);
+      await page.evaluate(() => recapFilter(''));
       const tous = await page.evaluate(() => Array.from(document.querySelectorAll('#recap-jour-modal button')).map((b) => b.textContent).find((t) => /Tous les tickets retrait/.test(t)));
       assert(/\(1\)/.test(tous), 'tickets retrait : seulement Veigné : ' + tous);
       // même appelée directement, la mise de côté d'une commande de Tours ne fait rien

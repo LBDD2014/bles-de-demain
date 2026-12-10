@@ -341,6 +341,11 @@ boutique que la sienne (Tours / St-Av / Les 3 / Autre lieu) demande ce code **un
 boutique, jamais. Le **code maître** passe toujours ; Annuler = on reste. Pas concernés : BackOffice (PIN), marchés, une boutique sans code réglé.
 Vérification sur l'appareil (`authCodeMatchesLocal` + code mémorisé), la session ne change pas. Les déconnexions automatiques appellent toujours
 `goSplash` directement. Test : spec 68.
+**v20.369 — « Les 3 » lisible en production** (Phil, 10/12 : « tu trouves ça lisible ? », maquette `recap-trois-mockup.html` validée) : en « Les 3 »
+seulement, chaque ligne = **produit d'abord et en gros** (quantité en rouge, « 🔪 à trancher » en rouge), note de commande sur fond jaune, « pour <client> »
+en petit, **ni téléphone, ni paiement, ni « prise par »** ; heure + **n° avec la boutique** (`recapNumTrois` : V-02, T-02, SA-02, « pas de n° ») ;
+bande de couleur à gauche + pastille à droite ; **séparateurs par heure** (tri par heure, cachés par la loupe s'ils sont vides) ; boutons (`recapActHtml`)
+seulement sur les commandes de sa boutique. Feuille A4 « Les 3 » : n° avec la boutique. Une boutique seule : affichage inchangé (téléphone, paiement). Test : spec 67.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.

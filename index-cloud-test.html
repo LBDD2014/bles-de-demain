@@ -1443,6 +1443,21 @@ background: var(--green); color: white; border-color: var(--green);
 .rj-shop { display:inline-block; font-size:11px; font-weight:700; color:#fff; border-radius:6px; padding:2px 7px; vertical-align:middle; background:var(--grey); }   /* v20.367 */
 .rj-shop-veigne { background:var(--gold-dark); } .rj-shop-tours { background:var(--blue); } .rj-shop-saint-avertin { background:var(--green); }
 .rj-ailleurs { color:var(--grey-light); font-weight:600; }
+/* v20.369 — récap « Les 3 » */
+.rj-hsep { font-weight:700; font-size:14px; color:var(--gold-dark); border-bottom:2px solid var(--gold-light); padding:8px 2px 3px; margin-top:4px; }
+.rj3 { border-left:6px solid var(--grey); align-items:center; }
+.rj3-veigne { border-left-color:var(--gold-dark); } .rj3-tours { border-left-color:var(--blue); } .rj3-saint-avertin { border-left-color:var(--green); }
+.rj3-num { min-width:62px; text-align:center; }
+.rj3-h { display:block; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.rj3-n { display:block; font-size:12px; color:var(--grey-light); margin-top:2px; }
+.rj3-prod { font-size:18px; font-weight:700; line-height:1.25; color:var(--brown); }
+.rj3-q { color:var(--red); }
+.rj3-tr { color:var(--red); font-size:13px; }
+.rj3-in { font-size:13px; font-weight:400; color:var(--brown-mid); }
+.rj3-note { display:inline-block; font-size:14px; background:#FFF6D9; border-radius:6px; padding:2px 6px; margin-top:3px; }
+.rj3-qui { font-size:13px; color:var(--grey-light); margin-top:3px; }
+.rj3-side { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:0 0 auto; }
+.rj3-fait { font-size:12px; color:var(--grey-light); }
 .rj-n { font-size:22px; font-weight:800; min-width:40px; text-align:center; font-variant-numeric:tabular-nums; color:var(--grey-dark); }
 .rj-h { font-size:16px; font-weight:700; min-width:52px; font-variant-numeric:tabular-nums; }
 .rj-main { flex:1; min-width:0; }
@@ -3020,7 +3035,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.368';
+const APP_VERSION  = 'v20.369';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22847,6 +22862,38 @@ function recapVisibleRows() {
 function recapResume(o, kind) {
   return ticketLignes(o, kind).map(function(l) { return (l.qty ? l.qty + ' ' : '') + l.name + (l.tranche ? ' 🔪' : '') + (l.note ? ' (' + l.note + ')' : ''); }).join(' · ') || (o.notes ? '📝 ' + o.notes : 'commande spéciale');
 }
+// v20.369 — boutons d'une ligne du récap (mis de côté, contenants, ticket retrait), partagés par les deux affichages
+function recapActHtml(o, s) {
+  const done = recapIsDone(o);
+  return (!recapPeutAgir(o) ? '<span class="rj-st rj-ailleurs">🏪 Retrait ' + escapeHtml(ticketSiteNom(o.origin_shop)) + (done ? ' · ✓ ' + escapeHtml(o.status === 'prete' ? 'mis de côté' : 'venu chercher') : '') + '</span>' :
+      (done ? '<span class="rj-st">✓ ' + escapeHtml(o.status === 'prete' ? 'Mis de côté' : 'Venu chercher') + (o.prepared_by ? ' · 🧺 ' + escapeHtml(o.prepared_by) + (o.prepared_at ? ' ' + String(new Date(o.prepared_at).getHours()).padStart(2, '0') + 'h' + String(new Date(o.prepared_at).getMinutes()).padStart(2, '0') : '') : '') + '</span>'
+              + (o.status === 'prete' ? '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapAnnuleMisDeCote(\'' + escapeHtml(o.id) + '\')" title="Annuler la mise de côté">↩️ Annuler</button>' : '')
+            : '<button type="button" class="btn-gold-sm" onclick="recapMisDeCote(\'' + escapeHtml(o.id) + '\')">Mis de côté ✓</button>')
+    + contenantsStepHtml('recap', o, s.kind)   // v20.348 — combien de contenants → autant de tickets retrait
+    + '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapPrintOne(\'' + escapeHtml(o.id) + '\')" title="Ticket retrait (avec le téléphone du client)">🏷️ Retrait</button>');
+}
+// v20.369 — Phil (10/12) : « tu trouves ça lisible ? » → en « Les 3 », le produit d'abord et en gros (quantité en rouge, 🔪 à trancher),
+// la note du gâteau sur fond jaune, le client en petit, ni téléphone ni paiement ni « prise par » ; n° avec la boutique (V-02, T-02, SA-02) ;
+// bande + pastille de la couleur de la boutique ; séparateurs par heure (tri par heure).
+const RECAP_PREFIXE = { veigne: 'V', tours: 'T', 'saint-avertin': 'SA' };
+function recapNumTrois(o) { return o.num_jour ? (RECAP_PREFIXE[o.origin_shop] || '') + '-' + ticketNum(o.num_jour) : 'pas de n°'; }
+function recapLigneTrois(o, s, done, hh) {
+  const key = (recapCustomerKey(o.customer_name) + ' ' + (o.customer_name || '').toLowerCase() + ' ' + (o.num_jour || '') + ' ' + ticketNum(o.num_jour) + ' ' + recapNumTrois(o)).toLowerCase();
+  const lignes = ticketLignes(o, s.kind);
+  const prod = lignes.length ? lignes.map(function(l) {
+    return '<div class="rj3-l">' + (l.qty ? '<span class="rj3-q">' + escapeHtml(String(l.qty)) + '</span> ' : '') + escapeHtml(l.name)
+      + (l.tranche ? ' <span class="rj3-tr">🔪 à trancher</span>' : '') + (l.note ? ' <span class="rj3-in">(' + escapeHtml(l.note) + ')</span>' : '') + '</div>';
+  }).join('') : '<div class="rj3-l">commande spéciale</div>';
+  return '<div class="rj-row rj3 rj3-' + escapeHtml(o.origin_shop) + (done ? ' done' : '') + '" data-k="' + escapeHtml(key) + '" data-h="' + hh + '">'
+    + '<div class="rj3-num"><span class="rj3-h">' + escapeHtml(ticketHeure(o)) + '</span><span class="rj3-n">' + escapeHtml(recapNumTrois(o)) + '</span></div>'
+    + '<div class="rj-main"><div class="rj3-prod">' + prod + '</div>'
+    + (o.notes ? '<div class="rj3-note">📝 ' + escapeHtml(o.notes) + '</div>' : '')
+    + '<div class="rj3-qui">pour ' + escapeHtml(o.customer_name || '') + (s.kind === 'fete' ? ' <span class="rj-fete">Fête</span>' : '') + '</div></div>'
+    + '<div class="rj3-side"><span class="rj-shop rj-shop-' + escapeHtml(o.origin_shop) + '">' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</span>'
+    + (recapPeutAgir(o) ? '<div class="rj-act">' + recapActHtml(o, s) + '</div>'
+       : (done ? '<span class="rj3-fait">✓ ' + escapeHtml(o.status === 'prete' ? 'mis de côté' : 'venu chercher') + '</span>' : ''))
+    + '</div></div>';
+}
 function renderRecapJour() {
   const s = recapJour; if (!s) return;
   let el = document.getElementById('recap-jour-modal');
@@ -22877,8 +22924,15 @@ function renderRecapJour() {
   else if (!list.length) h += '<div class="empty-state">' + (s.rows.length ? 'Tout est fait sur cette période 👍' : 'Aucune commande ce jour-là à ' + escapeHtml(recapSiteLbl(s.site)) + '.') + '</div>';
   else {
     h += '<div class="rj-list">';
+    let heureCour = null;
     list.forEach(function(o) {
       const done = recapIsDone(o);
+      if (s.site === 'trois') {   // v20.369 — « Les 3 » lisible en production (maquette recap-trois-mockup.html)
+        const hh = recapHeureOf(o);
+        if (s.sort === 'heure' && hh !== heureCour) { heureCour = hh; h += '<div class="rj-hsep" data-h="' + hh + '">' + escapeHtml(recapHeureLabel(hh)) + '</div>'; }
+        h += recapLigneTrois(o, s, done, hh);
+        return;
+      }
       const key = (recapCustomerKey(o.customer_name) + ' ' + (o.customer_name || '').toLowerCase() + ' ' + (o.num_jour || '') + ' ' + ticketNum(o.num_jour)).toLowerCase();
       h += '<div class="rj-row' + (done ? ' done' : '') + '" data-k="' + escapeHtml(key) + '">'
         + '<div class="rj-n">' + ticketNum(o.num_jour) + '</div>'
@@ -22886,13 +22940,7 @@ function renderRecapJour() {
         + '<div class="rj-main"><div class="rj-client">' + (s.site === 'trois' ? '<span class="rj-shop rj-shop-' + escapeHtml(o.origin_shop) + '">' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</span> ' : '') + escapeHtml(o.customer_name || '') + (s.kind === 'fete' ? ' <span class="rj-fete">Fête</span>' : '') + (o.customer_phone ? ' <small>' + escapeHtml(o.customer_phone) + '</small>' : '') + '</div>'
         + '<div class="rj-cmd">' + escapeHtml(recapResume(o, s.kind)) + (o.notes && ticketLignes(o, s.kind).length ? ' <span class="rj-note">📝 ' + escapeHtml(o.notes) + '</span>' : '') + '</div>'
         + '<div class="rj-pay">' + escapeHtml(ticketPaiement(o, s.kind).big) + (o.taken_by ? ' · 👤 ' + escapeHtml(o.taken_by) : '') + '</div></div>'
-        + '<div class="rj-act">'
-        + (!recapPeutAgir(o) ? '<span class="rj-st rj-ailleurs">🏪 Retrait ' + escapeHtml(ticketSiteNom(o.origin_shop)) + (done ? ' · ✓ ' + escapeHtml(o.status === 'prete' ? 'mis de côté' : 'venu chercher') : '') + '</span>' :
-          (done ? '<span class="rj-st">✓ ' + escapeHtml(o.status === 'prete' ? 'Mis de côté' : 'Venu chercher') + (o.prepared_by ? ' · 🧺 ' + escapeHtml(o.prepared_by) + (o.prepared_at ? ' ' + String(new Date(o.prepared_at).getHours()).padStart(2, '0') + 'h' + String(new Date(o.prepared_at).getMinutes()).padStart(2, '0') : '') : '') + '</span>'
-                  + (o.status === 'prete' ? '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapAnnuleMisDeCote(\'' + escapeHtml(o.id) + '\')" title="Annuler la mise de côté">↩️ Annuler</button>' : '')
-                : '<button type="button" class="btn-gold-sm" onclick="recapMisDeCote(\'' + escapeHtml(o.id) + '\')">Mis de côté ✓</button>')
-        + contenantsStepHtml('recap', o, s.kind)   // v20.348 — combien de contenants → autant de tickets retrait
-        + '<button type="button" class="btn-grey" style="padding:8px 10px" onclick="recapPrintOne(\'' + escapeHtml(o.id) + '\')" title="Ticket retrait (avec le téléphone du client)">🏷️ Retrait</button>')
+        + '<div class="rj-act">' + recapActHtml(o, s)
         + '</div></div>';
     });
     h += '</div>';
@@ -22927,7 +22975,9 @@ function recapSet(k, v) {
 function recapFilter(q) { if (recapJour) recapJour.q = q || ''; recapApplyFilter(); }
 function recapApplyFilter() {
   const q = ((recapJour && recapJour.q) || '').trim().toLowerCase();
-  document.querySelectorAll('#recap-jour-modal .rj-row').forEach(function(r) { r.style.display = (!q || r.getAttribute('data-k').indexOf(q) !== -1) ? '' : 'none'; });
+  const vus = {};
+  document.querySelectorAll('#recap-jour-modal .rj-row').forEach(function(r) { const ok = !q || r.getAttribute('data-k').indexOf(q) !== -1; r.style.display = ok ? '' : 'none'; if (ok) vus[r.getAttribute('data-h')] = true; });
+  document.querySelectorAll('#recap-jour-modal .rj-hsep').forEach(function(x) { x.style.display = vus[x.getAttribute('data-h')] ? '' : 'none'; });   // v20.369
 }
 async function recapMisDeCote(oid) {
   const s = recapJour; if (!s) return;
@@ -22994,7 +23044,7 @@ function recapSheetHtml() {
     + '<div class="rj-sheet-sub">' + (s.kind === 'fete' ? 'Commandes de fêtes' : 'Commandes spéciales') + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + (s.period === 'am' ? 'matin' : s.period === 'pm' ? 'après-midi' : 'journée') + ' · ' + (s.sort === 'nom' ? 'par nom' : 'par heure') + ' · ' + list.length + ' commande' + (list.length > 1 ? 's' : '') + '</div>'
     + '<table><thead><tr><th>N°</th><th>Heure</th><th>Client</th><th>Commande</th><th>Paiement</th><th>Fait</th></tr></thead><tbody>';
   list.forEach(function(o) {
-    h += '<tr><td class="n">' + ticketNum(o.num_jour) + '</td><td class="h">' + escapeHtml(ticketHeure(o)) + '</td><td>' + (s.site === 'trois' ? '<small>🏪 ' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</small><br>' : '') + '<strong>' + escapeHtml(o.customer_name || '') + '</strong>' + (o.customer_phone ? '<br><small>📞 ' + escapeHtml(o.customer_phone) + '</small>' : '') + (o.taken_by ? '<br><small>👤 ' + escapeHtml(o.taken_by) + '</small>' : '') + '</td><td>' + escapeHtml(recapResume(o, s.kind)) + (o.notes ? '<br><small>📝 ' + escapeHtml(o.notes) + '</small>' : '') + '</td><td>' + escapeHtml(ticketPaiement(o, s.kind).big) + '</td><td class="c">' + (recapIsDone(o) ? '✓' + (o.prepared_by ? '<br><small>' + escapeHtml(o.prepared_by) + '</small>' : '') : '☐') + '</td></tr>';
+    h += '<tr><td class="n">' + (s.site === 'trois' ? escapeHtml(recapNumTrois(o)) : ticketNum(o.num_jour)) + '</td><td class="h">' + escapeHtml(ticketHeure(o)) + '</td><td>' + (s.site === 'trois' ? '<small>🏪 ' + escapeHtml(ticketSiteNom(o.origin_shop)) + '</small><br>' : '') + '<strong>' + escapeHtml(o.customer_name || '') + '</strong>' + (o.customer_phone ? '<br><small>📞 ' + escapeHtml(o.customer_phone) + '</small>' : '') + (o.taken_by ? '<br><small>👤 ' + escapeHtml(o.taken_by) + '</small>' : '') + '</td><td>' + escapeHtml(recapResume(o, s.kind)) + (o.notes ? '<br><small>📝 ' + escapeHtml(o.notes) + '</small>' : '') + '</td><td>' + escapeHtml(ticketPaiement(o, s.kind).big) + '</td><td class="c">' + (recapIsDone(o) ? '✓' + (o.prepared_by ? '<br><small>' + escapeHtml(o.prepared_by) + '</small>' : '') : '☐') + '</td></tr>';
   });
   return h + '</tbody></table></div>';
 }
