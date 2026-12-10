@@ -555,6 +555,13 @@ remonté **juste sous les produits**, avant total et paiement. Règle : tout nou
   `data-backups/2026-12-02-grands-cookies-avant.json`. **Règle** : un gâteau sec fait à Veigné pour une autre boutique = fiche gâteaux secs
   + supply `veigne` + ligne au catalogue du pâtissier, sinon la boutique ne peut pas le commander.
   Tests : specs 54, 55 (+ specs 12 et 40 : plaquettes sur des tartes, tiroirs).
+- **Bûches et bûchettes en vitrine (10/12/2026, données seulement)** : Phil : « activer les bûches et les bûchettes dans les magasins et en ventes »,
+  « les 3 boutiques, bûchettes et grandes, toutes, jusqu'au 1er janvier ». Elles n'existaient que sur la carte de Noël (`fete_products`, commandes).
+  **12 fiches** `noel_buchette_<sorte>` (Petits gâteaux, 6 € / 4,75 €) et `noel_buche_<sorte>` (Gros gâteaux, 36 € / 28,50 €), sortes : tourangelle,
+  fraicheur, ecureuil, trad_praline, trad_chocolat, trad_cafe ; `usage both`, Veigné = sur place, Tours et St-Avertin = livrées par Veigné (Cmd Veigné Pât.),
+  inscrites à `veigne_pat_stock` (pièce, 3 boutiques, stock 0). **La carte de Noël n'est PAS reliée aux fiches** (les commandes restent dans le tiroir 🎄
+  de Veigné, rien ne bouge en production). Lignes créées : `data-backups/2026-12-10-fiches-buches-creees.json`. **À désactiver après le 1er janvier 2027**
+  (fiches `actif = false` + `veigne_pat_stock.actif = false`).
 
 **Écrans Stock refaits — congélo (v20.335, 01/11/2026, maquette `stock-congelo-mockup.html`, migration `migration-v20.335-stocks-congelo.sql`)** :
 Phil : « rentrer la prod du jour qui va au congélateur dans le stock et la décompter de la production du mois ou de la semaine ».
