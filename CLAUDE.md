@@ -806,8 +806,8 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   d'atelier et la fiche divergent (`ecartFab`).
 - **Import / export Excel** : feuilles Matières (Nom · Catégorie · Unité · Rendement % · Allergènes) et Recettes (une ligne par ingrédient,
   colonne Boutique vide = référence) ; **aperçu avant écriture** (`impAnalyse`), même nom = recette remplacée ; modèle à télécharger.
-- **Sociétés** `ft_sites` (hypothèse du 12/12, à confirmer par Phil) : société 1 = Veigné, Le Local, St-Avertin, marchés, livreur ; société 2 = Tours Grand Marché.
-  La Scellerie (4ᵉ boutique, mars 2027) sera ajoutée. **Droits** : tables `ft_*` fermées à la clé publique ; lecture comptes connectés ; écriture backoffice / master.
+- **Sociétés** `ft_sites` (**confirmé par Phil le 12/12**) : société 1 = Veigné, Le Local, St-Avertin, marchés, livreur ; société 2 = Tours Grand Marché.
+  **Tours Scellerie** (4ᵉ boutique, mars 2027, aujourd'hui fiche pro `la_boulangerie_de_la_scellerie`) sera ajoutée ; sa société reste à dire. **Droits** : tables `ft_*` fermées à la clé publique ; lecture comptes connectés ; écriture backoffice / master.
 - **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (3) produits finis reliés aux fiches
   de l'app + étiquette allergènes Brother ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
