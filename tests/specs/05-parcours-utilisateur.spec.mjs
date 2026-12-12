@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { preparePage, gotoApp, assert, assertEq } from '../helpers/harness.mjs';
+import { makeDB, TENANT_ID } from '../helpers/fixtures.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(__dirname, '..', 'screenshots');
@@ -104,15 +105,18 @@ export const tests = [
   {
     name: 'Parcours BackOffice : déverrouillage au PIN sur le pavé, liste produits',
     fn: async (ctx) => {
-      const page = await preparePage(ctx);
+      const db = makeDB();
+      db.boutique_codes = [{ tenant_id: TENANT_ID, boutique_id: 'backoffice', code: '908172' }];   // v20.373 — code réglé en base
+      const page = await preparePage(ctx, { db });
       await gotoApp(page);
       // Bouton cadenas en bas de l'accueil
       await page.click('button[onclick*="openBackOfficePin"]');
-      await page.waitForSelector('#pin-modal', { state: 'visible' });
+      await page.waitForSelector('#code-overlay', { state: 'visible' });
       await shot(page, '07-pin-backoffice');
-      for (const d of '2412') {
-        await page.click(`#pin-modal button:has-text("${d}")`);
+      for (const d of '908172') {
+        await page.click(`#code-overlay .np-key:text-is("${d}")`);
       }
+      await page.click('#code-overlay .np-ok');
       await page.waitForFunction(() => currentBoutique === 'backoffice', null, { timeout: 6000 });
       await page.waitForFunction(() => {
         const m = document.getElementById('main-content');

@@ -2942,35 +2942,6 @@ outline: none; border-color: var(--gold); background: white;
   </button>
 </div>
 
-<div id="pin-modal" class="pin-modal-overlay" style="display:none" onclick="closeBackOfficePin(event)">
-  <div class="pin-modal" onclick="event.stopPropagation()">
-    <div class="pin-modal-close" onclick="closeBackOfficePin()">&times;</div>
-    <div class="pin-modal-title">Back Office</div>
-    <div class="pin-modal-sub">Entre le code d'accès</div>
-    <div id="pin-display" class="pin-display">
-      <span class="pin-dot"></span>
-      <span class="pin-dot"></span>
-      <span class="pin-dot"></span>
-      <span class="pin-dot"></span>
-    </div>
-    <div id="pin-error" class="pin-error" style="display:none">Code incorrect</div>
-    <div class="pin-pad">
-      <button class="pin-key" onclick="pinKey('1')">1</button>
-      <button class="pin-key" onclick="pinKey('2')">2</button>
-      <button class="pin-key" onclick="pinKey('3')">3</button>
-      <button class="pin-key" onclick="pinKey('4')">4</button>
-      <button class="pin-key" onclick="pinKey('5')">5</button>
-      <button class="pin-key" onclick="pinKey('6')">6</button>
-      <button class="pin-key" onclick="pinKey('7')">7</button>
-      <button class="pin-key" onclick="pinKey('8')">8</button>
-      <button class="pin-key" onclick="pinKey('9')">9</button>
-      <button class="pin-key pin-key-ghost" onclick="pinClear()">&#9003;</button>
-      <button class="pin-key" onclick="pinKey('0')">0</button>
-      <button class="pin-key pin-key-ghost" onclick="pinBackspace()">&#8592;</button>
-    </div>
-  </div>
-</div>
-
 <div id="app">
   <div class="header">
     <div class="header-left">
@@ -3074,7 +3045,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.372';
+const APP_VERSION  = 'v20.373';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -4177,73 +4148,44 @@ function showInitError(err) {
 function openAide(){ var f=document.getElementById('aide-frame'); if(f && !f.getAttribute('src')) f.setAttribute('src','aide.html'); var o=document.getElementById('aide-overlay'); if(o) o.style.display='block'; }
 function closeAide(){ var o=document.getElementById('aide-overlay'); if(o) o.style.display='none'; }
 
-const BACKOFFICE_PIN = '2412';
-let pinEntered = '';
-
-function openBackOfficePin() {
-pinEntered = '';
-document.getElementById('pin-error').style.display = 'none';
-updatePinDisplay();
-document.getElementById('pin-modal').style.display = 'flex';
+// v20.373 — plus aucun code écrit dans l'app (le fichier est public) : le code BackOffice ouvre la session
+// backoffice@lbdd.app (ou le code maître), vérifié par la base. Même pavé que les boutiques, 4 à 10 chiffres.
+async function openBackOfficePin() {
+  const ok = await askCodeModal('Back Office — code d\'accès', [], async function(code) {
+    const r = await authSignIn('backoffice', code);
+    if (r.ok) return true;
+    codeShowError(r.reason === 'code' ? 'Code incorrect' : 'Connexion impossible — vérifie le réseau, puis réessaie');
+    return false;
+  });
+  if (!ok) return;
+  await enterBackOffice();
 }
-
-function closeBackOfficePin(ev) {
-if (ev && ev.target && ev.target.id !== 'pin-modal' && !ev.target.classList.contains('pin-modal-close')) {
-// Click inside modal (not on overlay) - do not close
-if (!ev.target.classList.contains('pin-modal-overlay')) return;
-}
-pinEntered = '';
-document.getElementById('pin-modal').style.display = 'none';
-}
-
-function updatePinDisplay() {
-const dots = document.querySelectorAll('#pin-display .pin-dot');
-dots.forEach(function(d, i) {
-if (i < pinEntered.length) d.classList.add('filled');
-else d.classList.remove('filled');
-});
-}
-
-function pinKey(d) {
-if (pinEntered.length >= 4) return;
-pinEntered += d;
-document.getElementById('pin-error').style.display = 'none';
-updatePinDisplay();
-if (pinEntered.length === 4) {
-setTimeout(function() {
-if (pinEntered === BACKOFFICE_PIN) {
-document.getElementById('pin-modal').style.display = 'none';
-pinEntered = '';
-enterBackOffice();
-} else {
-document.getElementById('pin-error').style.display = 'block';
-pinEntered = '';
-updatePinDisplay();
-}
-}, 150);
-}
-}
-
-function pinBackspace() {
-if (pinEntered.length === 0) return;
-pinEntered = pinEntered.slice(0, -1);
-updatePinDisplay();
-}
-
-function pinClear() {
-pinEntered = '';
-document.getElementById('pin-error').style.display = 'none';
-updatePinDisplay();
-}
-
 async function enterBackOffice() {
-// v20.289 — le PIN ouvre aussi la session de l'appareil (compte backoffice@lbdd.app, mot de passe = le PIN)
-await authRefresh();
-if (!authCovers('backoffice')) {
-  const r = await authSignIn('backoffice', BACKOFFICE_PIN);
-  if (!r.ok && authStrict) { showToast(r.reason === 'code' ? 'Compte BackOffice absent : lance la migration v20.289' : 'Connexion impossible — vérifie le réseau', 'error'); return; }
+  try { await loadBoutiqueCodes(); } catch (e) {}   // avec la session BackOffice, tous les codes se lisent (écran Codes)
+  await enterBoutique('backoffice');
 }
-await enterBoutique('backoffice');
+
+// v20.373 — un code est-il celui de « id » ? Vérifié par la base (lbdd_code_ok) sans lire le code : le code
+// maître n'est plus lisible depuis une boutique. Sans la fonction (migration pas lancée) : comparaison locale.
+async function codeServeurOk(id, code) {
+  const c = String(code || '').trim();
+  if (!c) return false;
+  try {
+    const r = await supa.rpc('lbdd_code_ok', { p_id: id, p_code: c });
+    if (!r.error) return r.data === true;
+  } catch (e) {}
+  const loc = (typeof boutiqueCodes !== 'undefined') ? boutiqueCodes[id] : null;
+  return !!loc && c === String(loc).trim();
+}
+// Fenêtre de code : un des codes de l'écran (sous-code chef, code fixe) OU le code maître vérifié par la base
+function askCodeOuMaitre(label, autres) {
+  const ok = (autres || []).filter(Boolean).map(function(x) { return String(x).trim(); });
+  return askCodeModal(label, [], async function(code) {
+    const c = String(code || '').trim();
+    if (c && ok.indexOf(c) !== -1) return true;
+    if (await codeServeurOk('master', c)) return true;
+    codeShowError('Code incorrect'); return false;
+  });
 }
 
 // v20.54 — codes d'accès par boutique (modifiables en BackOffice)
@@ -4299,9 +4241,9 @@ async function loadBoutiqueCodes() {
 // et sans verrou, un code juste suffit comme avant. Affiche la raison dans la fenêtre de code.
 let _codeDernier = '';   // dernier code accepté (mémorisé sur l'appareil pour rouvrir la session sans redemander)
 function authCodeMatchesLocal(codeId, code) {
-  const need = boutiqueCodes[codeId], master = boutiqueCodes['master'] || BACKOFFICE_PIN;
+  const need = boutiqueCodes[codeId], master = boutiqueCodes['master'];   // v20.373 — master lisible seulement en BackOffice / maître
   const c = String(code || '').trim();
-  return (!!need && c === String(need).trim()) || c === String(master).trim();
+  return (!!need && c === String(need).trim()) || (!!master && c === String(master).trim());
 }
 async function authValidateCode(codeId, code) {
   const r = await authSignIn(codeId, code);
@@ -4408,9 +4350,10 @@ async function demanderCodeBoutique(titre) {
   const id = codeGardeId(); if (!id) return true;
   const stored = codeGardeMemorise(id);
   if (!boutiqueCodes[id] && !(authStrict && stored)) return true;   // aucun code réglé pour cette boutique : rien à demander
-  return askCodeModal(titre + ' — code ' + (BOUTIQUE_NAMES[id] || id), [], function(code) {
+  return askCodeModal(titre + ' — code ' + (BOUTIQUE_NAMES[id] || id), [], async function(code) {
     const c = String(code || '').trim();
     if (c && (authCodeMatchesLocal(id, c) || (stored && c === String(stored).trim()))) return true;
+    if (c && await codeServeurOk('master', c)) return true;   // v20.373
     codeShowError('Code incorrect'); return false;
   });
 }
@@ -4553,15 +4496,13 @@ nav.addEventListener('pointercancel', endPress);
 async function setVue(v) {
 // v20.155 — onglet Stock Pât. protégé par code (0811, ou maître). Débloqué 1× par session.
 if (v === 'stock_pat' && !stockPatUnlocked) {
-const master = (typeof boutiqueCodes !== 'undefined' && boutiqueCodes['master']) || '2412';
-const ok = await askCodeModal('Stock Pâtissier — code d\'accès', ['0811', String(master).trim()]);
+const ok = await askCodeOuMaitre('Stock Pâtissier — code d\'accès', ['0811']);
 if (!ok) return; // annulé → on reste sur l'onglet actuel
 stockPatUnlocked = true;
 }
 // v20.370 — 🎄 Prod Noël : code 24 (ou maître), une fois par session
 if (v === 'prod_noel' && !noelUnlocked) {
-const masterN = (typeof boutiqueCodes !== 'undefined' && boutiqueCodes['master']) || '2412';
-const okN = await askCodeModal('🎄 Prod Noël — code d\'accès', [NOEL_CODE, String(masterN).trim()]);
+const okN = await askCodeOuMaitre('🎄 Prod Noël — code d\'accès', [NOEL_CODE]);
 if (!okN) return;
 noelUnlocked = true;
 }
@@ -8563,9 +8504,7 @@ async function chefCatalogUnlock(){
   if(patCatalogUnlocked){ patCatalogUnlocked=false; renderStockVeignePat(); return; }
   if(!boutiqueCodesLoaded){ try{ await loadBoutiqueCodes(); }catch(e){} }
   const need = boutiqueCodes['veigne_pat_chef'];
-  const master = boutiqueCodes['master'] || '2412';
-  const valid = need ? [String(need).trim(), String(master).trim()] : [String(master).trim()];
-  const ok = await askCodeModal('Code chef pâtissier', valid);
+  const ok = await askCodeOuMaitre('Code chef pâtissier', need ? [need] : []);   // v20.373
   if(!ok) return;
   patCatalogUnlocked=true; renderStockVeignePat();
 }
@@ -11323,8 +11262,7 @@ function marketRowActive(r) {
 async function marketChoixOpen() {
   if (marketChoixMode) { marketChoixMode = false; renderMarket(); return; }
   if (!boutiqueCodesLoaded) { try { await loadBoutiqueCodes(); } catch (e) {} }
-  const master = boutiqueCodes['master'] || '2412';
-  const ok = await askCodeModal('Code maître', [String(master).trim()]);
+  const ok = await askCodeOuMaitre('Code maître', []);   // v20.373
   if (!ok) return;
   marketChoixMode = true; renderMarket();
 }
@@ -14524,13 +14462,16 @@ function renderAccessCodes() {
     ['veigne', 'Veigné'], ['tours', 'Tours'], ['saint-avertin', 'St-Avertin'],
     ['veigne_pat_chef', '🧁 Chef pâtissier (gérer catalogue)'],
     ['local_tour_chef', '🥐 Chef tourier (gérer catalogue)'],
-    ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)']
+    ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)'],
+    ['backoffice', '🔒 BackOffice']   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
   ];
   let h = '<div class="info-banner"><strong>Codes d\'accès par boutique</strong><br>'
     + 'Code à taper pour entrer dans une boutique. L\'appareil se souvient ensuite de sa boutique (pas de code à re-taper). '
     + 'Le code maître ouvre toutes les boutiques. Les marchés restent libres tant qu\'aucun code « Marchés » n\'est réglé.<br>'
     + 'Depuis la v20.289, le code ouvre aussi la <strong>session</strong> de l\'appareil : c\'est lui qui donne accès à la base. '
-    + 'Un code changé ici s\'applique tout de suite (les appareils qui l\'ont déjà tapé restent connectés).</div>';
+    + 'Un code changé ici s\'applique tout de suite (les appareils qui l\'ont déjà tapé restent connectés).<br>'
+    + '<strong>Nouveau code : 6 chiffres</strong>, pas un code évident (000000, 123456…), pas le même qu\'une autre ligne. '
+    + 'Ne réutilise jamais un ancien code : les anciens codes maître / BackOffice étaient lisibles par tous.</div>';
   h += '<div class="section reappro-section" style="padding:6px 14px">';
   rows.forEach(function(r) {
     const cur = boutiqueCodes[r[0]] || '';
@@ -14555,10 +14496,24 @@ function renderAccessCodes() {
   mc.innerHTML = h;
 }
 
+// v20.373 — un code est la clé de la base : 6 chiffres, pas évident, pas déjà pris par une autre ligne
+function codeTropFaible(code, bid) {
+  const c = String(code || '').trim();
+  if (!/^[0-9]{6}$/.test(c)) return 'Le code doit faire 6 chiffres';
+  if (/^(\d)\1+$/.test(c)) return 'Code trop simple (le même chiffre)';
+  const up = '01234567890', down = '09876543210';
+  if (up.indexOf(c) !== -1 || down.indexOf(c) !== -1) return 'Code trop simple (une suite)';
+  if (/^(\d\d)\1\1$/.test(c) || /^(\d\d\d)\1$/.test(c)) return 'Code trop simple (un motif répété)';
+  const autre = Object.keys(boutiqueCodes || {}).find(function(k) { return k !== bid && String(boutiqueCodes[k] || '').trim() === c; });
+  if (autre) return 'Ce code est déjà celui d\'une autre ligne';
+  return null;
+}
 async function saveAccessCode(el) {
   const bid = el.dataset.codeBid;
   const code = String(el.value).trim();
   if (!code) { showToast('Code vide', 'error'); el.value = boutiqueCodes[bid] || ''; return; }
+  const pb = codeTropFaible(code, bid);   // v20.373
+  if (pb) { showToast(pb, 'error'); el.value = boutiqueCodes[bid] || ''; return; }
   setSyncStatus('syncing');
   const { error } = await supa.from('boutique_codes')
     .upsert({ tenant_id: TENANT_ID, boutique_id: bid, code: code }, { onConflict: 'tenant_id,boutique_id' });
@@ -18432,9 +18387,7 @@ async function tourierCatalogUnlock() {
   if (tourierCatalogUnlocked) { tourierCatalogUnlocked = false; renderStock(); return; }
   if (!boutiqueCodesLoaded) { try { await loadBoutiqueCodes(); } catch (e) {} }
   const need = boutiqueCodes['local_tour_chef'];
-  const master = boutiqueCodes['master'] || '2412';
-  const valid = need ? [String(need).trim(), String(master).trim()] : [String(master).trim()];
-  const ok = await askCodeModal('Code chef tourier', valid);
+  const ok = await askCodeOuMaitre('Code chef tourier', need ? [need] : []);   // v20.373
   if (!ok) return;
   tourierCatalogUnlocked = true; renderStock();
 }
@@ -20218,9 +20171,7 @@ async function proCatalogUnlock() {
   if (proCatalogUnlocked) { proCatalogUnlocked = false; renderStockBoulangerPro(); return; }
   if (!boutiqueCodesLoaded) { try { await loadBoutiqueCodes(); } catch (e) {} }
   const need = boutiqueCodes['local_tour_chef'];
-  const master = boutiqueCodes['master'] || '2412';
-  const valid = need ? [String(need).trim(), String(master).trim()] : [String(master).trim()];
-  const ok = await askCodeModal('Code chef Local', valid);
+  const ok = await askCodeOuMaitre('Code chef Local', need ? [need] : []);   // v20.373
   if (!ok) return;
   proCatalogUnlocked = true; renderStockBoulangerPro();
 }
@@ -25471,8 +25422,7 @@ async function metroToggleManage() {
   if (metroManage) { metroManage = false; renderMetro(); return; }
   if (!metroManageUnlocked) {
     if (!boutiqueCodesLoaded) { try { await loadBoutiqueCodes(); } catch (e) {} }
-    const master = boutiqueCodes['master'] || '2412';
-    const ok = await askCodeModal('Gérer les produits Metro', [String(master).trim()]);
+    const ok = await askCodeOuMaitre('Gérer les produits Metro', []);   // v20.373
     if (!ok) return;
     metroManageUnlocked = true;
   }

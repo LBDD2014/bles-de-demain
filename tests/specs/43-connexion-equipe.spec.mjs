@@ -17,8 +17,8 @@ function dbCodes() {
   db.boutique_codes = [
     { tenant_id: T, boutique_id: 'veigne', code: '1111' },
     { tenant_id: T, boutique_id: 'marche', code: '3333' },
-    { tenant_id: T, boutique_id: 'master', code: '2412' },
-    { tenant_id: T, boutique_id: 'backoffice', code: '2412' },
+    { tenant_id: T, boutique_id: 'master', code: '908172' },
+    { tenant_id: T, boutique_id: 'backoffice', code: '908172' },
   ];
   return db;
 }
@@ -83,11 +83,12 @@ export const tests = [
       await page.waitForSelector('#splash', { state: 'visible' });
       await page.evaluate(() => { enterBoutique('tours'); });   // pas de code « tours » réglé
       await page.waitForSelector('#code-overlay', { state: 'visible' });
-      await taper(page, '2412');
+      await taper(page, '908172');
       await page.waitForFunction(() => currentBoutique === 'tours', null, { timeout: 5000 });
       assert((await session(page)) === 'master@lbdd.app', 'code maître → session master');
       await page.evaluate(() => { goSplash(); window.__mockAuth.session = null; openBackOfficePin(); });
-      for (const d of '2412') await page.evaluate((x) => pinKey(x), d);
+      await page.waitForSelector('#code-overlay', { state: 'visible' });
+      await taper(page, '908172');
       await page.waitForFunction(() => currentBoutique === 'backoffice', null, { timeout: 5000 });
       assert((await session(page)) === 'backoffice@lbdd.app', 'PIN → session backoffice');
       await page.close();

@@ -3359,7 +3359,7 @@ async function planScanApply(){
 }
 
 /* ---------- PIN D'ACCÈS (mêmes codes que l'app principale) ---------- */
-let _pin='',_pinCodes=['2412'],_codesFail=false,_codeToBoutique={'2412':'master'},_lockedSite=null;
+let _pin='',_pinCodes=[],_codesFail=false,_codeToBoutique={},_lockedSite=null; // v20.373 — plus aucun code écrit ici (fichier public)
 async function pinLoadCodes(){
   try{const q=await supa.from('boutique_codes').select('boutique_id,code').eq('tenant_id','00000000-0000-0000-0000-000000000001').in('boutique_id',['fabrication','master','local','veigne','tours']);
     if(q.error){_codesFail=true;return;}
@@ -3368,7 +3368,7 @@ async function pinLoadCodes(){
       _codeToBoutique={};q.data.forEach(r=>{_codeToBoutique[String(r.code).trim()]=r.boutique_id;});
     }}catch(e){_codesFail=true;}
 }
-function pinDots(){const d=document.getElementById('pinDots');let h='';for(let i=0;i<4;i++)h+='<span class="dot'+(i<_pin.length?' on':'')+'"></span>';d.innerHTML=h;}
+function pinDots(){const d=document.getElementById('pinDots');let h='';for(let i=0;i<Math.max(4,_pin.length);i++)h+='<span class="dot'+(i<_pin.length?' on':'')+'"></span>';d.innerHTML=h;}
 function pinLogout(){ // efface le code mémorisé et réaffiche l'écran de saisie
   try{localStorage.removeItem('fabUnlockCode');}catch(e){}
   _lockedSite=null;_pin='';pinDots();
@@ -3400,40 +3400,51 @@ function pinUnlock(code){try{localStorage.setItem('fabUnlockCode',code);localSto
   if(typeof ingredients!=='undefined'&&ingredients.length){setSite(_lockedSite||fabSite);lockDefaults();}
 }
 let _pinBusy=false;
+// v20.373 — à quelle boutique est ce code ? La base répond (lbdd_code_boutique) sans révéler les codes ; le code maître
+// n'est plus lisible depuis une boutique. Sans la fonction et sans session : on essaie la connexion compte par compte.
+const FAB_CODE_IDS=['fabrication','local','veigne','tours','master'];
+async function fabCodeBoutique(code){
+  try{const r=await supa.rpc('lbdd_code_boutique',{p_code:String(code).trim(),p_ids:FAB_CODE_IDS});if(!r.error)return r.data||null;}catch(e){}
+  let sess=null;try{const s=await supa.auth.getSession();sess=s&&s.data&&s.data.session;}catch(e){}
+  if(sess)return null; // déjà connecté mais vérification impossible : on ne devine pas
+  for(const b of FAB_CODE_IDS){if(await fabSignIn(b,code))return b;}
+  return null;
+}
 function pinKey(k){
   if(_pinBusy)return;
-  if(k==='del')_pin=_pin.slice(0,-1);else if(_pin.length<6)_pin+=k;
+  if(k==='del')_pin=_pin.slice(0,-1);else if(k!=='ok'&&_pin.length<6)_pin+=k;
   pinDots();document.getElementById('pinErr').textContent='';
   if(_pinCodes.includes(_pin)){pinUnlock(_pin);return;}
-  if(_codesFail){ // v20.289 — verrou posé : la liste des codes n'est plus lisible, seule la connexion peut dire si le code est bon
-    if(_pin.length>=4){_pinBusy=true;document.getElementById('pinErr').textContent='…';
-      const code=_pin;
-      (async function(){let ok=false;for(const b of ['fabrication','local','veigne','tours','master']){if(await fabSignIn(b,code)){_codeToBoutique[code]=b;ok=true;break;}}
-        _pinBusy=false;document.getElementById('pinErr').textContent='';
-        if(ok){pinUnlock(code);if(typeof loadAll==='function')loadAll();}else{document.getElementById('pinErr').textContent=_pin.length>=6?'Code incorrect':'';if(_pin.length>=6){_pin='';pinDots();}}
-      })();}
-    return;}
-  if(_pin.length>=4&&!_pinCodes.some(c=>c.startsWith(_pin))){document.getElementById('pinErr').textContent='Code incorrect';_pin='';pinDots();}
+  // code à vérifier par la base : au 6e chiffre, ou sur ✓ (codes à 4 chiffres pendant la transition)
+  if(_pin.length===6||(k==='ok'&&_pin.length>=4)){
+    _pinBusy=true;document.getElementById('pinErr').textContent='…';
+    const code=_pin;
+    (async function(){const b=await fabCodeBoutique(code);
+      _pinBusy=false;document.getElementById('pinErr').textContent='';
+      if(b){_codeToBoutique[code]=b;pinUnlock(code);if(_codesFail&&typeof loadAll==='function')loadAll();}
+      else{document.getElementById('pinErr').textContent='Code incorrect';_pin='';pinDots();}
+    })();
+  }
 }
 function pinPadInit(){
   const pad=document.getElementById('pinpad');let h='';
-  ['1','2','3','4','5','6','7','8','9','','0','del'].forEach(k=>{
+  ['1','2','3','4','5','6','7','8','9','ok','0','del'].forEach(k=>{
     if(k==='')h+='<button class="ghost"></button>';
-    else h+='<button onclick="pinKey(\''+k+'\')">'+(k==='del'?'⌫':k)+'</button>';
+    else h+='<button onclick="pinKey(\''+k+'\')">'+(k==='del'?'⌫':k==='ok'?'✓':k)+'</button>';
   });
   pad.innerHTML=h;
 }
 async function changeFabCode(){
   const T='00000000-0000-0000-0000-000000000001';
-  const m=await supa.from('boutique_codes').select('code').eq('tenant_id',T).eq('boutique_id','master').maybeSingle();
-  const master=(m.data&&String(m.data.code).trim())||'2412';
   const admin=prompt('Code maître (admin) pour modifier le code Fabrication :');
   if(admin===null)return;
-  if(String(admin).trim()!==master){toast('Code maître incorrect');return;}
-  const nc=prompt('Nouveau code d\'accès Fabrication (4 à 6 chiffres) :');
+  // v20.373 — le code maître est vérifié par la base (il n'est plus lisible ici)
+  let okM=false;try{const r=await supa.rpc('lbdd_code_ok',{p_id:'master',p_code:String(admin).trim()});okM=!r.error&&r.data===true;}catch(e){}
+  if(!okM){toast('Code maître incorrect');return;}
+  const nc=prompt('Nouveau code d\'accès Fabrication (6 chiffres) :');
   if(nc===null)return;
   const code=String(nc).trim();
-  if(!/^[0-9]{4,6}$/.test(code)){toast('Le code doit faire 4 à 6 chiffres');return;}
+  if(!/^[0-9]{6}$/.test(code)||/^(\d)\1+$/.test(code)||'01234567890'.indexOf(code)!==-1||'09876543210'.indexOf(code)!==-1){toast('Le code doit faire 6 chiffres, pas un code évident');return;}
   setSync('enregistrement…');
   const sel=await supa.from('boutique_codes').select('boutique_id').eq('tenant_id',T).eq('boutique_id','fabrication').maybeSingle();
   let q;
@@ -3449,6 +3460,8 @@ async function pinInit(){
   // Déverrouillage auto UNIQUEMENT si le code mémorisé est TOUJOURS valide en base.
   // → si tu changes/supprimes un code (employé parti), son appareil redemande le code = rebloqué.
   // Anti-lockout : si la base est injoignable (Supabase en pause), on garde l'accès d'un appareil déjà connu.
+  // v20.373 — code mémorisé absent de la liste (code maître, caché) : la base dit s'il est toujours bon
+  if(saved&&!_pinCodes.includes(saved)&&!_codesFail){const b=await fabCodeBoutique(saved);if(b){_codeToBoutique[saved]=b;_pinCodes.push(saved);}}
   if(saved&&(_pinCodes.includes(saved)||_codesFail)){
     let sb=null;try{sb=localStorage.getItem('fabUnlockBoutique');}catch(e){}
     applyLock(_codeToBoutique[saved]||sb);document.getElementById('pinov').classList.add('hidden');

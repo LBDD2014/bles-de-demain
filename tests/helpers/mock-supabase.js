@@ -124,6 +124,13 @@
   proto.single = function () { this.singleMode = 'single'; return this; };
   proto.maybeSingle = function () { this.singleMode = 'maybeSingle'; return this; };
 
+  // v20.373 — comme la règle codes_equipe : les lignes master / backoffice de boutique_codes ne se lisent
+  // que depuis les comptes master et backoffice
+  function compteSession() { const e = AUTH.session && AUTH.session.user ? String(AUTH.session.user.email || '') : ''; return e.split('@')[0]; }
+  function codeVisible(table, r) {
+    if (table !== 'boutique_codes' || (r.boutique_id !== 'master' && r.boutique_id !== 'backoffice')) return true;
+    const c = compteSession(); return c === 'master' || c === 'backoffice';
+  }
   // v20.289 — verrou simulé : sans session, la clé publique n'a plus accès aux tables (comme après migration 289b)
   proto._run = function () {
     if (window.__mockStrict && !AUTH.session) {
@@ -134,7 +141,7 @@
     const self = this;
 
     if (this.action === 'select') {
-      result = applyOrder(rows.filter(function (r) { return matches(r, self.filters); }), this.orders);
+      result = applyOrder(rows.filter(function (r) { return matches(r, self.filters) && codeVisible(self.table, r); }), this.orders);
       if (this.limitN != null) result = result.slice(0, this.limitN);
       if (this.rangeAB) result = result.slice(this.rangeAB[0], this.rangeAB[1] + 1);
       (this.embeds || []).forEach(function (t) {
@@ -307,6 +314,18 @@
         o.statut = 'annule'; n++;
       });
       return n;
+    },
+    // v20.373 — vérifier un code sans le lire (lbdd_code_ok / lbdd_code_boutique)
+    lbdd_code_ok: function (a) {
+      if (window.__mockStrict && !AUTH.session) return false;
+      return tableRows('boutique_codes').some(function (r) { return r.boutique_id === a.p_id && String(r.code || '').trim() !== '' && String(r.code).trim() === String(a.p_code || '').trim(); });
+    },
+    lbdd_code_boutique: function (a) {
+      if (window.__mockStrict && !AUTH.session) return null;
+      const ids = a.p_ids || [];
+      const r = tableRows('boutique_codes').filter(function (x) { return ids.indexOf(x.boutique_id) !== -1 && String(x.code || '').trim() !== '' && String(x.code).trim() === String(a.p_code || '').trim(); })
+        .sort(function (x, y) { return ids.indexOf(x.boutique_id) - ids.indexOf(y.boutique_id); })[0];
+      return r ? r.boutique_id : null;
     },
     // v20.305 — compteur de numéros de commande du jour (boutique × jour)
     next_order_num: function (a) {

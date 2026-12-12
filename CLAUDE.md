@@ -80,6 +80,16 @@ par Phil : **le code boutique devient la clé**, sans rien distribuer de nouveau
   authenticated + fonctions) ; (2) mise en ligne du front, chaque appareil retape son code une fois ;
   (3) le jour choisi, `migration-v20.289b-verrou.sql` (clé publique révoquée). Retour arrière :
   `migration-v20.289c-deverrou.sql`. Avant (3) : un code réglé pour CHAQUE site utilisé, marchés compris.
+- **v20.373 — codes vérifiés par la base (12/12/2026, `migration-v20.373-codes-verifies-par-la-base.sql`)** : le code maître = code
+  BackOffice était **écrit en clair dans l'app** (`BACKOFFICE_PIN`, replis `|| '2412'`, fichier public sur GitHub Pages) → le compte
+  BackOffice (qui voit tout) était ouvert à qui lisait le source. Désormais : **aucun code dans le source** (test spec 70) ; le cadenas
+  BackOffice = même pavé que les boutiques (`openBackOfficePin` → `authSignIn('backoffice')`) ; règle `codes_equipe` : les lignes
+  `master` / `backoffice` de `boutique_codes` ne se lisent / n'écrivent que depuis les comptes master / backoffice ; le code maître se
+  vérifie par **`lbdd_code_ok(id, code)`** (`codeServeurOk`, `askCodeOuMaitre` : Stock Pât., Prod Noël, chefs, marchés, Metro,
+  garde-fou « Changer ») et Fabrication par **`lbdd_code_boutique(code, ids)`** (`fabCodeBoutique`, 6 points, touche ✓ pour un code à
+  4 chiffres) ; 0,5 s d'attente sur un mauvais code ; refusées à la clé publique dès le verrou. **BackOffice → Codes** : ligne 🔒 BackOffice,
+  nouveau code = **6 chiffres**, ni évident (000000, 123456, 121212…) ni déjà pris (`codeTropFaible`). Phil passe tous les codes à
+  6 chiffres après la mise en ligne, **jamais l'ancien code maître** (public pour toujours dans l'historique GitHub).
 - Tests : `tests/specs/43-connexion-equipe.spec.mjs` ; le faux Supabase simule auth, les fonctions
   `pro_page_*` et le verrou (`preparePage(ctx, { strict: true })`).
 

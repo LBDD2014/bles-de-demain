@@ -12,8 +12,8 @@ function db() {
   d.boutique_codes = [
     { tenant_id: T, boutique_id: 'veigne', code: '1111' },
     { tenant_id: T, boutique_id: 'tours', code: '4444' },
-    { tenant_id: T, boutique_id: 'master', code: '2412' },
-    { tenant_id: T, boutique_id: 'backoffice', code: '2412' },
+    { tenant_id: T, boutique_id: 'master', code: '908172' },
+    { tenant_id: T, boutique_id: 'backoffice', code: '908172' },
   ];
   d.special_orders = [
     { id: 't1', tenant_id: T, origin_shop: 'tours', production_shop: 'tours', customer_name: 'M. Tours', customer_phone: '0600000000', paiement: 'non_regle', pickup_date: TEST_TODAY, pickup_time: '10:00', status: 'confirmee', notes: null },
@@ -57,7 +57,7 @@ export const tests = [
       await page.waitForFunction(() => currentBoutique === 'veigne', null, { timeout: 5000 });
       await page.evaluate(() => { changerBoutique(); });
       await page.waitForSelector('#code-overlay', { state: 'visible' });
-      await taper(page, '2412');
+      await taper(page, '908172');
       await page.waitForFunction(() => currentBoutique === null, null, { timeout: 5000 });
       await page.close();
     },
