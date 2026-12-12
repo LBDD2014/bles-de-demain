@@ -394,7 +394,12 @@ Vue globale des bons = Livraisons → « Registre des lots » avec Site = Tous l
 sur iPad on choisit photo / photothèque / fichier ; **PDF accepté** pour bon, facture et perte (ouvert en lien 📷 / 🧾) ;
 la lecture automatique (IA) reste réservée aux photos. **v20.297** : une pièce jointe refusée par le stockage ne bloque
 plus la saisie (confirmation « enregistrer sans la pièce jointe ») ; `migration-v20.297-storage-bons-bio-pdf.sql` ajoute
-les règles Storage pour les PDF dans `bons-bio` (la règle d'origine, créée dans le tableau de bord, n'accepte que les images). Requête de diagnostic `sql/17_bilan_ce_qui_manque_par_site.sql`
+les règles Storage pour les PDF dans `bons-bio` (la règle d'origine, créée dans le tableau de bord, n'accepte que les images).
+**v20.372b (12/12/2026, `migration-v20.372b-bons-bio-photos.sql`, lancée par Phil le 12/12)** : depuis la connexion équipe (25/10), les
+tablettes ont une session « authenticated » et la règle des photos ne valait que pour la clé publique (anon) → **plus aucune photo de bon
+enregistrée du 25/10 au 12/12** (186 livraisons, 0 photo ; 186 / 202 avant). Règles « bons-bio equipe envoi / lecture » pour authenticated,
+tout le dossier. Les livraisons de cette période restent sans photo (bons papier à garder pour BV). **Règle** : toute règle Storage ou RLS
+nouvelle vaut pour `authenticated` (les tablettes), pas seulement pour `anon`. Requête de diagnostic `sql/17_bilan_ce_qui_manque_par_site.sql`
 (lecture seule) : même calcul que le Bilan, à aujourd'hui, une ligne par farine × site. Chez le GAEC des Mimosas,
 « farine de blé type bise » = **Blés de pop** (`ing_bp`), pas le T80 Bio Bise.
 **v20.298 — « 🌾 Conso farine bio »** (carte sous le Bilan) : par site, **par mois ou par semaine** (du lundi), une
