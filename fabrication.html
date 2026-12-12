@@ -743,7 +743,7 @@ async function loadAll(){
     supa.from('fab_planning_lignes').select('nom,section,ordre,id').eq('actif',true).eq('site','local').order('ordre').order('id') // v20.215 — ordre du planning pour les Recettes
   ]);
   if(f.error||i.error||p.error){setSync('⚠️ erreur');toast('Erreur de connexion Supabase');console.error(f.error||i.error||p.error);return;}
-  fournisseurs=f.data||[];ingredients=i.data||[];produits=p.data||[];
+  fournisseurs=f.data||[];ingredients=(i.data||[]).filter(x=>!x.fiches_seul);produits=p.data||[]; // v20.374 — matières créées dans les fiches techniques : pas dans Fabrication
   buildRecPlanMap(pl.error?[]:(pl.data||[]));
   await loadRecettesMap();
   setSync('🟢 connecté');

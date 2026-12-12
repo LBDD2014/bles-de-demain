@@ -790,6 +790,28 @@ son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, cal
 en compte (N) »** (`mecToutMettreEnCompte`, confirmation, une seule écriture `in('id', …)`, signée `backoffice`) ; « ✕ Tous les pros » revient.
 Le filtre site × état s'applique aussi au pro choisi.
 
+## 📒 Fiches techniques (v20.374, 12/12/2026, maquette `fiches-techniques-mockup.html`, migration `migration-v20.374-fiches-techniques.sql`)
+
+Objectif long terme de Phil : « l'app comme Otami / ChefsTouch / Kooklin » (achats, factures, marges, fiches, HACCP), par société.
+**Étape 1 (en ligne) : matières + recettes de base, SANS prix.** Page à part **`fiches.html`** (BackOffice → 📒 Fiches), réservée aux
+comptes **backoffice / master** (même session que l'app ; sinon code demandé). **Option A validée** : les fiches ont leurs propres recettes,
+**Fabrication et le bilan bio ne bougent pas**.
+- **Matières** = `fab_ingredients` (partagées) + `allergenes text[]` (`null` = pas renseigné, `[]` = vérifié sans), `rendement_pct`, `fiches_seul`
+  (créée depuis les fiches → **Fabrication ne l'affiche pas**, filtre au chargement). Les 14 allergènes INCO ; suggestions 💡 d'après le nom
+  (`matSuggest`, à vérifier). Nom / catégorie / unité d'une matière de Fabrication ne se changent que dans Fabrication.
+- **Recettes** `ft_recettes` / `ft_lignes` (id text) : référence = `site null` ; **version d'une boutique** = copie avec `site` + `parent_id`
+  (✏️ Adapter pour X / ↩️ Revenir à la référence / ⬆️ Cette version devient la référence). « Je regarde : » = la recette que la boutique utilise
+  (`effective`). Une ligne = matière **ou** sous-recette ; allergènes calculés en remontant les sous-recettes (`recAllergenes`) ; « Pour faire N » recalcule.
+  Les **51 recettes actives de Fabrication copiées** comme références (`fab_<id>`, `fab_recette_id`) ; badge **« ≠ Fabrication »** si la recette
+  d'atelier et la fiche divergent (`ecartFab`).
+- **Import / export Excel** : feuilles Matières (Nom · Catégorie · Unité · Rendement % · Allergènes) et Recettes (une ligne par ingrédient,
+  colonne Boutique vide = référence) ; **aperçu avant écriture** (`impAnalyse`), même nom = recette remplacée ; modèle à télécharger.
+- **Sociétés** `ft_sites` (hypothèse du 12/12, à confirmer par Phil) : société 1 = Veigné, Le Local, St-Avertin, marchés, livreur ; société 2 = Tours Grand Marché.
+  La Scellerie (4ᵉ boutique, mars 2027) sera ajoutée. **Droits** : tables `ft_*` fermées à la clé publique ; lecture comptes connectés ; écriture backoffice / master.
+- **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (3) produits finis reliés aux fiches
+  de l'app + étiquette allergènes Brother ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
+- Test : spec 71.
+
 ## Workflow déploiement
 
 1. Modif faite dans Claude Code → diff revu → validé

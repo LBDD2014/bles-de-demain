@@ -3045,7 +3045,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.373';
+const APP_VERSION  = 'v20.374';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3294,6 +3294,7 @@ const NAV_ITEMS = {
     { id: 'valorisation', lbl: 'Valo.' },
     { id: 'pieces_boutiques', lbl: 'Pièces' },   // v20.344 — commandé / vendu par boutique et par produit (Phil seul)
     { id: 'mec_admin', lbl: '💶 Pros' },   // v20.352 — mises en compte pros du mois (rattrapage caisse)
+    { id: 'fiches_admin', lbl: '📒 Fiches' },   // v20.374 — fiches techniques (page fiches.html)
     { id: 'equipe', lbl: 'Équipe' },   // v20.199 — dotations vêtements de travail
     { id: 'pros', lbl: 'Pros' },
     { id: 'fetes_admin', lbl: 'Fêtes' }, // v20.222 — onglet éphémère (Noël, Galettes…)
@@ -4626,6 +4627,14 @@ renderPiecesBoutiques();
 } else if (v === 'mec_admin') {   // v20.352
 await loadMisesEnCompte();
 renderMisesEnCompte();
+} else if (v === 'fiches_admin') {   // v20.374 — fiches techniques : page à part, même session
+document.getElementById('main-content').innerHTML = '<div class="card" style="padding:18px;max-width:640px">'
+  + '<h3 style="margin:0 0 8px">📒 Fiches techniques</h3>'
+  + '<p style="margin:0 0 6px">Matières (allergènes, rendement) et recettes de base : boulangerie, pâtisserie, traiteur. '
+  + 'Chaque boutique peut avoir sa version d\'une recette sans toucher aux autres.</p>'
+  + '<p style="margin:0 0 14px;font-size:13px;color:var(--grey-light)">Les recettes de Fabrication y ont été copiées : '
+  + 'Fabrication et le bilan bio ne changent pas. Pas encore de prix (après le verrou).</p>'
+  + '<button class="btn btn-gold" style="font-size:16px;padding:12px 18px" onclick="window.location.href=\'fiches.html\'">Ouvrir les fiches techniques →</button></div>';
 } else if (v === 'pros') {
 // v21.0 — Pros : CRUD client professionnel
 await loadAdminPros();
