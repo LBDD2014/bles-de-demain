@@ -818,6 +818,17 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   nombre → `printLabels` (USB Brother / fenêtre, style `TICKET_PRINT_CSS_FT`) ; **impression bloquée si une matière n'a pas ses allergènes** ;
   **📄 Affiche A4** produits vendus par la boutique × 14 allergènes (`FTC.afficheHtml`, « * » = fiche incomplète). Lecture des fiches = tablette connectée.
   Test : spec 72.
+- **Étape 4 (partie clients) — v20.376 (12/12, `migration-v20.376-fournisseur-clients.sql`)** : BackOffice → **🤝 Clients** = relevé mensuel de ce que
+  la société 1 (Local, Veigné) livre à **Tours Grand Marché** (Phil : les 3 flux, relevé + export, prix à la main, au mois). Flux : réassorts de Tours dont la
+  fiche dit `local` / `veigne` pour Tours, **quantité livrée cochée** (`livre_at`, `qty_livree`, × pièces `pbMult`, rattachés à la fiche vendue `pbVenteKey`),
+  envoyés non cochés = signalés, **pas comptés** ; spéciales de Tours (non annulées) dont la ligne se fait au Local / à Veigné (`getItemProductionShop`).
+  Prix : **✋ prix « entre nous » à la main** (`ic_prix`, TTC remise comprise, pas de remise en plus) > **🧾 prix de la commande** > prix de vente de la fiche
+  (à la pièce) ; sinon ligne orange « sans prix » avec case. `ic_familles` : **remise % et TVA % par famille** (catégorie ; `speciales_sans_fiche`), « Même remise
+  partout » avec aperçu avant / après. Affichage TTC / HT (`ic_clients.base`). Lignes ajoutées à la main (sur la tablette jusqu'à la validation).
+  **✓ Valider le relevé** = lignes + totaux figés dans `ic_releves` (un par client × mois ; un changement de remise ne le touche plus) ; ↩️ Rouvrir.
+  📄 Relevé A4 (« ce document n'est pas une facture », TVA par taux) et ⬇️ Excel. **Pas de numéro de facture** (à reporter dans l'outil de facturation,
+  choix Kolecto / Henrri avec la comptable). Tables `ic_*` : lecture ET écriture backoffice / master seulement. Fonctions `icLoad`, `icCompute`, `icTotaux`,
+  `renderIc`, `icValider`, `icPrintA4`, `icExcel`. Test : spec 73. Reste de l'étape 4 : factures fournisseurs (prix d'achat) **après le verrou**.
 - **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 

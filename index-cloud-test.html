@@ -3046,7 +3046,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.375';
+const APP_VERSION  = 'v20.376';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3296,6 +3296,7 @@ const NAV_ITEMS = {
     { id: 'pieces_boutiques', lbl: 'Pièces' },   // v20.344 — commandé / vendu par boutique et par produit (Phil seul)
     { id: 'mec_admin', lbl: '💶 Pros' },   // v20.352 — mises en compte pros du mois (rattrapage caisse)
     { id: 'fiches_admin', lbl: '📒 Fiches' },   // v20.374 — fiches techniques (page fiches.html)
+    { id: 'clients_admin', lbl: '🤝 Clients' },   // v20.376 — relevé mensuel société 1 → Tours (remises par famille)
     { id: 'equipe', lbl: 'Équipe' },   // v20.199 — dotations vêtements de travail
     { id: 'pros', lbl: 'Pros' },
     { id: 'fetes_admin', lbl: 'Fêtes' }, // v20.222 — onglet éphémère (Noël, Galettes…)
@@ -4628,6 +4629,9 @@ renderPiecesBoutiques();
 } else if (v === 'mec_admin') {   // v20.352
 await loadMisesEnCompte();
 renderMisesEnCompte();
+} else if (v === 'clients_admin') {   // v20.376
+await icLoad();
+renderIc();
 } else if (v === 'fiches_admin') {   // v20.374 — fiches techniques : page à part, même session
 document.getElementById('main-content').innerHTML = '<div class="card" style="padding:18px;max-width:640px">'
   + '<h3 style="margin:0 0 8px">📒 Fiches techniques</h3>'
@@ -17888,6 +17892,265 @@ async function loadPiecesBoutiques() {
   const previs = {}; ((pv && pv.data) || []).forEach(function(r) { previs[r.boutique_id + '|' + r.product_id + '|' + r.service_date] = Number(r.qty) || 0; });
   pbData = { reappros: ra.data || [], sales: sa.data || [], vps: vps, previs: previs, erreur: (ra.error || sa.error) ? (ra.error || sa.error).message : null };
 }
+// ---------- v20.376 — 🤝 Fournisseur & clients : relevé mensuel société 1 → Tours ----------
+// Phil (12/12) : remise % par famille sur le prix de vente TTC ; base TTC ou HT ; « même remise partout » ; un relevé validé
+// garde ses prix (lignes figées dans ic_releves). Flux : réassorts du Local → Tours, pâtisserie Veigné → Tours (supply de la fiche
+// pour Tours), commandes spéciales de Tours fabriquées au Local ou à Veigné. Quantité = LIVRÉE (cochée par le livreur), en pièces
+// (pbMult). Prix : prix « entre nous » tapé à la main (remise comprise) > prix de la commande (spéciales) > prix de vente de la fiche
+// vendue de même nom (à la pièce). Sans prix → ligne orange. Données réservées au BackOffice (RLS ic_*). Pas de numéro de facture.
+const IC_FLUX = [['local', '🚚 Réassorts du Local'], ['veigne', '🍰 Pâtisserie de Veigné'], ['speciales', '⭐ Commandes spéciales faites ailleurs']];
+const IC_SANS_FICHE = 'speciales_sans_fiche';
+let icYM = null, icClient = 'tours', icData = null;
+function icFamLbl(f) { return f === IC_SANS_FICHE ? 'Spéciales sans fiche (carte, hors carte)' : (CAT_LABELS[f] || f || 'Autre'); }
+function icR2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function icEur(n) { return (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+function icMoisBornes(ym) { const ld = new Date(ym + '-01T12:00'); ld.setMonth(ld.getMonth() + 1); ld.setDate(0); return [ym + '-01', ym + '-' + String(ld.getDate()).padStart(2, '0')]; }
+async function icLoad() {
+  if (!icYM) icYM = todayISO().slice(0, 7);
+  if (!adminProducts || !adminProducts.length) { try { await loadAdminProducts(); } catch (e) {} }
+  const b = icMoisBornes(icYM), cl = icClient;
+  const all = function(build) { return oublisFetchAll(build); };
+  const r = await Promise.all([
+    supa.from('ic_clients').select('*'),
+    supa.from('ic_familles').select('*').eq('client_id', cl),
+    supa.from('ic_prix').select('*').eq('client_id', cl),
+    supa.from('ic_releves').select('*').eq('client_id', cl).eq('mois', icYM),
+    all(function(a, z) { return supa.from('reappros').select('id,boutique_id,product_id,service_date,commander,qty_livree,livre_at,sent_at').eq('tenant_id', TENANT_ID).eq('boutique_id', 'tours').not('sent_at', 'is', null).gte('service_date', b[0]).lte('service_date', b[1]).range(a, z); }),
+    supa.from('veigne_pat_stock').select('product_id,stock_unit,unit_pieces').eq('tenant_id', TENANT_ID),
+    all(function(a, z) { return supa.from('special_orders').select('id,origin_shop,production_shop,pickup_date,status,customer_name,num_jour').eq('tenant_id', TENANT_ID).eq('origin_shop', 'tours').gte('pickup_date', b[0]).lte('pickup_date', b[1]).range(a, z); })
+  ]);
+  const err = r.slice(0, 4).find(function(x) { return x.error; });
+  if (err) { icData = { erreur: err.error }; return; }
+  const orders = (r[6].data || []).filter(function(o) { return o.status !== 'annulee' && o.status !== 'brouillon'; });
+  let items = [];
+  if (orders.length) {
+    const ids = orders.map(function(o) { return o.id; });
+    for (let i = 0; i < ids.length; i += 150) {
+      const q = await supa.from('special_order_items').select('*').in('order_id', ids.slice(i, i + 150));
+      items = items.concat(q.data || []);
+    }
+  }
+  const vps = {}; ((r[5] && r[5].data) || []).forEach(function(x) { vps[x.product_id] = x; });
+  const fam = {}; (r[1].data || []).forEach(function(x) { fam[x.famille] = x; });
+  const prix = {}; (r[2].data || []).forEach(function(x) { prix[x.product_id] = Number(x.prix); });
+  let ajouts = []; try { ajouts = JSON.parse(localStorage.getItem('lbdd_ic_ajouts_' + cl + '_' + icYM) || '[]'); } catch (e) {}
+  icData = { clients: r[0].data || [], fam: fam, prix: prix, releve: (r[3].data || [])[0] || null, reappros: r[4].data || [], vps: vps,
+    orders: orders, items: items, ajouts: ajouts };
+}
+function icClientRow() { return (icData.clients || []).find(function(c) { return c.id === icClient; }) || { id: icClient, nom: icClient, base: 'ttc' }; }
+function icFam(f) { const x = icData.fam[f]; return { remise: x ? Number(x.remise_pct) || 0 : 0, tva: x ? Number(x.tva_pct) : 5.5 }; }
+// lignes du relevé calculé : regroupées par flux × produit × prix
+function icCompute(remiseForcee) {
+  const all = pbProduits(); const byId = {}; all.forEach(function(p) { byId[p.id] = p; });
+  const lignes = {}, nonCoches = [];
+  const add = function(flux, pid, nom, famille, qte, base, source) {
+    if (!(qte > 0)) return;
+    const k = flux + '|' + pid + '|' + (base == null ? '' : base) + '|' + source;
+    const l = lignes[k] = lignes[k] || { flux: flux, pid: pid, nom: nom, famille: famille, qte: 0, base: base, source: source };
+    l.qte += qte;
+  };
+  icData.reappros.forEach(function(r) {
+    const p = byId[r.product_id]; if (!p) return;
+    const src = (p.supply_by_boutique || {}).tours; if (src !== 'local' && src !== 'veigne') return;
+    const mult = pbMult(p, icData.vps);
+    const n = parseQty(r.commander);
+    if (!r.livre_at) { if (n > 0) nonCoches.push({ date: r.service_date, nom: p.name, qte: n * mult, flux: src }); return; }
+    const liv = (r.qty_livree != null && r.qty_livree !== '') ? parseQty(r.qty_livree) : n;
+    const vk = pbVenteKey(r.product_id), v = byId[vk] || p;
+    const man = icData.prix[r.product_id] != null ? icData.prix[r.product_id] : icData.prix[vk];
+    if (man != null) add(src, vk, v.name, v.category, liv * mult, man, 'main');
+    else add(src, vk, v.name, v.category, liv * mult, (v.prix_vente != null && (v.prix_vente_unite || 'piece') === 'piece') ? Number(v.prix_vente) : null, 'fiche');
+  });
+  const ordById = {}; icData.orders.forEach(function(o) { ordById[o.id] = o; });
+  icData.items.forEach(function(it) {
+    const o = ordById[it.order_id]; if (!o) return;
+    const ps = getItemProductionShop(it, o); if (ps !== 'local' && ps !== 'veigne') return;
+    const p = it.product_id ? byId[it.product_id] : null;
+    const nom = specialItemName(it, it.product_name_custom || 'ligne libre');
+    const famille = p ? p.category : IC_SANS_FICHE;
+    const pid = it.product_id || ('libre:' + FTC.norm(nom));
+    const qte = Number(it.qty) || 0;
+    if (it.unit_price != null && it.unit_price !== '') add('speciales', pid, nom, famille, qte, Number(it.unit_price), 'commande');
+    else if (p && icData.prix[p.id] != null) add('speciales', pid, nom, famille, qte, icData.prix[p.id], 'main');
+    else add('speciales', pid, nom, famille, qte, (p && p.prix_vente != null && (p.prix_vente_unite || 'piece') === 'piece') ? Number(p.prix_vente) : null, 'fiche');
+  });
+  const out = Object.keys(lignes).map(function(k) {
+    const l = lignes[k], f = icFam(l.famille), remise = l.source === 'main' ? 0 : (remiseForcee != null ? remiseForcee : f.remise);
+    l.remise = remise; l.tva = f.tva;
+    l.net = l.base == null ? null : (l.source === 'main' ? l.base : icR2(l.base * (1 - remise / 100)));
+    l.ttc = l.net == null ? 0 : icR2(l.qte * l.net);
+    l.ht = icR2(l.ttc / (1 + l.tva / 100));
+    return l;
+  }).sort(function(a, b) { return IC_FLUX.findIndex(function(x) { return x[0] === a.flux; }) - IC_FLUX.findIndex(function(x) { return x[0] === b.flux; })
+    || icFamLbl(a.famille).localeCompare(icFamLbl(b.famille)) || a.nom.localeCompare(b.nom); });
+  return { lignes: out, nonCoches: nonCoches };
+}
+function icTotaux(lignes, ajouts) {
+  const t = { ttc: 0, ht: 0, tvaParTaux: {}, manque: 0 };
+  lignes.forEach(function(l) { if (l.net == null) { t.manque++; return; } t.ttc += l.ttc; t.ht += l.ht; t.tvaParTaux[l.tva] = (t.tvaParTaux[l.tva] || 0) + (l.ttc - l.ht); });
+  (ajouts || []).forEach(function(a) { const ttc = Number(a.ttc) || 0, tva = Number(a.tva) || 5.5, ht = icR2(ttc / (1 + tva / 100)); t.ttc += ttc; t.ht += ht; t.tvaParTaux[tva] = (t.tvaParTaux[tva] || 0) + (ttc - ht); });
+  t.ttc = icR2(t.ttc); t.ht = icR2(t.ht); t.tva = icR2(t.ttc - t.ht);
+  return t;
+}
+function icChangeMonth(d) { const y = +icYM.slice(0, 4), m = +icYM.slice(5, 7); const x = new Date(y, m - 1 + d, 1); icYM = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); icData = null; setVue('clients_admin'); }
+function renderIc() {
+  const mc = document.getElementById('main-content');
+  if (!icData || icData.erreur) {
+    const e = icData && icData.erreur;
+    mc.innerHTML = '<div class="card" style="margin:12px;padding:14px">' + (e && /does not exist|42P01/.test((e.message || '') + (e.code || '')) ? 'Le fichier SQL v20.376 (fournisseur &amp; clients) n\'est pas encore lancé.'
+      : 'Lecture impossible' + (e ? ' : ' + escapeHtml(e.message || '') : '') + '. Ces données sont réservées au BackOffice.') + '</div>';
+    return;
+  }
+  const cl = icClientRow(), base = cl.base === 'ht' ? 'ht' : 'ttc', fige = icData.releve;
+  const R = fige ? { lignes: fige.lignes || [], nonCoches: [] } : icCompute();
+  const ajouts = fige ? (fige.ajouts || []) : icData.ajouts;
+  const T = icTotaux(R.lignes, ajouts);
+  const pu = function(v, tva) { return v == null ? '—' : icEur(base === 'ht' ? v / (1 + tva / 100) : v); };
+  let h = '<div class="date-bar"><button class="date-nav" onclick="icChangeMonth(-1)">←</button><div class="date-title">🤝 ' + escapeHtml(cl.nom) + ' · <strong style="text-transform:capitalize">' + escapeHtml(pbMoisLbl(icYM)) + '</strong>'
+    + '<div class="date-sub">Relevé de ce que la société 1 livre (Local, Veigné) · ' + (fige ? '<b style="color:var(--green)">validé le ' + escapeHtml(new Date(fige.valide_le).toLocaleDateString('fr-FR')) + ', prix figés</b>' : 'calculé en direct, pas encore validé') + '</div></div>'
+    + '<button class="date-nav" onclick="icChangeMonth(1)">→</button></div>';
+  h += '<div style="padding:0 12px">';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+    + ['ht', 'tva', 'ttc'].map(function(k) { return '<div class="card" style="flex:1;min-width:120px;padding:10px 12px;margin:0"><div style="font-size:12px;color:var(--grey-light)">' + { ht: 'Total HT', tva: 'TVA', ttc: 'Total TTC' }[k] + '</div><div style="font-size:20px;font-weight:700">' + icEur(T[k]) + '</div></div>'; }).join('')
+    + (T.manque ? '<div class="card" style="flex:1;min-width:120px;padding:10px 12px;margin:0;background:#FFF1D6"><div style="font-size:12px;color:#8A5A00">Sans prix</div><div style="font-size:20px;font-weight:700;color:var(--orange)">' + T.manque + ' ligne' + (T.manque > 1 ? 's' : '') + '</div></div>' : '')
+    + '</div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
+    + '<span style="font-size:13px">Prix affichés :</span><button class="tour-btn' + (base === 'ttc' ? ' active' : '') + '" onclick="icSetBase(\'ttc\')">TTC</button><button class="tour-btn' + (base === 'ht' ? ' active' : '') + '" onclick="icSetBase(\'ht\')">HT</button>'
+    + '<span style="flex:1"></span><button class="btn-gold-sm" onclick="icPrintA4()">📄 Relevé A4</button><button class="btn-gold-sm" onclick="icExcel()">⬇️ Excel</button>'
+    + (fige ? '<button class="btn-grey" style="padding:6px 12px" onclick="icRouvrir()">↩️ Rouvrir</button>' : '<button class="btn-gold" style="padding:8px 14px" onclick="icValider()">✓ Valider le relevé</button>') + '</div>';
+  if (!fige) {
+    const fams = {}; R.lignes.forEach(function(l) { fams[l.famille] = 1; }); Object.keys(icData.fam).forEach(function(f) { fams[f] = 1; });
+    h += '<details class="card" style="padding:10px 12px"' + (Object.keys(icData.fam).length ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700">% Remises et TVA par famille</summary>'
+      + '<div class="pro-form-hint" style="margin:6px 0">Remise appliquée au prix de vente de la fiche (ou au prix de la commande pour les spéciales). Au HT ou au TTC, le montant net est le même : la remise et la TVA se calculent sur le même prix.</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th style="text-align:left">Famille</th><th>Remise %</th><th>TVA %</th></tr>'
+      + Object.keys(fams).sort(function(a, b) { return icFamLbl(a).localeCompare(icFamLbl(b)); }).map(function(f) {
+        const x = icFam(f);
+        return '<tr><td>' + escapeHtml(icFamLbl(f)) + '</td><td style="text-align:center"><input class="pro-input" style="width:80px;text-align:right" inputmode="decimal" value="' + String(x.remise).replace('.', ',') + '" onchange="icSetFam(\'' + escapeHtml(f) + '\',\'remise_pct\',this.value)"></td>'
+          + '<td style="text-align:center"><select class="pro-input" style="width:90px" onchange="icSetFam(\'' + escapeHtml(f) + '\',\'tva_pct\',this.value)">' + [5.5, 10, 20].map(function(t) { return '<option value="' + t + '"' + (Number(x.tva) === t ? ' selected' : '') + '>' + String(t).replace('.', ',') + ' %</option>'; }).join('') + '</select></td></tr>';
+      }).join('') + '</table>'
+      + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #eee"><span>Même remise partout :</span><input id="ic-partout" class="pro-input" style="width:80px;text-align:right" inputmode="decimal" placeholder="%" oninput="icApercuPartout()">'
+      + '<span id="ic-apercu" style="font-size:13px"></span></div></details>';
+  }
+  IC_FLUX.forEach(function(fx) {
+    const ls = R.lignes.filter(function(l) { return l.flux === fx[0]; }); if (!ls.length) return;
+    const tf = icTotaux(ls, []);
+    h += '<div class="card" style="padding:10px 12px"><div style="display:flex;font-weight:700;margin-bottom:6px"><span style="flex:1">' + fx[1] + '</span><span>' + icEur(base === 'ht' ? tf.ht : tf.ttc) + ' ' + base.toUpperCase() + '</span></div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><tr style="color:var(--grey-light);font-size:12px"><th style="text-align:left">Produit</th><th style="text-align:right">Qté</th><th style="text-align:right">Prix</th><th style="text-align:right">Remise</th><th style="text-align:right">Net</th><th style="text-align:right">Total</th></tr>';
+    let fam = null;
+    ls.forEach(function(l) {
+      if (l.famille !== fam) { fam = l.famille; h += '<tr><td colspan="6" style="padding-top:6px;font-size:12px;color:var(--brown-mid);font-weight:700">' + escapeHtml(icFamLbl(fam)) + '</td></tr>'; }
+      const libre = String(l.pid).indexOf('libre:') === 0;
+      const prixCell = l.base == null
+        ? (fige || libre ? '<span style="color:var(--orange)">sans prix</span>' : '<input class="pro-input" style="width:80px;text-align:right;border-color:var(--orange)" inputmode="decimal" placeholder="€ TTC" onchange="icSetPrix(\'' + escapeHtml(l.pid) + '\',this.value)">')
+        : pu(l.base, l.tva) + (l.source === 'main' ? ' <span title="prix entre nous, tapé à la main" style="cursor:pointer" onclick="' + (fige ? '' : 'icSetPrix(\'' + escapeHtml(l.pid) + '\',prompt(\'Prix TTC entre nous (vide = retirer)\',\'' + l.base + '\'))') + '">✋</span>' : (l.source === 'commande' ? ' <span title="prix de la commande">🧾</span>' : ''));
+      h += '<tr style="border-top:1px solid #f1ead8' + (l.base == null ? ';background:#FFF7E8' : '') + '"><td>' + escapeHtml(l.nom) + '</td><td style="text-align:right">' + String(icR2(l.qte)).replace('.', ',') + '</td><td style="text-align:right;white-space:nowrap">' + prixCell + '</td>'
+        + '<td style="text-align:right">' + (l.source === 'main' ? '—' : String(l.remise).replace('.', ',') + ' %') + '</td><td style="text-align:right">' + pu(l.net, l.tva) + '</td><td style="text-align:right;font-weight:700">' + (l.net == null ? '—' : icEur(base === 'ht' ? l.ht : l.ttc)) + '</td></tr>';
+    });
+    h += '</table></div>';
+  });
+  if (!R.lignes.length) h += '<div class="card" style="padding:14px;color:var(--grey-light)">Rien de livré à ' + escapeHtml(cl.nom) + ' ce mois-ci.</div>';
+  // ajouts à la main
+  h += '<div class="card" style="padding:10px 12px"><div style="font-weight:700;margin-bottom:6px">✍️ Lignes ajoutées à la main</div>'
+    + (ajouts.length ? ajouts.map(function(a, i) { return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #f1ead8"><span style="flex:1">' + escapeHtml(a.libelle) + '</span><span>' + icEur(a.ttc) + ' TTC · TVA ' + String(a.tva).replace('.', ',') + ' %</span>' + (fige ? '' : '<button class="btn-grey" style="padding:2px 8px" onclick="icAjoutSuppr(' + i + ')">✕</button>') + '</div>'; }).join('') : '<div style="font-size:13px;color:var(--grey-light)">Aucune.</div>')
+    + (fige ? '' : '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="ic-aj-l" class="pro-input" style="flex:1;min-width:160px" placeholder="Libellé (ex. bûches du 24/12 hors carte)"><input id="ic-aj-m" class="pro-input" style="width:100px" inputmode="decimal" placeholder="€ TTC">'
+      + '<select id="ic-aj-t" class="pro-input" style="width:90px"><option value="5.5">5,5 %</option><option value="10">10 %</option><option value="20">20 %</option></select><button class="btn-gold-sm" onclick="icAjout()">+ Ajouter</button></div>') + '</div>';
+  if (R.nonCoches.length) h += '<details class="card" style="padding:10px 12px;background:#FFF7E8"><summary style="cursor:pointer">⚠️ ' + R.nonCoches.length + ' réassort(s) envoyé(s) mais pas cochés livrés : <b>pas comptés</b></summary>'
+    + R.nonCoches.map(function(n) { return '<div style="font-size:13px;padding:2px 0">' + escapeHtml(n.date) + ' · ' + escapeHtml(n.nom) + ' · ' + String(icR2(n.qte)).replace('.', ',') + ' (' + (n.flux === 'local' ? 'Local' : 'Veigné') + ')</div>'; }).join('')
+    + '<div class="pro-form-hint">S\'ils ont bien été livrés : le livreur (ou toi dans la Tournée) les coche, puis reviens ici.</div></details>';
+  h += '</div>';
+  mc.innerHTML = h;
+}
+async function icSetBase(b) { const r = await supa.from('ic_clients').update({ base: b }).eq('id', icClient); if (r.error) { showToast('Pas enregistré', 'error'); return; } icClientRow().base = b; renderIc(); }
+async function icSetFam(f, champ, val) {
+  const n = parseFloat(String(val).replace(',', '.')); if (!isFinite(n) || n < 0 || n >= 100) { showToast('Valeur entre 0 et 99', 'error'); renderIc(); return; }
+  const cur = icFam(f); const row = { client_id: icClient, famille: f, remise_pct: cur.remise, tva_pct: cur.tva }; row[champ] = n;
+  const r = await supa.from('ic_familles').upsert(row, { onConflict: 'client_id,famille' });
+  if (r.error) { showToast('Pas enregistré : ' + (r.error.message || ''), 'error'); return; }
+  icData.fam[f] = row; renderIc();
+}
+function icApercuPartout() {
+  const el = document.getElementById('ic-partout'), out = document.getElementById('ic-apercu'); if (!el || !out) return;
+  const n = parseFloat(String(el.value).replace(',', '.'));
+  if (!isFinite(n) || n < 0 || n >= 100) { out.innerHTML = ''; return; }
+  const avant = icTotaux(icCompute().lignes, icData.ajouts), apres = icTotaux(icCompute(n).lignes, icData.ajouts);
+  out.innerHTML = '<span style="background:#FFF1D6;padding:4px 8px;border-radius:6px">TTC ' + icEur(avant.ttc) + ' → <b>' + icEur(apres.ttc) + '</b></span> <button class="btn-gold-sm" onclick="icAppliquerPartout(' + n + ')">Appliquer ' + String(n).replace('.', ',') + ' % partout</button>';
+}
+async function icAppliquerPartout(n) {
+  const fams = {}; icCompute().lignes.forEach(function(l) { fams[l.famille] = 1; }); Object.keys(icData.fam).forEach(function(f) { fams[f] = 1; });
+  const rows = Object.keys(fams).map(function(f) { return { client_id: icClient, famille: f, remise_pct: n, tva_pct: icFam(f).tva }; });
+  const r = await supa.from('ic_familles').upsert(rows, { onConflict: 'client_id,famille' });
+  if (r.error) { showToast('Pas enregistré', 'error'); return; }
+  rows.forEach(function(x) { icData.fam[x.famille] = x; }); showToast(String(n).replace('.', ',') + ' % appliqué à ' + rows.length + ' familles'); renderIc();
+}
+async function icSetPrix(pid, val) {
+  if (val === null) return;
+  const v = String(val).trim(), n = parseFloat(v.replace(',', '.'));
+  let r;
+  if (!v) r = await supa.from('ic_prix').delete().eq('client_id', icClient).eq('product_id', pid);
+  else if (!isFinite(n) || n < 0) { showToast('Prix invalide', 'error'); return; }
+  else r = await supa.from('ic_prix').upsert({ client_id: icClient, product_id: pid, prix: n, maj_le: new Date().toISOString() }, { onConflict: 'client_id,product_id' });
+  if (r.error) { showToast('Pas enregistré', 'error'); return; }
+  if (!v) delete icData.prix[pid]; else icData.prix[pid] = n;
+  renderIc();
+}
+function icAjoutsSave() { try { localStorage.setItem('lbdd_ic_ajouts_' + icClient + '_' + icYM, JSON.stringify(icData.ajouts)); } catch (e) {} }
+function icAjout() {
+  const l = document.getElementById('ic-aj-l').value.trim(), m = parseFloat(String(document.getElementById('ic-aj-m').value).replace(',', '.')), t = parseFloat(document.getElementById('ic-aj-t').value);
+  if (!l || !isFinite(m)) { showToast('Libellé et montant', 'error'); return; }
+  icData.ajouts.push({ libelle: l, ttc: icR2(m), tva: t }); icAjoutsSave(); renderIc();
+}
+function icAjoutSuppr(i) { icData.ajouts.splice(i, 1); icAjoutsSave(); renderIc(); }
+async function icValider() {
+  const R = icCompute(), T = icTotaux(R.lignes, icData.ajouts);
+  if (T.manque && !confirm(T.manque + ' ligne(s) sans prix : elles resteront à 0 dans le relevé validé. Valider quand même ?')) return;
+  if (!confirm('Valider le relevé de ' + pbMoisLbl(icYM) + ' (' + icEur(T.ttc) + ' TTC) ? Les prix et remises de ce mois seront figés.')) return;
+  const row = { id: icClient + '_' + icYM, client_id: icClient, mois: icYM, base: icClientRow().base || 'ttc', lignes: R.lignes, ajouts: icData.ajouts,
+    total_ht: T.ht, total_tva: T.tva, total_ttc: T.ttc, valide_le: new Date().toISOString(), valide_par: currentBoutique };
+  const r = await supa.from('ic_releves').upsert(row, { onConflict: 'id' });
+  if (r.error) { showToast('Pas enregistré : ' + (r.error.message || ''), 'error'); return; }
+  icData.releve = row; showToast('Relevé validé'); renderIc();
+}
+async function icRouvrir() {
+  if (!confirm('Rouvrir le relevé de ' + pbMoisLbl(icYM) + ' ? Il sera recalculé avec les prix et remises d\'aujourd\'hui (les lignes figées sont effacées).')) return;
+  icData.ajouts = icData.releve.ajouts || []; icAjoutsSave();
+  const r = await supa.from('ic_releves').delete().eq('id', icData.releve.id);
+  if (r.error) { showToast('Pas enregistré', 'error'); return; }
+  icData.releve = null; renderIc();
+}
+function icReleveCourant() { const f = icData.releve; const R = f ? { lignes: f.lignes || [] } : icCompute(); const aj = f ? (f.ajouts || []) : icData.ajouts; return { lignes: R.lignes, ajouts: aj, T: icTotaux(R.lignes, aj), fige: f }; }
+function icPrintA4() {
+  const cl = icClientRow(), base = cl.base === 'ht' ? 'ht' : 'ttc', X = icReleveCourant();
+  const pu = function(v, tva) { return v == null ? '—' : icEur(base === 'ht' ? v / (1 + tva / 100) : v); };
+  let h = '<style>.icr{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9.5pt}.icr h1{font-size:15pt;margin:0}.icr table{width:100%;border-collapse:collapse;margin-top:3mm}.icr th,.icr td{border-bottom:0.2mm solid #bbb;padding:1mm 1.5mm;text-align:right}.icr th{font-size:8pt;text-transform:uppercase;border-bottom:0.4mm solid #000}.icr td.l,.icr th.l{text-align:left}.icr tr.f td{font-weight:700;background:#eee;text-align:left;-webkit-print-color-adjust:exact;print-color-adjust:exact}.icr .tot{margin-top:4mm;margin-left:auto;width:70mm}.icr .tot div{display:flex;justify-content:space-between;padding:0.8mm 0}.icr .tot .g{font-weight:700;font-size:12pt;border-top:0.4mm solid #000}</style>'
+    + '<div class="icr"><h1>Relevé de livraisons — ' + escapeHtml(pbMoisLbl(icYM)) + '</h1>'
+    + '<div>De : Les Blés de Demain (Le Local · Veigné) · Pour : ' + escapeHtml(cl.nom) + '</div>'
+    + '<div style="font-size:8.5pt;margin-top:1mm">' + (X.fige ? 'Validé le ' + escapeHtml(new Date(X.fige.valide_le).toLocaleDateString('fr-FR')) : 'Provisoire, non validé') + ' · prix ' + base.toUpperCase() + ' · relevé à reporter dans l\'outil de facturation (ce document n\'est pas une facture)</div>';
+  IC_FLUX.forEach(function(fx) {
+    const ls = X.lignes.filter(function(l) { return l.flux === fx[0]; }); if (!ls.length) return;
+    h += '<table><tr><th class="l">' + fx[1].replace(/^\S+\s/, '') + '</th><th>Qté</th><th>Prix ' + base.toUpperCase() + '</th><th>Remise</th><th>Net</th><th>TVA</th><th>Total ' + base.toUpperCase() + '</th></tr>';
+    let fam = null;
+    ls.forEach(function(l) {
+      if (l.famille !== fam) { fam = l.famille; h += '<tr class="f"><td colspan="7">' + escapeHtml(icFamLbl(fam)) + '</td></tr>'; }
+      h += '<tr><td class="l">' + escapeHtml(l.nom) + '</td><td>' + String(icR2(l.qte)).replace('.', ',') + '</td><td>' + pu(l.base, l.tva) + '</td><td>' + (l.source === 'main' ? '—' : String(l.remise).replace('.', ',') + ' %') + '</td><td>' + pu(l.net, l.tva) + '</td><td>' + String(l.tva).replace('.', ',') + ' %</td><td>' + (l.net == null ? 'sans prix' : icEur(base === 'ht' ? l.ht : l.ttc)) + '</td></tr>';
+    });
+    h += '</table>';
+  });
+  if (X.ajouts.length) h += '<table><tr><th class="l">Ajouts</th><th>TVA</th><th>Total TTC</th></tr>' + X.ajouts.map(function(a) { return '<tr><td class="l">' + escapeHtml(a.libelle) + '</td><td>' + String(a.tva).replace('.', ',') + ' %</td><td>' + icEur(a.ttc) + '</td></tr>'; }).join('') + '</table>';
+  h += '<div class="tot"><div><span>Total HT</span><span>' + icEur(X.T.ht) + '</span></div>'
+    + Object.keys(X.T.tvaParTaux).sort().map(function(t) { return '<div><span>TVA ' + String(t).replace('.', ',') + ' %</span><span>' + icEur(X.T.tvaParTaux[t]) + '</span></div>'; }).join('')
+    + '<div class="g"><span>Total TTC</span><span>' + icEur(X.T.ttc) + '</span></div></div></div>';
+  _printDocument(h, '@page { size: A4 portrait; margin: 12mm; }');
+}
+function icExcel() {
+  const cl = icClientRow(), X = icReleveCourant();
+  const rows = [['Flux', 'Famille', 'Produit', 'Quantité', 'Prix TTC', 'Remise %', 'Net TTC', 'TVA %', 'Total TTC', 'Total HT', 'Source du prix']];
+  X.lignes.forEach(function(l) { rows.push([(IC_FLUX.find(function(x) { return x[0] === l.flux; }) || ['', l.flux])[1].replace(/^\S+\s/, ''), icFamLbl(l.famille), l.nom, icR2(l.qte), l.base, l.source === 'main' ? '' : l.remise, l.net, l.tva, l.net == null ? '' : l.ttc, l.net == null ? '' : l.ht, { main: 'à la main', commande: 'commande', fiche: 'prix de vente' }[l.source]]); });
+  X.ajouts.forEach(function(a) { rows.push(['Ajout', '', a.libelle, '', '', '', '', a.tva, a.ttc, icR2(a.ttc / (1 + a.tva / 100)), 'à la main']); });
+  rows.push([]); rows.push(['', '', 'TOTAL', '', '', '', '', '', X.T.ttc, X.T.ht, '']);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Relevé');
+  XLSX.writeFile(wb, 'releve-' + cl.id + '-' + icYM + '.xlsx');
+}
+
 function pbProduits() { return (adminProducts && adminProducts.length) ? adminProducts : products; }
 // la fiche VENDUE qui correspond à une fiche réassort (même nom), sinon elle-même
 function pbVenteKey(pid) {
