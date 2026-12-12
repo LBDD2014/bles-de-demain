@@ -3034,6 +3034,7 @@ outline: none; border-color: var(--gold); background: white;
 <div class="np-overlay" id="code-overlay" onclick="if(event.target===this)codeCancel()"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="fiches-calcul.js?v=20.375"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3045,7 +3046,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.374';
+const APP_VERSION  = 'v20.375';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22700,7 +22701,7 @@ const TICKET_IMG_DPI = 300;
 // Chaque ticket (.lb) du HTML → un canvas de `largeurPx` pixels de large (rendu par le navigateur lui-même : SVG + foreignObject →
 // canvas, même HTML, même CSS que l'onglet d'impression). Lève une erreur si le navigateur refuse (Safari) → secours onglet.
 async function ticketsEnCanvas(labelsHtml, largeurPx) {
-  const st = document.createElement('style'); st.textContent = TICKET_PRINT_CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = TICKET_PRINT_CSS + TICKET_PRINT_CSS_FT; document.head.appendChild(st);
   const box = document.createElement('div');
   box.style.cssText = 'position:absolute;left:-10000px;top:0;width:62mm;background:#fff';
   box.innerHTML = labelsHtml;
@@ -22716,7 +22717,7 @@ async function ticketsEnCanvas(labelsHtml, largeurPx) {
       if (!w || !h) throw new Error('ticket vide');
       const xhtml = new XMLSerializer().serializeToString(lb);
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">'
-        + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff"><style><![CDATA[' + TICKET_PRINT_CSS + ' .lb { page-break-after: auto; break-after: auto; }]]></style>' + xhtml + '</div></foreignObject></svg>';
+        + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + w + 'px;background:#fff"><style><![CDATA[' + TICKET_PRINT_CSS + TICKET_PRINT_CSS_FT + ' .lb { page-break-after: auto; break-after: auto; }]]></style>' + xhtml + '</div></foreignObject></svg>';
       const img = new Image();
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       await (img.decode ? img.decode() : new Promise(function(res, rej) { img.onload = res; img.onerror = rej; }));
@@ -22940,6 +22941,8 @@ function printLabels(labelsHtml) {
 }
 // Styles des étiquettes et de la feuille récap (document d'impression à part)
 const TICKET_PRINT_CSS = '.lb { width: 62mm; box-sizing: border-box; padding: 2mm 2.5mm 3mm; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; line-height: 1.15; page-break-after: always; break-after: page; }\n.lb:last-child { page-break-after: auto; break-after: auto; }\n.lb-brand { text-align: center; } .lb-brand img { width: 26mm; height: auto; display: inline-block; }\n.lb-site { text-align: center; font-weight: 700; font-size: 9.5pt; letter-spacing: .12em; text-transform: uppercase; margin-top: 1mm; }\n.lb-cut { border-top: 0.8mm solid #000; margin: 1.5mm 0; }\n.lb-flag { display: inline-block; border: 0.5mm solid #000; border-radius: 1.5mm; padding: 0.3mm 1.5mm; font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 1mm; }\n.lb-num { display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; }\n.lb-num small { display: block; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }\n.lb-num b { font-size: 34pt; line-height: .95; font-weight: 800; letter-spacing: -0.02em; }\n.lb-part { display: inline-block; vertical-align: top; margin: 1mm 0 0 2mm; padding: 0.5mm 1.8mm; border: 0.6mm solid #000; border-radius: 2mm; font-size: 15pt; font-weight: 800; white-space: nowrap; }\n.lb-when { text-align: right; } .lb-when b { display: block; font-size: 20pt; font-weight: 800; } .lb-when span { display: block; font-size: 9pt; font-weight: 700; }\n.lb-client { font-size: 22pt; font-weight: 800; line-height: 1.05; margin: 2mm 0 1mm; word-break: break-word; }\n.lb-sac .lb-client { font-size: 26pt; }\n.lb-tel { font-size: 11pt; font-weight: 700; margin-top: 0.5mm; }\n.lb-items { list-style: none; margin: 1.5mm 0 0; padding: 0; border-top: 0.3mm dashed #000; border-bottom: 0.3mm dashed #000; }\n.lb-items li { display: flex; gap: 2mm; padding: 1mm 0; border-bottom: 0.2mm solid #999; font-size: 10.5pt; align-items: baseline; }\n.lb-items li:last-child { border-bottom: none; }\n.lb-items b { font-size: 14pt; min-width: 8mm; text-align: right; }\n.lb-items small { display: block; font-size: 8.5pt; font-style: italic; }\n.lb-items i { margin-left: auto; font-style: normal; white-space: nowrap; font-size: 9.5pt; font-weight: 700; }\n.lb-tranche b, .lb-tranche span { color: #e00000; } .lb-tranche span { text-decoration: underline; text-decoration-thickness: 0.5mm; text-underline-offset: 0.6mm; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n.lb-sac .lb-items li { font-size: 12pt; } .lb-sac .lb-items b { font-size: 17pt; }\n.lb-notes { margin-top: 1.5mm; font-size: 9pt; border: 0.3mm solid #000; padding: 1mm 1.5mm; }\n.lb-pay { margin-top: 1.5mm; font-size: 9.5pt; } .lb-pay span { display: block; }\n.lb-big { font-size: 11.5pt; font-weight: 800; border: 0.5mm solid #000; padding: 0.8mm 1.5mm; text-align: center; margin-top: 0.8mm; }\n.lb-foot { margin-top: 1.5mm; font-size: 7.5pt; text-align: center; line-height: 1.3; }\n.rj-sheet { font-family: Georgia, serif; color: #000; }\n.rj-sheet h1 { font-size: 16pt; margin: 0; }\n.rj-sheet-head { display: flex; align-items: center; gap: 5mm; margin-bottom: 2mm; } .rj-sheet-head img { width: 22mm; height: auto; }\n.rj-sheet-sub { font-size: 10pt; margin-bottom: 4mm; }\n.rj-sheet table { width: 100%; border-collapse: collapse; font-size: 10pt; }\n.rj-sheet th, .rj-sheet td { border: 0.3mm solid #777; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }\n.rj-sheet th { background: #eee; font-size: 8.5pt; text-transform: uppercase; }\n.rj-sheet td.n { font-weight: 800; font-size: 13pt; width: 12mm; text-align: center; } .rj-sheet td.h { font-weight: 700; white-space: nowrap; } .rj-sheet td.c { font-size: 14pt; text-align: center; width: 12mm; }';
+// v20.375 — étiquette produit (ingrédients / allergènes) et affiche A4 des allergènes
+const TICKET_PRINT_CSS_FT = (window.FTC ? FTC.CSS : '');
 // v20.349 — l'impression passe par un ONGLET À PART (ticket.html) qui ne contient que les tickets.
 // v20.319 avait mis les tickets dans un iframe invisible : sur Chrome Android, print() lancé depuis un cadre
 // imprime quand même L'ONGLET ENTIER (l'écran « Éditer commande » dans l'aperçu, 25/11). Avec un onglet à part,
@@ -22975,7 +22978,7 @@ function printWindowCancel() {   // enregistrement raté après un onglet ouvert
   _printWin = null;
 }
 function _printDocument(html, pageRule) {
-  const job = { at: Date.now(), html: html, pageRule: pageRule, css: TICKET_PRINT_CSS };
+  const job = { at: Date.now(), html: html, pageRule: pageRule, css: TICKET_PRINT_CSS + TICKET_PRINT_CSS_FT };
   try { localStorage.setItem('lbdd_print_job', JSON.stringify(job)); }
   catch (e) { _printModeStart(html, pageRule); return; }   // stockage plein ou interdit : impression depuis la page
   let w = null;
@@ -22997,10 +23000,10 @@ function _printModeStart(html, pageRule) {
   div.innerHTML = html;
   let st = document.getElementById('label-page-style');
   if (!st) { st = document.createElement('style'); st.id = 'label-page-style'; document.head.appendChild(st); }
-  st.textContent = TICKET_PRINT_CSS;   // styles posés à l'écran le temps de mesurer
+  st.textContent = TICKET_PRINT_CSS + TICKET_PRINT_CSS_FT;   // styles posés à l'écran le temps de mesurer
   document.body.classList.add('printing-label');
   pageRule = labelPageRuleMesuree(div, pageRule);   // v20.349 — hauteur du ticket mesurée (les étiquettes sont affichées à ce moment, à 62 mm)
-  st.textContent = pageRule + ' body::before { content: none !important; display: none !important; } @media print { ' + TICKET_PRINT_CSS + ' }';   // pas d'en-tête « Les Blés de Demain - » des impressions A4
+  st.textContent = pageRule + ' body::before { content: none !important; display: none !important; } @media print { ' + TICKET_PRINT_CSS + TICKET_PRINT_CSS_FT + ' }';   // pas d'en-tête « Les Blés de Demain - » des impressions A4
   const titre = document.title; document.title = ' ';
   let timer = null;
   const end = function() {
@@ -23201,6 +23204,107 @@ function openTicketChoice(kind, oid) {
   el.classList.add('show');
 }
 function closeTicketChoice() { const el = document.getElementById('ticket-choice-modal'); if (el) el.classList.remove('show'); }
+
+// ---------- v20.375 — Étiquettes produits (ingrédients + allergènes) et affiche A4 des allergènes ----------
+// Les fiches (composition, recettes, matières) se règlent en BackOffice → 📒 Fiches ; ici, lecture seule.
+// Calcul commun : fiches-calcul.js (FTC). La boutique utilise SA version d'une recette quand elle en a une.
+let etiqP = null;   // { data, q, pid, n, fab, err }
+let _etiqCache = null;
+async function etiqCharger() {
+  if (_etiqCache && Date.now() - _etiqCache.at < 10 * 60 * 1000) return _etiqCache;
+  const all = function(t) { return oublisFetchAll(function(a, b) { return supa.from(t).select('*').range(a, b); }); };
+  const r = await Promise.all([all('ft_compositions'), all('ft_produits'), all('ft_recettes'), all('ft_lignes'), all('fab_ingredients')]);
+  const err = r.find(function(x) { return x.error; });
+  if (err) throw err.error;
+  const fp = {}; r[1].data.forEach(function(x) { fp[x.product_id] = x; });
+  _etiqCache = { at: Date.now(), compos: r[0].data, fp: fp, recs: r[2].data, lignes: r[3].data, mats: r[4].data };
+  return _etiqCache;
+}
+function etiqVendu(p, b) { const u = p.usage || 'reappro'; if (p.actif === false || (u !== 'ventes' && u !== 'both')) return false; const s = (p.supply_by_boutique || {})[b]; return !!s && s !== 'none'; }
+function etiqSite() { return ['veigne', 'tours', 'saint-avertin', 'local'].indexOf(currentBoutique) !== -1 ? currentBoutique : 'veigne'; }
+function etiqCalc(pid) {
+  const d = etiqP.data, cs = d.compos.filter(function(c) { return c.product_id === pid; });
+  if (!cs.length) return null;
+  return FTC.produit({ compos: cs, recs: d.recs, lignes: d.lignes, mats: d.mats, site: etiqSite() });
+}
+async function openEtiqProduits() {
+  etiqP = { data: null, q: '', pid: null, n: 1, fab: todayISO(), err: null };
+  renderEtiqProduits();
+  try { etiqP.data = await etiqCharger(); }
+  catch (e) {
+    etiqP.err = isPermissionDenied(e) ? 'Cette tablette n\'est pas connectée : entre dans la boutique avec son code, puis réessaie.'
+      : 'Fiches pas disponibles (' + (e.message || e) + ').';
+  }
+  renderEtiqProduits();
+}
+function closeEtiqProduits() { const el = document.getElementById('etiq-prod-modal'); if (el) el.classList.remove('show'); etiqP = null; }
+function renderEtiqProduits() {
+  const s = etiqP; if (!s) return;
+  let el = document.getElementById('etiq-prod-modal');
+  if (!el) { el = document.createElement('div'); el.id = 'etiq-prod-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
+  let h = '<div class="modal" style="max-width:760px;max-height:94vh;overflow-y:auto"><div class="modal-title">🏷️ Étiquettes produits · ' + escapeHtml(ticketSiteNom(etiqSite())) + '</div>';
+  if (!s.data && !s.err) h += '<div style="padding:20px;text-align:center;color:var(--grey-light)">Chargement des fiches…</div>';
+  else if (s.err) h += '<div style="padding:14px;background:#FFF1D6;border-radius:10px">' + escapeHtml(s.err) + '</div>';
+  else {
+    const vendus = products.filter(function(p) { return etiqVendu(p, etiqSite()); });
+    const avec = vendus.filter(function(p) { return s.data.compos.some(function(c) { return c.product_id === p.id; }); });
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
+      + '<button class="btn-gold" style="padding:10px 14px" onclick="etiqAffiche()">📄 Affiche allergènes A4 (' + avec.length + ' produits)</button>'
+      + '<span style="font-size:12.5px;color:var(--grey-light)">' + (vendus.length - avec.length) + ' produit(s) vendu(s) pas encore renseigné(s) en BackOffice → 📒 Fiches</span></div>';
+    if (!s.pid) {
+      h += '<input class="pro-input" style="width:100%" placeholder="🔍 Produit (2 lettres)" value="' + escapeHtml(s.q) + '" oninput="etiqP.q=this.value;etiqListe()">'
+        + '<div id="etiq-liste" style="margin-top:8px"></div>';
+    } else {
+      const p = products.find(function(x) { return x.id === s.pid; }), res = etiqCalc(s.pid), f = s.data.fp[s.pid] || {};
+      const lab = etiqLabelHtml(p, res, f);
+      const bloque = !res ? 'Pas de composition pour ce produit.' : res.inconnus.length ? 'Fiche incomplète : allergènes pas renseignés pour ' + res.inconnus.join(', ') + '. À compléter en BackOffice → 📒 Fiches → Matières.' : '';
+      h += '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start"><div style="background:#fff;border:1px solid #ddd;padding:4px"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + TICKET_PRINT_CSS_FT + '</style>' + lab + '</div>'
+        + '<div style="flex:1;min-width:220px"><div style="font-weight:700;font-size:16px;margin-bottom:8px">' + escapeHtml(p ? p.name : '') + '</div>'
+        + '<label style="font-size:13px;color:var(--grey-light)">Fabriqué le</label><input type="date" class="pro-input" style="width:100%" value="' + escapeHtml(s.fab) + '" onchange="etiqP.fab=this.value;renderEtiqProduits()">'
+        + '<div style="margin:10px 0;display:flex;align-items:center;gap:10px"><span style="font-size:13px;color:var(--grey-light)">Étiquettes</span>'
+        + '<button class="btn-grey" style="padding:6px 14px" onclick="etiqP.n=Math.max(1,etiqP.n-1);renderEtiqProduits()">−</button><b style="font-size:20px;min-width:30px;text-align:center">' + s.n + '</b>'
+        + '<button class="btn-grey" style="padding:6px 14px" onclick="etiqP.n=Math.min(60,etiqP.n+1);renderEtiqProduits()">+</button></div>'
+        + (bloque ? '<div style="padding:10px;background:#FBE3E3;border-radius:8px;color:var(--red);font-size:13.5px">' + escapeHtml(bloque) + '</div>'
+          : '<button class="btn-gold" style="width:100%;padding:12px;font-size:15px" onclick="etiqImprimer()">🖨 Imprimer ' + s.n + ' étiquette' + (s.n > 1 ? 's' : '') + '</button>')
+        + '<button class="btn-grey" style="width:100%;padding:9px;margin-top:8px" onclick="etiqP.pid=null;renderEtiqProduits()">← Autre produit</button></div></div>';
+    }
+  }
+  h += '<div style="text-align:right;margin-top:12px"><button class="btn-grey" onclick="closeEtiqProduits()">Fermer</button></div></div>';
+  el.innerHTML = h; el.classList.add('show');
+  if (s.data && !s.pid) etiqListe();
+}
+function etiqListe() {
+  const s = etiqP, box = document.getElementById('etiq-liste'); if (!s || !box) return;
+  const q = FTC.norm(s.q);
+  const list = products.filter(function(p) { return etiqVendu(p, etiqSite()) && s.data.compos.some(function(c) { return c.product_id === p.id; }) && (!q || FTC.norm(p.name).indexOf(q) !== -1); })
+    .sort(function(a, b) { return FTC.norm(a.name).localeCompare(FTC.norm(b.name)); });
+  box.innerHTML = list.length ? list.map(function(p) {
+    const r = etiqCalc(p.id);
+    return '<div onclick="etiqP.pid=\'' + escapeHtml(p.id) + '\';etiqP.n=1;renderEtiqProduits()" style="padding:10px 12px;background:#fff;border-radius:10px;margin-bottom:6px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;display:flex;gap:8px;align-items:center">'
+      + '<span style="flex:1;font-size:15px">' + escapeHtml(p.name) + '</span><span style="font-size:12px;color:' + (r.inconnus.length ? 'var(--orange)' : 'var(--grey-light)') + '">'
+      + (r.inconnus.length ? 'fiche incomplète' : escapeHtml(FTC.allergenesTexte(r.allergenes) || 'sans allergène')) + '</span></div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:10px">Aucun produit avec une fiche' + (q ? ' pour cette recherche' : '') + '.</div>';
+}
+function etiqLabelHtml(p, res, f) {
+  const d = new Date((etiqP.fab || todayISO()) + 'T12:00:00');
+  return FTC.etiquetteHtml({ nom: (f && f.denomination) || (p ? p.name : ''), poids_net_g: f && f.poids_net_g, dlc_jours: f ? f.dlc_jours : null,
+    conservation: f && f.conservation, adresse: SHOP_ADRESSES[etiqSite()] || '', fabrique: d }, res || { ingredients: [], allergenes: [] });
+}
+function etiqImprimer() {
+  const s = etiqP, p = products.find(function(x) { return x.id === s.pid; }), res = etiqCalc(s.pid);
+  if (!res || res.inconnus.length) return;
+  const one = etiqLabelHtml(p, res, s.data.fp[s.pid] || {});
+  let html = ''; for (let i = 0; i < s.n; i++) html += one;
+  printLabels(html);
+}
+function etiqAffiche() {
+  const s = etiqP, site = etiqSite();
+  const lignes = products.filter(function(p) { return etiqVendu(p, site) && s.data.compos.some(function(c) { return c.product_id === p.id; }); })
+    .map(function(p) { const r = etiqCalc(p.id); return { nom: p.name, cat: p.category || 'Autres', allergenes: r.allergenes, inconnus: r.inconnus.length > 0 }; })
+    .sort(function(a, b) { return FTC.norm(a.cat).localeCompare(FTC.norm(b.cat)) || FTC.norm(a.nom).localeCompare(FTC.norm(b.nom)); });
+  const html = FTC.afficheHtml('Allergènes — Les Blés de Demain ' + ticketSiteNom(site), 'Les 14 allergènes réglementaires dans nos produits · mis à jour le ' + FTC.dateFr(new Date()), lignes);
+  _printDocument(html, '@page { size: A4 portrait; margin: 10mm; }');
+}
 
 // ---------- Récap du jour (écran de travail + feuille A4 + toutes les étiquettes sac) ----------
 let recapJour = null;   // { kind, date, site, sort, period, q, showDone, rows }
@@ -23707,6 +23811,7 @@ html += '</div>';
 if (currentBoutique !== 'local') {
 html += '<div style="padding:10px 14px"><button class="btn-gold" onclick="openNewSpecialOrder()" style="width:100%;padding:12px;font-size:14px">+ Nouvelle commande</button>'
   + '<button class="btn-grey" onclick="openRecapJour(\'special\')" style="width:100%;padding:11px;font-size:14px;margin-top:8px">📋 Récap du jour · tickets retrait</button>'   // v20.305
+  + '<button class="btn-grey" onclick="openEtiqProduits()" style="width:100%;padding:11px;font-size:14px;margin-top:8px">🏷️ Étiquettes produits · affiche allergènes</button>'   // v20.375
   + brotherSwitchHtml()   // v20.325
   + (shopPeopleReady ? '<div style="text-align:right;margin-top:6px"><button class="btn-gold-sm" onclick="openPeopleModal()">⚙️ Prénoms (' + peopleOf(currentBoutique).length + ')</button></div>' : '')
   + '</div>';

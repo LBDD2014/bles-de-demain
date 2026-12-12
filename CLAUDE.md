@@ -808,8 +808,17 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   colonne Boutique vide = référence) ; **aperçu avant écriture** (`impAnalyse`), même nom = recette remplacée ; modèle à télécharger.
 - **Sociétés** `ft_sites` (**confirmé par Phil le 12/12**) : société 1 = Veigné, Le Local, St-Avertin, marchés, livreur ; société 2 = Tours Grand Marché.
   **Tours Scellerie** (4ᵉ boutique, mars 2027, aujourd'hui fiche pro `la_boulangerie_de_la_scellerie`) sera ajoutée = **société 3** (Phil, 12/12) : ligne `ft_sites` ('scellerie', 'societe_3') à créer avec la boutique. **Droits** : tables `ft_*` fermées à la clé publique ; lecture comptes connectés ; écriture backoffice / master.
-- **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (3) produits finis reliés aux fiches
-  de l'app + étiquette allergènes Brother ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
+- **Étape 3 — v20.375 (12/12, `migration-v20.375-produits-composition.sql`)** : Phil : « Composition », « Ingrédients + allergènes », affiche A4 « Oui »,
+  « Les boutiques ». **Fiches → 🥐 Produits vendus** : un produit de l'app (`products`, usage ventes/both, vendu si `supply_by_boutique[site]` ≠ none) =
+  `ft_compositions` (recette **ou** matière + **grammes par pièce**) + `ft_produits` (nom d'étiquette, poids net, jours avant « à consommer avant »,
+  conservation) ; aperçu de l'étiquette et alertes. **Calcul commun `fiches-calcul.js` (objet `FTC`)**, chargé par fiches.html ET l'app :
+  on descend dans les recettes au prorata des poids (unités kg / g / L / cl ; pièce = poids inconnu) → ingrédients **du plus lourd au plus léger**,
+  allergènes en gras, l'allergène ajouté entre parenthèses si le nom ne le nomme pas (« Praliné (fruits à coque) ») ; **la boutique utilise SA version**
+  d'une recette. **App : Spéciales → « 🏷️ Étiquettes produits · affiche allergènes »** (`openEtiqProduits`, cache 10 min) : produit, date de fabrication,
+  nombre → `printLabels` (USB Brother / fenêtre, style `TICKET_PRINT_CSS_FT`) ; **impression bloquée si une matière n'a pas ses allergènes** ;
+  **📄 Affiche A4** produits vendus par la boutique × 14 allergènes (`FTC.afficheHtml`, « * » = fiche incomplète). Lecture des fiches = tablette connectée.
+  Test : spec 72.
+- **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
 ## Workflow déploiement
