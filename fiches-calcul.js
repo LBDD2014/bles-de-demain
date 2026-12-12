@@ -144,7 +144,7 @@
         return l.allergenes.indexOf(a[0]) !== -1 ? '<td class="x">●</td>' : '<td></td>'; }).join('') + '</tr>';
     });
     return h + '</table><div class="pied">● = contient cet allergène. * = fiche incomplète, demander en boutique. '
-      + 'Nos produits sont fabriqués dans des ateliers qui utilisent ces 14 allergènes : des traces sont possibles. Liste des ingrédients sur demande.</div></div>';
+      + 'Liste des ingrédients sur demande.</div></div>';
   }
   window.FTC = { ALL: ALL, ALL_LBL: ALL_LBL, MOTS: MOTS, norm: norm, esc: esc, suggest: suggest, enKg: enKg, effective: effective,
     produit: produit, ingredientsHtml: ingredientsHtml, allergenesTexte: allergenesTexte,
