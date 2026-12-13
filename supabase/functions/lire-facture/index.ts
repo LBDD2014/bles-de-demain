@@ -1,5 +1,5 @@
-// Edge Function : lire-facture (v20.379 → v20.380, 13/12/2026)
-// Deux façons d'appeler :
+// Edge Function : lire-facture (v20.379 → v20.381, 13/12/2026)
+// Trois façons d'appeler :
 //  1. Depuis l'écran 🧾 Factures (session BackOffice / maître vérifiée, sinon 403) : lit une facture (photo ou PDF)
 //     et renvoie en-tête + lignes ; rien n'est écrit, Phil vérifie et valide à l'écran.
 //  2. Depuis le programme Gmail de Phil (v20.380, en-tête x-lbdd-secret = ach_config.mail_secret) : reçoit les factures
@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
       if (!c.data?.valeur || c.data.valeur !== secret) return json({ error: "Mot de passe du programme Gmail refusé" }, 403);
       return await modeMail(await req.json(), sb);
     }
-    // 1. Qui appelle ? Seulement une session BackOffice / maître.
+    // 1. Qui appelle ? Une session BackOffice / maître, ou une boutique pour un bon de livraison.
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, (Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))!);
     const u = jwt ? await sb.auth.getUser(jwt) : null;
