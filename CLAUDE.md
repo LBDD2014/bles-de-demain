@@ -920,6 +920,11 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     8 tâches, 8 produits) à corriger d'après Octopus.
   - **Droits** (`hy_*`) : rien pour la clé publique ; une boutique lit les réglages de SON site et tient SON journal ; BackOffice / maître : tout.
   - Test : spec 79.
+  - **Réglages de Tours repris d'Octopus (13/12, données)** : 5 appareils, 42 produits « entamé », nettoyage **une coche par zone**
+    (Phil : « ça fait pas mal de choses à remplir, simplifie ») : 19 tâches (8 jour, 6 semaine, 5 mois), le nom = la zone Octopus, la
+    consigne = la liste des choses à faire (« (après usage) » pour ce qu'Octopus mettait après usage). Ids `oct_tours_*`.
+  - **v20.383** : la pastille de l'onglet ne compte plus que les **températures à noter / sans réponse + produits à jeter** (le nettoyage
+    garde sa pastille dans l'onglet). Règle : un site = une coche par zone et par fréquence, pas une coche par geste.
 
 ## Workflow déploiement
 

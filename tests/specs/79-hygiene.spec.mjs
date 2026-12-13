@@ -38,7 +38,7 @@ export const tests = [
       const page = await preparePage(ctx, { db: db() });
       await gotoApp(page);
       await enterBoutique(page, 'veigne');
-      await page.waitForFunction(() => { const b = document.querySelector('#bottom-nav [data-vue="hygiene"] .bnav-badge'); return b && b.textContent === '5'; }, null, { timeout: 5000 });
+      await page.waitForFunction(() => { const b = document.querySelector('#bottom-nav [data-vue="hygiene"] .bnav-badge'); return b && b.textContent === '3'; }, null, { timeout: 5000 });
       await page.evaluate(() => setVue('hygiene'));
       await page.waitForFunction(() => document.querySelector('.hy-tabs'));
       let txt = await page.locator('#main-content').innerText();
@@ -82,9 +82,9 @@ export const tests = [
       await page.evaluate(async () => { await hyClore(501, 'jete'); });
       const c = await page.evaluate(() => window.__mockDB.hy_ouverts.find((x) => x.id === 501));
       assert(c.clos === 'jete' && c.clos_par === 'Zora', JSON.stringify(c));
-      // restent : Sols (jour) seulement → pastille 1
+      // températures notées, coulis jeté → pastille 0 (le nettoyage ne compte plus dans la pastille, v20.383)
       const badge = await page.evaluate(() => hyBadgeCount);
-      assert(badge === 1, 'pastille ' + badge);
+      assert(badge === 0, 'pastille ' + badge);
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     },

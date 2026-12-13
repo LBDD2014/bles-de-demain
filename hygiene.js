@@ -144,7 +144,7 @@ function hyCompte(s, now) {
   const t = s.app.filter(function (a) { const e = hyEtatAppareil(a, s.rel, now); return e.aNoter || e.sansReponse; }).length;
   const n = s.taches.filter(function (x) { return hyEtatTache(x, s.faits, now).du; }).length;
   const e = s.ouv.filter(function (o) { return hyEtatOuvert(o, now).n <= 0; }).length;
-  return { t: t, n: n, e: e, total: t + n + e };
+  return { t: t, n: n, e: e, total: t + e };   // v20.383 — pastille de l'onglet : températures + à jeter (le nettoyage a sa pastille dans l'onglet)
 }
 async function hyBadgeMaj() {   // pastille de l'onglet, chargée en arrière-plan à l'entrée de la boutique
   if (!hySiteOk(currentBoutique)) { hyBadgeCount = 0; return; }
