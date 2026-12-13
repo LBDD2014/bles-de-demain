@@ -3046,7 +3046,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.377';
+const APP_VERSION  = 'v20.378';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -14486,6 +14486,7 @@ function renderAccessCodes() {
     + 'Un code changé ici s\'applique tout de suite (les appareils qui l\'ont déjà tapé restent connectés).<br>'
     + '<strong>Nouveau code : 6 chiffres</strong>, pas un code évident (000000, 123456…), pas le même qu\'une autre ligne. '
     + 'Ne réutilise jamais un ancien code : les anciens codes maître / BackOffice étaient lisibles par tous.</div>';
+  h += '<div id="verrou-pret">' + verrouPretHtml() + '</div>';   // v20.378
   h += '<div class="section reappro-section" style="padding:6px 14px">';
   rows.forEach(function(r) {
     const cur = boutiqueCodes[r[0]] || '';
@@ -14510,6 +14511,34 @@ function renderAccessCodes() {
   mc.innerHTML = h;
 }
 
+// v20.378 — « Prêt pour le verrou ? » : chaque code obligatoire à 6 chiffres solides (Phil change les codes boutique par boutique)
+const VERROU_CODES = [['backoffice', '🔒 BackOffice'], ['master', '🔑 Code maître'], ['local', 'Le Local'], ['veigne', 'Veigné'], ['tours', 'Tours'],
+  ['saint-avertin', 'St-Avertin'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés']];
+const VERROU_FACULTATIFS = [['veigne_pat_chef', '🧁 Chef pâtissier'], ['local_tour_chef', '🥐 Chef tourier']];
+function verrouEtat(bid, facultatif) {
+  const c = String((boutiqueCodes || {})[bid] || '').trim();
+  if (!c) return facultatif ? { ok: true, txt: 'pas réglé (facultatif)', gris: true } : { ok: false, txt: 'pas réglé' };
+  if (/^[0-9]{4}$/.test(c)) return { ok: false, txt: 'encore à 4 chiffres' };
+  const pb = codeTropFaible(c, bid);
+  return pb ? { ok: false, txt: pb.replace(/^Le code doit faire/, 'doit faire') } : { ok: true, txt: '6 chiffres ✓' };
+}
+function verrouPretHtml() {
+  const lignes = VERROU_CODES.map(function(r) { return [r, verrouEtat(r[0], false)]; })
+    .concat(VERROU_FACULTATIFS.map(function(r) { return [r, verrouEtat(r[0], true)]; }));
+  const manque = lignes.filter(function(x) { return !x[1].ok; }).length;
+  let h = '<div class="section reappro-section" style="padding:10px 14px;margin-bottom:14px;border:2px solid ' + (manque ? 'var(--orange)' : 'var(--green)') + '">'
+    + '<div style="font-weight:700;font-size:15px;margin-bottom:6px">' + (manque ? '🔐 Prêt pour le verrou ? Pas encore : ' + manque + ' code' + (manque > 1 ? 's' : '') + ' à changer' : '🔐 Prêt pour le verrou : tous les codes sont à 6 chiffres ✓') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px">';
+  lignes.forEach(function(x) {
+    const e = x[1], col = e.gris ? '#888' : e.ok ? 'var(--green)' : 'var(--orange)';
+    h += '<span style="font-size:13px;padding:5px 10px;border-radius:14px;border:1px solid ' + col + ';color:' + col + ';background:#fff">'
+      + (e.ok ? (e.gris ? '○ ' : '✓ ') : '✗ ') + escapeHtml(x[0][1]) + ' · ' + escapeHtml(e.txt) + '</span>';
+  });
+  h += '</div><div style="font-size:12.5px;color:var(--grey-light);margin-top:8px">'
+    + 'Change le code depuis <strong>ton</strong> appareil, puis tape le nouveau code <strong>une fois sur chaque tablette</strong> du site (elle le redemande au prochain rechargement). '
+    + (manque ? 'Quand tout est vert, on pourra poser le verrou de la base.' : 'Tablettes reconnectées ? Alors préviens Claude : on pose le verrou de la base (fichier v20.289b).') + '</div></div>';
+  return h;
+}
 // v20.373 — un code est la clé de la base : 6 chiffres, pas évident, pas déjà pris par une autre ligne
 function codeTropFaible(code, bid) {
   const c = String(code || '').trim();
@@ -14535,6 +14564,7 @@ async function saveAccessCode(el) {
   setSyncStatus('ok');
   boutiqueCodes[bid] = code;
   showToast('Code mis à jour', 'sync');
+  const vp = document.getElementById('verrou-pret'); if (vp) vp.innerHTML = verrouPretHtml();   // v20.378
 }
 
 function renderAdminPros() {

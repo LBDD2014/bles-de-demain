@@ -842,6 +842,14 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   **autre société** (supply `local` / `veigne` d'une société différente) = prix « entre nous » `ic_prix`, sinon prix de vente − remise `ic_familles`,
   en HT ; états à compléter / sans composition / sans prix de vente ; détail d'un appui ; Excel. Coût aussi dans la fiche recette (`#edCout`) et dans
   la composition d'un produit. Test : spec 74.
+- **v20.378 (13/12, Phil : « A puis B », pas de SQL)** : (A) **Fiches → 🥐 Produits vendus → 📥 Importer (Excel) / ⬇️ Fichier des compositions**
+  (feuille « Compositions » : Code · Produit · Composant · Grammes · Nom étiquette · Poids net (g) · DLC (jours) · Conservation ; une ligne par
+  composant d'UNE pièce, composant = nom d'une recette de référence ou d'une matière, feuille « Noms » pour les recopier) : produit trouvé par code
+  ou nom, **même produit = composition remplacée**, composant vide = produit pas touché, une erreur sur une ligne = ce produit n'est pas touché
+  (étiquette comprise si seule), aperçu avant d'écrire (`coAnalyse`, `coAppliquer`). (B) **BackOffice → Codes : « 🔐 Prêt pour le verrou ? »**
+  (`verrouPretHtml`) : BackOffice, maître, Local, Veigné, Tours, St-Av, Livreur, Marchés doivent être à 6 chiffres solides (`codeTropFaible`),
+  chefs pâtissier / tourier facultatifs ; tout vert = Phil prévient Claude pour poser `migration-v20.289b-verrou.sql`. Phil change les codes
+  **en passant dans chaque boutique** (pas de SMS) ; chaque tablette retape le code une fois. Test : spec 75.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 

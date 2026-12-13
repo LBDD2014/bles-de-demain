@@ -525,13 +525,15 @@ function renderPv(){
   if(pvManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.375 (composition des produits) n\'est pas encore lancé.</div>';return;}
   const vis=prods.filter(p=>prodVenduPar(p,ftSite));
   const avec=vis.filter(p=>composDe(p.id).length).length;
-  let h='<div class="bar"><input class="q" placeholder="🔍 Chercher un produit vendu" value="'+esc(pvQ)+'" oninput="pvQ=this.value;renderPvList()"></div>'
+  let h='<div class="bar"><input class="q" placeholder="🔍 Chercher un produit vendu" value="'+esc(pvQ)+'" oninput="pvQ=this.value;renderPvList()">'
+    +'<label class="b sm" style="cursor:pointer">📥 Importer (Excel)<input type="file" accept=".xlsx,.xls" style="display:none" onchange="coImpFichier(this)"></label>'
+    +'<button class="b sm" onclick="coExport()">⬇️ Fichier des compositions</button></div>'
     +'<div class="bar"><span class="chip'+(pvFiltre===''?' on':'')+'" onclick="pvFiltre=\'\';renderPv()">Tous ('+vis.length+')</span>'
     +'<span class="chip'+(pvFiltre==='sans'?' on':'')+'" onclick="pvFiltre=\'sans\';renderPv()">Sans composition ('+(vis.length-avec)+')</span>'
     +'<span class="chip'+(pvFiltre==='avec'?' on':'')+'" onclick="pvFiltre=\'avec\';renderPv()">Avec composition ('+avec+')</span></div>'
     +'<div class="muted" style="margin-bottom:8px">Les produits vendus'+(ftSite?' par <b>'+esc(siteNom(ftSite))+'</b>':'')+' (fiches de l\'app). La composition donne les ingrédients et allergènes de l\'étiquette et de l\'affiche des boutiques.</div>'
-    +'<div id="pvList"></div>';
-  document.getElementById('main').innerHTML=h;renderPvList();
+    +'<div id="coRes"></div><div id="pvList"></div>';
+  document.getElementById('main').innerHTML=h;renderPvList();if(coPlan)renderCoPlan();
 }
 function renderPvList(){
   const q=norm(pvQ);
@@ -602,6 +604,100 @@ async function pvSave(){
   if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}
   compos=compos.filter(c=>c.product_id!==pid).concat(rows);ftProd[pid]=fp;
   toast('Enregistré');ftClose();renderPv();
+}
+
+// ---------- v20.378 — import / export Excel des compositions (produits vendus) ----------
+// Une ligne par composant : Code · Produit · Composant (recette de référence ou matière) · Grammes par pièce
+// + facultatif, sur n'importe quelle ligne du produit : Nom étiquette · Poids net (g) · DLC (jours) · Conservation.
+// Un produit présent dans le fichier avec au moins un composant = composition remplacée. Aperçu avant d'écrire.
+const CO_HEAD=['Code','Produit','Composant','Grammes','Nom étiquette','Poids net (g)','DLC (jours)','Conservation'];
+let coPlan=null;
+function coExport(){
+  const out=[CO_HEAD];
+  prods.slice().sort((a,b)=>String(a.category).localeCompare(String(b.category))||norm(a.name).localeCompare(norm(b.name))).forEach(p=>{
+    const cs=composDe(p.id),f=ftProd[p.id]||{};
+    const et=[f.denomination||'',f.poids_net_g==null?'':+f.poids_net_g,f.dlc_jours==null?'':+f.dlc_jours,f.conservation||''];
+    if(!cs.length){out.push([p.id,p.name,'',''].concat(et));return;}
+    cs.forEach((c,i)=>{const r=c.recette_id?recById(c.recette_id):null,m=c.ingredient_id?matById(c.ingredient_id):null;
+      out.push([p.id,p.name,r?r.nom:m?m.nom:'',c.grammes==null?'':+c.grammes].concat(i===0?et:['','','','']));});
+  });
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'Compositions');
+  const noms=[['Recettes (à écrire telles quelles dans « Composant »)','','Matières']];
+  const rs=refs().filter(r=>r.actif!==false).map(r=>r.nom).sort((a,b)=>norm(a).localeCompare(norm(b)));
+  const ms=mats.filter(m=>m.actif!==false).map(m=>m.nom);
+  for(let i=0;i<Math.max(rs.length,ms.length);i++)noms.push([rs[i]||'','',ms[i]||'']);
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(noms),'Noms');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Une ligne par composant d\'UNE pièce : la recette (pâte, crème…) ou la matière, et ses grammes.'],
+    ['Un produit avec plusieurs composants = plusieurs lignes, même Code.'],['Laisser « Composant » vide = le produit n\'est pas touché.'],
+    ['Nom étiquette, poids net, DLC, conservation : facultatifs, sur une seule ligne du produit.'],['Les noms de recettes et de matières sont dans la feuille « Noms ».']]),'Lisez-moi');
+  XLSX.writeFile(wb,'compositions-'+aujourdhui()+'.xlsx');
+}
+async function coImpFichier(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const k=wb.SheetNames.find(s=>norm(s).indexOf('compo')===0)||wb.SheetNames[0];
+    coPlan=coAnalyse(XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,defval:''}));renderCoPlan();
+  }catch(e){toast('Fichier illisible : '+(e.message||e));}
+  inp.value='';
+}
+function coAnalyse(rows){
+  const H=(rows[0]||[]).map(norm),col=c=>H.findIndex(x=>c.some(w=>x===w||x.indexOf(w)===0));
+  const c={id:col(['code']),p:col(['produit']),k:col(['composant','recette ou matiere','ingredient']),g:col(['grammes','g','poids par piece']),
+    n:col(['nom etiquette','denomination']),pn:col(['poids net']),d:col(['dlc','a consommer']),cv:col(['conservation'])};
+  const plan={prods:[],inconnus:[],erreurs:[]};
+  if((c.id===-1&&c.p===-1)||c.k===-1||c.g===-1){plan.erreurs.push('Il faut les colonnes « Code » ou « Produit », « Composant » et « Grammes ».');return plan;}
+  const parP={};
+  rows.slice(1).forEach((r,i)=>{
+    const code=c.id!==-1?String(r[c.id]||'').trim():'',nom=c.p!==-1?String(r[c.p]||'').trim():'';if(!code&&!nom)return;
+    const p=(code&&prods.find(x=>x.id===code))||(nom&&prods.find(x=>norm(x.name)===norm(nom)));
+    if(!p){const lb=nom||code;if(plan.inconnus.indexOf(lb)===-1)plan.inconnus.push(lb);return;}
+    const e=parP[p.id]||(parP[p.id]={p:p,c:[],f:null});
+    const et={};
+    if(c.n!==-1&&String(r[c.n]||'').trim())et.denomination=String(r[c.n]).trim();
+    if(c.pn!==-1&&num(r[c.pn])!=null)et.poids_net_g=num(r[c.pn]);
+    if(c.d!==-1&&num(r[c.d])!=null)et.dlc_jours=Math.round(num(r[c.d]));
+    if(c.cv!==-1&&String(r[c.cv]||'').trim())et.conservation=String(r[c.cv]).trim();
+    if(Object.keys(et).length)e.f=Object.assign(e.f||{},et);
+    const kn=String(r[c.k]||'').trim();if(!kn)return;
+    const g=num(r[c.g]);
+    const rec=refs().find(x=>x.actif!==false&&norm(x.nom)===norm(kn)),m=rec?null:mats.find(x=>x.actif!==false&&norm(x.nom)===norm(kn));
+    if(!rec&&!m){plan.erreurs.push('Ligne '+(i+2)+' ('+p.name+') : « '+kn+' » n\'est ni une recette ni une matière');e.err=true;return;}
+    if(g==null||g<=0){plan.erreurs.push('Ligne '+(i+2)+' ('+p.name+') : grammes manquants pour « '+kn+' »');e.err=true;return;}
+    e.c.push({recette_id:rec?rec.id:null,ingredient_id:m?m.id:null,grammes:g,nom:rec?'📒 '+rec.nom:m.nom});
+  });
+  Object.keys(parP).forEach(k=>{const e=parP[k];if(e.err)e.c=[];if(e.c.length||e.f)plan.prods.push(Object.assign(e,{remplace:composDe(e.p.id).length>0}));});
+  return plan;
+}
+function renderCoPlan(){
+  const p=coPlan,el=document.getElementById('coRes');if(!el||!p)return;
+  const nouv=p.prods.filter(e=>e.c.length&&!e.remplace),repl=p.prods.filter(e=>e.c.length&&e.remplace),seul=p.prods.filter(e=>!e.c.length&&e.f);
+  const li=e=>'<li>'+esc(e.p.name)+(e.c.length?' : '+e.c.map(c=>esc(c.nom)+' '+fq(c.grammes)+' g').join(' + '):'')+(e.f?' <span class="muted">(étiquette)</span>':'')+'</li>';
+  let h='<div class="card"><h3 style="margin-top:0">Aperçu — rien n\'est encore enregistré</h3>';
+  if(nouv.length)h+='<b>🥐 '+nouv.length+' nouvelle(s) composition(s)</b><ul>'+nouv.map(li).join('')+'</ul>';
+  if(repl.length)h+='<b style="color:var(--orange)">🥐 '+repl.length+' composition(s) remplacée(s)</b><ul>'+repl.map(li).join('')+'</ul>';
+  if(seul.length)h+='<b>🏷️ '+seul.length+' étiquette(s) mise(s) à jour seulement</b><ul>'+seul.map(li).join('')+'</ul>';
+  if(p.inconnus.length)h+='<div class="banner warn">Produit(s) pas trouvé(s) (ignorés) : '+p.inconnus.map(esc).join(', ')+'</div>';
+  if(p.erreurs.length)h+='<div class="banner warn"><b>À corriger dans le fichier</b> (ces produits ne sont pas touchés) :<br>'+p.erreurs.map(esc).join('<br>')+'</div>';
+  const n=p.prods.length;
+  h+='<div class="bar" style="justify-content:flex-end"><button class="b" onclick="coPlan=null;renderPv()">Annuler</button>'
+    +(n?'<button class="b gold" onclick="coAppliquer()">Importer ('+n+' produit'+(n>1?'s':'')+')</button>':'<span class="muted">Rien à importer.</span>')+'</div></div>';
+  el.innerHTML=h;
+}
+async function coAppliquer(){
+  const p=coPlan;if(!p)return;let n=0;
+  try{
+    for(const e of p.prods){const pid=e.p.id;
+      if(e.c.length){const rows=e.c.map((c,i)=>({id:nid('fc'),product_id:pid,recette_id:c.recette_id,ingredient_id:c.ingredient_id,grammes:c.grammes,position:i+1}));
+        let r=await supa.from('ft_compositions').delete().eq('product_id',pid);if(r.error)throw r.error;
+        r=await supa.from('ft_compositions').insert(rows);if(r.error)throw r.error;
+        compos=compos.filter(x=>x.product_id!==pid).concat(rows);}
+      if(e.f){const fp=Object.assign({},ftProd[pid]||{product_id:pid},e.f,{product_id:pid,maj_le:new Date().toISOString(),maj_par:compte});
+        const r=await supa.from('ft_produits').upsert(fp,{onConflict:'product_id'});if(r.error)throw r.error;ftProd[pid]=fp;}
+      n++;}
+  }catch(e){toast('Import arrêté après '+n+' produit(s) : '+(e.message||e));coPlan=null;renderPv();return;}
+  toast(n+' produit(s) importé(s)');coPlan=null;renderPv();
 }
 
 // ---------- v20.377 — 💶 Prix d'achat par société + 📊 Marges (coût matière seule) ----------
