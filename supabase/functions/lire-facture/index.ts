@@ -5,6 +5,8 @@
 //  2. Depuis le programme Gmail de Phil (v20.380, en-tête x-lbdd-secret = ach_config.mail_secret) : reçoit les factures
 //     des fournisseurs reconnus par leur adresse, les range, les lit et les VALIDE SEULES si tout va bien
 //     (lignes déjà apprises, total juste, pas d'écart > 15 %) ; sinon « à vérifier » avec les raisons (motifs).
+//  3. (v20.381) Depuis la tablette d'une boutique (local, veigne, tours, saint-avertin) avec { bon: true } : lit un BON DE
+//     LIVRAISON photographié à la réception (lignes + quantités livrées), rien n'est écrit ici.
 // La clé Anthropic vient du secret ANTHROPIC_API_KEY : jamais exposée au front. Réglage « Verify JWT » : OFF.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -77,24 +79,27 @@ Deno.serve(async (req) => {
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, (Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))!);
     const u = jwt ? await sb.auth.getUser(jwt) : null;
     const compte = String(u?.data?.user?.email || "").split("@")[0];
-    if (compte !== "backoffice" && compte !== "master") return json({ error: "Réservé au BackOffice" }, 403);
+    const body = await req.json();
+    const boutique = ["local", "veigne", "tours", "saint-avertin"].includes(compte);
+    if (compte !== "backoffice" && compte !== "master" && !(boutique && body && body.bon === true)) return json({ error: "Réservé au BackOffice" }, 403);
 
     if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "Clé API manquante côté serveur (secret ANTHROPIC_API_KEY)" }, 500);
-    const body = await req.json();
     const { fichier, mimeType, matieres, fournisseurs } = body;
     if (!fichier) return json({ error: "Aucun fichier reçu" }, 400);
-    const r = await lecture(String(fichier), String(mimeType || "image/jpeg"), matieres || [], fournisseurs || []);
+    const r = await lecture(String(fichier), String(mimeType || "image/jpeg"), matieres || [], fournisseurs || [], body.bon === true);
     return r.erreur ? json({ error: r.erreur }, r.status || 422) : json({ ok: true, lecture: r.lecture, modele: r.modele, usage: r.usage });
   } catch (e: any) {
     return json({ error: String(e?.message || e) }, 500);
   }
 });
 
-async function lecture(data: string, mimeType: string, matieres: any[], fournisseurs: any[]): Promise<any> {
+async function lecture(data: string, mimeType: string, matieres: any[], fournisseurs: any[], bon = false): Promise<any> {
   const catalogue = matieres
     .map((m: any) => `- id="${m.id}" · ${m.nom}${m.unite ? ` (${m.unite})` : ""}${m.code ? ` · code fournisseur="${m.code}"` : ""}`)
     .join("\n");
-  const prompt = `Tu lis une facture de fournisseur pour une boulangerie-pâtisserie artisanale française (Les Blés de Demain).
+  const prompt = (bon ? `C'EST UN BON DE LIVRAISON, photographié à la réception de la marchandise : les quantités livrées comptent avant tout, les prix sont souvent absents (null). Numéro = numéro du bon de livraison. type_document = "bon_livraison" (ou "facture" si c'est en réalité une facture).
+
+` : "") + `Tu lis une facture de fournisseur pour une boulangerie-pâtisserie artisanale française (Les Blés de Demain).
 Le but : connaître le prix d'achat de chaque matière première, pour calculer le coût des recettes.
 
 En-tête : type de document, nom du fournisseur, nom du client facturé, lieu de livraison (nom et ville de l'adresse de livraison si elle diffère de la facturation, sinon null), numéros des bons de livraison repris sur la facture (liste, vide s'il n'y en a pas), numéro, date (AAAA-MM-JJ).
@@ -289,6 +294,19 @@ async function traiter(mid: string, four: any, p: any, sb: any) {
     if (ecart != null && Math.abs(ecart) > ECART_MAX) motifs.push(nom + " : " + (ecart > 0 ? "+" : "") + Math.round(ecart) + " %");
     nouveaux.push({ ...row, poids_piece_g: row.unite === "pièce" && cur && cur.unite === "pièce" ? cur.poids_piece_g : null,
       societe: soc, ingredient_id: l.ingredient_id, fournisseur: four.nom, date_effet: date, saisi_par: "mail · facture" + (numero ? " " + numero : "") });
+  }
+  // v20.381 — un bon de cette facture pointé en boutique avec un manquant / un abîmé : jamais validée seule (avoir à demander)
+  const nums = (lec.bons_livraison || []).map((n: any) => norm(n).replace(/\s+/g, "")).filter(Boolean);
+  if (nums.length) {
+    const bons = (await tout(sb, "ach_documents", "id,numero,fournisseur_id", (q) => q.eq("type", "bon_livraison")))
+      .filter((b) => (!b.fournisseur_id || b.fournisseur_id === four.id) && nums.includes(norm(b.numero).replace(/\s+/g, "")));
+    if (bons.length) {
+      const lb = await tout(sb, "ach_lignes", "document_id,libelle,etat", (q) => q.in("document_id", bons.map((b) => b.id)));
+      lb.filter((l) => l.etat === "manquant" || l.etat === "abime").forEach((l) => {
+        const b = bons.find((x) => x.id === l.document_id);
+        motifs.push("bon " + (b && b.numero) + " : " + (l.libelle || "ligne") + (l.etat === "abime" ? " abîmé" : " manquant") + " → avoir à demander");
+      });
+    }
   }
   const ok = motifs.length === 0, maint = new Date().toISOString();
   const d = await sb.from("ach_documents").insert({ ...docBase, fournisseur_nom: lec.fournisseur || null, numero, date_doc: date,

@@ -1185,7 +1185,8 @@ async function facLoad(){
   const [f,d,a]=await Promise.all([ftAll('ach_fournisseurs','*').catch(()=>null),
     ftAll('ach_documents','*').catch(()=>null),
     ftAll('ach_articles','*').catch(()=>null)]);
-  facManque=f===null||d===null||a===null;facFour=(f||[]).sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom)));facDocs=d||[];facArt=a||[];
+  facManque=f===null||d===null||a===null;facFour=(f||[]).sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom)));facDocs=(d||[]).filter(x=>x.type!=='bon_livraison');facArt=a||[];
+  await facBonsLoad(d||[]); // v20.381
 }
 function facMoisCur(){if(!facMois)facMois=aujourdhui().slice(0,7);return facMois;}
 function facMoisLbl(m){const p=m.split('-');return ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][+p[1]-1]+' '+p[0];}
@@ -1235,6 +1236,12 @@ async function renderFac(){
     +'<b>les prix d\'achat se mettent à jour</b> à la date de la facture. L\'app retient tes corrections chez chaque fournisseur.</div>'
     +'<div id="facProg">'+facProg+'</div>';
   if(aVerif.length){h+='<div class="grp">À vérifier ('+aVerif.length+')</div>';aVerif.forEach(d=>{h+=facRowHtml(d);});}
+  const avoirs=docs.filter(d=>!d.avoir_demande_le&&facBonsDe(d).boutique.some(b=>b.avoir_note==='manquant'));
+  if(avoirs.length){h+='<div class="grp" style="color:var(--red)">✉️ Avoirs à demander ('+avoirs.length+')</div>';avoirs.forEach(d=>{h+=facRowHtml(d);});}
+  const att=facBonsAttente();
+  if(att.length){h+='<div class="grp">📸 Bons avec un manquant, facture pas encore arrivée ('+att.length+')</div>';
+    att.forEach(b=>{h+='<div class="row" onclick="facBonVoir(\''+esc(String(b.id))+'\')"><div class="n">'+esc(facFourNom(b))+(b.numero?' <span class="muted">bon n° '+esc(b.numero)+'</span>':'')
+      +'<div class="s">'+esc(SITE_NOMS[b.site]||b.site||'')+' · '+dateCourte(b.saisi_le)+(b.note?' · '+esc(b.note):'')+'</div></div><span class="badge w">⚠️ manquant</span></div>';});}
   const fours={};docs.filter(d=>d.statut==='valide'&&String(d.date_doc||d.saisi_le||'').slice(0,7)===mois).forEach(d=>{const k=d.fournisseur_id||'?'+facFourNom(d);
     fours[k]=fours[k]||{nom:facFourNom(d),n:0,ht:0,ttc:0};fours[k].n++;fours[k].ht+=+d.total_ht||0;fours[k].ttc+=+d.total_ttc||0;});
   h+='<div class="bar" style="margin-top:14px"><button class="b sm" onclick="facMoisPlus(-1)">◀</button><b style="font-size:16px">'+esc(facMoisLbl(mois))+'</b><button class="b sm" onclick="facMoisPlus(1)">▶</button>'
@@ -1251,6 +1258,7 @@ function facRowHtml(d){
   return '<div class="row" onclick="facOuvrir(\''+esc(String(d.id))+'\')"><div class="n">'+esc(facFourNom(d))+(d.numero?' <span class="muted">n° '+esc(d.numero)+'</span>':'')
     +'<div class="s">'+(d.date_doc?dateCourte(d.date_doc):'date ?')+(d.total_ht!=null?' · '+fe(d.total_ht)+' € HT':'')+(d.total_ttc!=null?' · '+fe(d.total_ttc)+' € TTC':'')+'</div></div>'
     +(d.source==='mail'?'<span class="badge f" title="Reçue par mail">📧</span>':'')
+    +(facBonsDe(d).boutique.some(b=>b.avoir_note==='manquant')?(d.avoir_demande_le?'<span class="badge f">✉️ avoir demandé</span>':'<span class="badge w">⚠️ manquant au bon</span>'):'')
     +(err?'<span class="badge w">à saisir à la main</span>':d.statut==='valide'?'<span class="badge f">✓ '+(d.auto_valide?'validée seule':'validée')+'</span>':'<span class="badge w">à vérifier</span>')+'</div>';
 }
 
@@ -1367,7 +1375,7 @@ function renderFacEd(){
     +'<div><label>Total HT</label><input inputmode="decimal" value="'+esc(fq(d.total_ht))+'" onchange="facSet(\'total_ht\',num(this.value))"></div>'
     +'<div><label>TVA · TTC</label><div style="display:flex;gap:6px"><input inputmode="decimal" style="width:50%" value="'+esc(fq(d.total_tva))+'" onchange="facSet(\'total_tva\',num(this.value))">'
     +'<input inputmode="decimal" style="width:50%" value="'+esc(fq(d.total_ttc))+'" onchange="facSet(\'total_ttc\',num(this.value))"></div></div></div>'
-    +'<div id="facCtl" style="margin-top:8px"></div>'
+    +'<div id="facCtl" style="margin-top:8px"></div>'+facBonsHtml(d)
     +'<div class="muted" style="margin:8px 0 4px"><b>Contenance</b> = ce que contient UNE unité facturée (un sac de 25 kg → 25 kg ; au kg → 1 kg). 🧠 = l\'app s\'en souvient chez ce fournisseur.</div>'
     +'<div style="overflow-x:auto"><table class="l"><tr><th>Article</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">Montant HT</th><th>Matière</th><th>Contenance</th><th>Prix</th><th title="Ligne qui ne fait pas un prix : port, consigne…">Ignorer</th></tr>';
   facEd.l.forEach((l,i)=>{const a=facAppris(l,d.fournisseur_id);
@@ -1441,6 +1449,94 @@ async function facValider(){
     if(d.date_doc)facMois=d.date_doc.slice(0,7);
     facFermer();
   }catch(e){toast('Pas validée : '+(e.message||e));}
+}
+
+// ===================== v20.381 — bons de livraison ↔ factures, manquants, mail d'avoir =====================
+// Les boutiques photographient et pointent leurs bons (📸 Bon dans l'app) ; ici chaque facture retrouve ses bons par les
+// numéros imprimés dessus (lecture.bons_livraison) : bons des boutiques + bons de farine bio de Fabrication (fab_livraisons).
+let facBons=[], facBonL=[], facBio=[];
+function facNb(n){return norm(n).replace(/\s+/g,'');}
+async function facBonsLoad(docs){
+  facBons=(docs||[]).filter(d=>d.type==='bon_livraison');
+  facBonL=[];const ids=facBons.map(b=>b.id);
+  for(let i=0;i<ids.length;i+=200){const r=await supa.from('ach_lignes').select('*').in('document_id',ids.slice(i,i+200));if(!r.error)facBonL=facBonL.concat(r.data||[]);}
+  try{facBio=await ftAll('fab_livraisons','id,numero_bon,ingredient_id,quantite_kg,site,date_livraison,photo_url,fournisseur_id');}catch(e){facBio=[];}
+}
+function facBonsDe(d){ // { boutique: [bons], bio: [lignes fab_livraisons], nums: [...] }
+  const lec=d.lecture||{},nums=(lec.bons_livraison||[]).map(facNb).filter(Boolean);
+  const boutique=nums.length?facBons.filter(b=>nums.indexOf(facNb(b.numero))!==-1&&(!b.fournisseur_id||!d.fournisseur_id||b.fournisseur_id===d.fournisseur_id)):[];
+  const bio=nums.length?facBio.filter(x=>nums.indexOf(facNb(x.numero_bon))!==-1):[];
+  return {nums:lec.bons_livraison||[],boutique,bio};
+}
+function facBonLignes(b){return facBonL.filter(l=>l.document_id===b.id).sort((x,y)=>(x.ordre||0)-(y.ordre||0));}
+function facBonPb(b){return facBonLignes(b).filter(l=>l.etat==='manquant'||l.etat==='abime');}
+function facManquants(d){ // lignes à créditer : bon pointé manquant / abîmé, rapproché de la ligne de facture
+  const r=[];facBonsDe(d).boutique.forEach(b=>facBonPb(b).forEach(l=>{
+    const lf=(facEd&&facEd.d.id===d.id?facEd.l:[]).find(x=>(l.ref&&facNb(x.ref)===facNb(l.ref))||(!l.ref&&norm(x.libelle)===norm(l.libelle)));
+    const fact=lf&&lf.qte!=null?+lf.qte:(l.qte!=null?+l.qte:null),recu=l.qte_recue!=null?+l.qte_recue:0;
+    const manque=fact!=null?Math.max(0,fact-recu):null,pu=lf?facPu(lf):null;
+    r.push({bon:b,l,lf,fact,recu,manque,pu,montant:manque!=null&&pu!=null?Math.round(manque*pu*100)/100:null});}));
+  return r;
+}
+const SITE_NOMS={local:'Le Local',veigne:'Veigné',tours:'Tours','saint-avertin':'St-Avertin'};
+function facBonsHtml(d){
+  const b=facBonsDe(d);if(!b.nums.length&&!b.boutique.length)return '';
+  let h='<div class="card" style="padding:10px;margin-top:8px"><b>📸 Bons de livraison</b>';
+  b.nums.forEach(n=>{const sb=b.boutique.filter(x=>facNb(x.numero)===facNb(n)),bb=b.bio.filter(x=>facNb(x.numero_bon)===facNb(n));
+    h+='<div style="margin-top:6px"><b>n° '+esc(n)+'</b> · ';
+    if(sb.length)sb.forEach(x=>{const pb=facBonPb(x);
+      h+=(x.statut!=='pointe'?'<span style="color:var(--orange)">photographié à '+esc(SITE_NOMS[x.site]||x.site)+', pas encore pointé</span>'
+        :pb.length?'<span style="color:var(--red)"><b>⚠️ '+pb.length+' manquant'+(pb.length>1?'s':'')+' / abîmé'+(pb.length>1?'s':'')+'</b></span> · pointé à '+esc(SITE_NOMS[x.site]||x.site)+(x.pointe_par?' par '+esc(x.pointe_par):'')
+        :'<span style="color:var(--green)">✓ tout est arrivé</span> · pointé à '+esc(SITE_NOMS[x.site]||x.site)+(x.pointe_par?' par '+esc(x.pointe_par):''))
+        +' <a href="#" onclick="facBonVoir(\''+esc(String(x.id))+'\');return false">voir</a>';
+      if(x.note)h+='<div class="s" style="color:var(--red)">note : '+esc(x.note)+'</div>';});
+    else if(bb.length)h+='<span class="muted">🌾 bon de farine bio enregistré dans Fabrication ('+bb.map(x=>fe(x.quantite_kg,0)+' kg').join(', ')+')</span>';
+    else h+='<span class="muted">pas photographié en boutique</span>';
+    h+='</div>';});
+  const m=facManquants(d);
+  if(m.length){const tot=m.reduce((s,x)=>s+(x.montant||0),0);
+    h+='<table class="l" style="margin-top:8px"><tr><th>Article</th><th class="num">Facturé</th><th class="num">Reçu</th><th class="num">À créditer</th></tr>'
+      +m.map(x=>'<tr><td>'+esc(x.l.libelle||x.l.ref||'')+(x.l.etat==='abime'?' <span class="badge w">abîmé</span>':'')+'</td><td class="num">'+(x.fact!=null?fq(x.fact):'?')+'</td><td class="num">'+fq(x.recu)+'</td><td class="num">'+(x.montant!=null?fe(x.montant)+' €':'?')+'</td></tr>').join('')
+      +'<tr><td colspan="3"><b>Total HT</b></td><td class="num"><b>'+fe(tot)+' €</b></td></tr></table>'
+      +'<div class="bar" style="margin-top:8px">'+(d.avoir_demande_le?'<span class="badge f">✉️ avoir demandé le '+dateCourte(d.avoir_demande_le)+'</span>':'')
+      +'<span style="flex:1"></span><button class="b gold" onclick="facAvoir()">✉️ '+(d.avoir_demande_le?'Redemander':'Demander')+' un avoir</button></div>';}
+  return h+'</div>';
+}
+function facAvoirTexte(d){
+  const m=facManquants(d),f=facFourById(d.fournisseur_id)||{},tot=m.reduce((s,x)=>s+(x.montant||0),0);
+  const sites=[...new Set(m.map(x=>SITE_NOMS[x.bon.site]||x.bon.site))].join(', ');
+  const corps='Bonjour,\n\nSur votre facture n° '+(d.numero||'?')+(d.date_doc?' du '+dateCourte(d.date_doc):'')+', des articles facturés ne nous ont pas été livrés ou sont arrivés abîmés'
+    +(sites?' (livraison à '+sites+')':'')+' :\n\n'
+    +m.map(x=>'- '+(x.l.libelle||x.l.ref||'')+(x.l.ref?' (réf. '+x.l.ref+')':'')+' : facturé '+(x.fact!=null?fq(x.fact):'?')+', reçu '+fq(x.recu)+(x.l.etat==='abime'?' (abîmé)':'')
+      +(x.montant!=null?' → '+fe(x.montant)+' € HT':'')+' · bon n° '+(x.bon.numero||'?')).join('\n')
+    +'\n\nMontant à créditer : '+fe(tot)+' € HT.\nMerci de nous faire parvenir un avoir.\n\nCordialement,\nPhilippe\nLes Blés de Demain';
+  return {to:f.email||((f.emails||[])[0])||'',sujet:'Demande d\'avoir – facture n° '+(d.numero||'?'),corps};
+}
+async function facAvoir(){
+  if(!facEd)return;const d=facEd.d,t=facAvoirTexte(d);
+  const url='mailto:'+encodeURIComponent(t.to)+'?subject='+encodeURIComponent(t.sujet)+'&body='+encodeURIComponent(t.corps);
+  try{window.location.href=url;}catch(e){}
+  const v={avoir_demande_le:new Date().toISOString()};
+  const r=await supa.from('ach_documents').update(v).eq('id',d.id);if(r.error){toast('Mail ouvert, mais pas noté : '+(r.error.message||''));return;}
+  Object.assign(d,v);const i=facDocs.findIndex(x=>String(x.id)===String(d.id));if(i!==-1)Object.assign(facDocs[i],v);
+  toast('Mail d\'avoir prêt dans ta messagerie : relis et envoie');renderFacEd();
+}
+async function facBonVoir(id){
+  const b=facBons.find(x=>String(x.id)===String(id));if(!b)return;
+  let url=null;if(b.fichier&&supa.storage){try{const s=await supa.storage.from('achats').createSignedUrl(b.fichier,3600);url=s&&s.data&&s.data.signedUrl;}catch(e){}}
+  const ls=facBonLignes(b);const retour=facEd?'facOuvrir(\''+esc(String(facEd.d.id))+'\')':'ftClose()';
+  let h='<div class="bar" style="margin-bottom:6px"><h3 style="margin:0;flex:1">📸 Bon '+esc(facFourNom(b))+(b.numero?' n° '+esc(b.numero):'')+'</h3>'
+    +(url?'<a class="b sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+esc(url)+'">📄 Voir la photo</a>':'')+'<button class="b" onclick="'+retour+'">✕</button></div>'
+    +'<div class="muted">'+esc(SITE_NOMS[b.site]||b.site||'')+' · '+dateCourte(b.saisi_le)+(b.pointe_par?' · pointé par '+esc(b.pointe_par):'')+(b.statut!=='pointe'?' · <b style="color:var(--orange)">pas encore pointé</b>':'')+'</div>'
+    +(b.note?'<div class="banner warn">'+esc(b.note)+'</div>':'');
+  h+=ls.length?'<table class="l" style="margin-top:8px"><tr><th>Article</th><th class="num">Livré</th><th>État</th><th class="num">Reçu en bon état</th></tr>'
+    +ls.map(l=>'<tr><td>'+esc(l.libelle||l.ref||'')+'</td><td class="num">'+fq(l.qte)+' '+esc(l.unite_facture||'')+'</td><td>'+(l.etat==='manquant'?'<b style="color:var(--red)">manquant</b>':l.etat==='abime'?'<b style="color:var(--red)">abîmé</b>':'✓')+'</td><td class="num">'+fq(l.qte_recue)+'</td></tr>').join('')+'</table>'
+    :'<div class="muted" style="margin-top:8px">Bon pas lu : seule la note compte.</div>';
+  ftOpen(h);
+}
+function facBonsAttente(){ // bons pointés avec un manquant, pas encore rattachés à une facture
+  const lies={};facDocs.forEach(d=>facBonsDe(d).boutique.forEach(b=>{lies[b.id]=1;}));
+  return facBons.filter(b=>b.societe===facSoc&&b.avoir_note==='manquant'&&!lies[b.id]);
 }
 
 // ===================== v20.380 — 📧 Factures reçues par mail (programme Gmail de Phil) =====================

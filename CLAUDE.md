@@ -879,6 +879,23 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   les raisons (`ach_documents.motifs`, bandeau dans la facture). Valider à la main efface les raisons ; une ligne laissée « pas une matière suivie »
   s'apprend aussi. Fonctions `mailLoad`, `mailProgramme`, `renderMail`, `mailRelier`, `mailIgnorer`, `mailSociete` ; serveur `modeMail`, `recevoir`,
   `traiter`. Limites : factures téléchargées sur les sites des fournisseurs = toujours à déposer (leur demander l'envoi par mail). Test : spec 77.
+- **📸 Bons de livraison en boutique + avoirs — v20.381 (13/12, `migration-v20.381-bons-livraison-avoirs.sql`)** : étapes 2 et 3 du plan B.
+  Choix de Phil : **photo + pointage**, bouton en haut de l'écran de chaque boutique, bons bio réutilisés, manquants chez Phil dans 🧾 Factures.
+  **App** : bouton **« 📸 Bon »** dans l'en-tête (Le Local, Veigné, Tours, St-Avertin ; `blMajBouton`, `BL_SITES`), sans code : fournisseur (liste
+  `ach_fournisseurs`, sinon reconnu par le nom lu) → photo(s) / PDF → `achats/bons/<boutique>/<mois>/bl_…` → `lire-facture` avec `{ bon: true }`
+  (comptes boutiques acceptés pour un bon seulement, catalogue des matières non envoyé) → `ach_documents` type `bon_livraison` (`site`, `societe`
+  d'après `ft_sites`, statut `a_pointer`) + `ach_lignes` (`etat` ok, `qte_recue` = livré) → pointage : **« ✓ Tout est bon »** en un appui, ou par ligne
+  ✓ / Manquant / Abîmé + « reçu en bon état » ; bon illisible = « Il manque quelque chose » avec note obligatoire ; prénom (`peopleOf`) ; statut `pointe`,
+  `avoir_note = 'manquant'` s'il y a un problème. **Aucun prix à l'écran.** Liste des bons des 14 derniers jours (rouvrir, pointer plus tard).
+  Fonctions `openBonLivraison`, `blEnvoyer`, `blPointage`, `blSetL`, `blSetQ`, `blValider`. **Droits** : une boutique lit / crée / pointe SES bons
+  (règles par action, pas de suppression), jamais les factures ; lit la liste des fournisseurs ; photos sous `bons/<son compte>/`.
+  **Fiches → 🧾 Factures** : une facture retrouve ses bons par les numéros imprimés dessus (`lecture.bons_livraison`, espaces ignorés, `facBonsDe`) :
+  bons des boutiques **et bons de farine bio de Fabrication** (`fab_livraisons.numero_bon`, information seulement) ; bloc « 📸 Bons de livraison »
+  (pointé tout bon / manquants / pas encore pointé / pas photographié, « voir » = photo + lignes, `facBonVoir`) ; tableau **à créditer** (facturé − reçu ×
+  PU de la ligne de facture, `facManquants`) ; **« ✉️ Demander un avoir »** = `mailto:` à l'adresse du fournisseur (`email`, sinon 1re de `emails`),
+  objet + texte pré-remplis signés Philippe (`facAvoirTexte`), puis `avoir_demande_le` (« ✉️ avoir demandé le … », Redemander). Registre : « ✉️ Avoirs à
+  demander », « 📸 Bons avec un manquant, facture pas encore arrivée », badges. **Facture par mail** : un bon rattaché avec un manquant / abîmé =
+  jamais validée seule (motif « avoir à demander »). Test : spec 78.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
