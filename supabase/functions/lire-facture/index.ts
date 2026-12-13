@@ -19,11 +19,13 @@ const nb = { type: ["number", "null"] };
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["type_document", "fournisseur", "client", "numero", "date", "total_ht", "total_tva", "total_ttc", "lignes", "remarques"],
+  required: ["type_document", "fournisseur", "client", "livraison", "bons_livraison", "numero", "date", "total_ht", "total_tva", "total_ttc", "lignes", "remarques"],
   properties: {
     type_document: { type: "string", enum: ["facture", "avoir", "bon_livraison", "autre"] },
     fournisseur: str,
     client: str,
+    livraison: str,
+    bons_livraison: { type: "array", items: { type: "string" } },
     numero: str,
     date: str,
     total_ht: nb,
@@ -83,16 +85,18 @@ async function lireFacture(data: string, mimeType: string, matieres: any[], four
   const prompt = `Tu lis une facture de fournisseur pour une boulangerie-pâtisserie artisanale française (Les Blés de Demain).
 Le but : connaître le prix d'achat de chaque matière première, pour calculer le coût des recettes.
 
-En-tête : type de document, nom du fournisseur, nom du client facturé, numéro, date (AAAA-MM-JJ), totaux HT / TVA / TTC.
+En-tête : type de document, nom du fournisseur, nom du client facturé, lieu de livraison (nom et ville de l'adresse de livraison si elle diffère de la facturation, sinon null), numéros des bons de livraison repris sur la facture (liste, vide s'il n'y en a pas), numéro, date (AAAA-MM-JJ).
+Totaux HT / TVA / TTC = ceux de CETTE facture (« total de la facture », « net à payer »), jamais le cumul ou le relevé d'autres factures imprimé en bas de page.
 
 Une entrée dans "lignes" par ligne d'article de la facture, dans l'ordre :
 - ref : code article du fournisseur s'il y en a un ; libelle : le libellé tel qu'écrit.
 - qte : quantité facturée ; unite_facture : l'unité de cette quantité telle qu'écrite (colis, sac, carton, kg, L, pièce…).
-- prix_unitaire_ht : prix HT d'UNE unité facturée, remises de ligne déduites. S'il manque mais que montant_ht et qte sont lus, c'est montant_ht ÷ qte.
+- prix_unitaire_ht : prix HT d'UNE unité facturée, remises de ligne déduites. Règle : qte × prix_unitaire_ht = montant_ht. Si la facture donne le prix à la bouteille ou à la pièce alors que la quantité est en packs ou en colis (colonne conditionnement : « pack 24 », « COND' 24 »), prends prix_unitaire_ht = montant_ht ÷ qte. Dans le doute, montant_ht ÷ qte.
 - montant_ht : montant HT de la ligne ; tva_pct : taux de TVA de la ligne (5.5, 10, 20…).
 - contenance + contenance_unite : ce que contient UNE unité facturée, dans l'unité de la matière. « Farine T65 sac 25 kg », 2 sacs : contenance 25, kg. « Beurre 10 × 1 kg », 1 colis : contenance 10, kg. « Œufs plateau de 30 » : 30, pièce. Facturé au kg : contenance 1, kg. Seulement si c'est écrit ou évident d'après le libellé, sinon null.
 - ingredient_id : l'id de la matière du catalogue ci-dessous qui correspond, si tu en es sûr, sinon null. Un même produit sous une autre marque ou un autre conditionnement correspond quand même (« Beurre doux 82 % plaque 2 kg » = Beurre).
-- ignore : true pour ce qui n'est pas un article acheté : frais de port, consignes et déconsignes, éco-participation, remise globale, sous-totaux.
+- ignore : true pour ce qui n'est pas un article acheté : frais de port, consignes et déconsignes, éco-participation, taxe sucre et autres taxes, remise globale. Une taxe imprimée sous un article (« Taxe : taxe sucre … ») est une ligne à part avec son montant, ignore true, libellé « Taxe sucre – » + l'article.
+Ne sont PAS des lignes : les mentions de lot, DDM, DLUO, « Qte= », les titres de bon de livraison ou de commande, « rupture », « montant de commande », les sous-totaux, le relevé des factures précédentes.
 - confiance : "basse" quand la ligne est mal lisible ou que tu as dû deviner un chiffre.
 
 N'invente rien : un chiffre illisible vaut null. Ne recopie pas deux fois une ligne présente sur deux pages.

@@ -1358,7 +1358,7 @@ function renderFacEd(){
     +'<option value="">'+(fourLu?'➕ Nouveau : '+esc(d.fournisseur_nom):'— choisir —')+'</option>'
     +facFour.filter(f=>f.actif!==false||f.id===d.fournisseur_id).map(f=>'<option value="'+esc(f.id)+'"'+(f.id===d.fournisseur_id?' selected':'')+'>'+esc(f.nom)+'</option>').join('')+'</select></div>'
     +'<div><label>Société</label><select onchange="facSet(\'societe\',this.value)">'+socs().map(s=>'<option value="'+s+'"'+(s===d.societe?' selected':'')+'>'+esc(socLbl(s,true))+'</option>').join('')+'</select>'
-    +(lec.client?'<div class="s muted">facturé à : '+esc(lec.client)+'</div>':'')+'</div>'
+    +(lec.client||lec.livraison?'<div class="s muted">'+(lec.client?'facturé à : '+esc(lec.client):'')+(lec.livraison?' · livré à : '+esc(lec.livraison):'')+'</div>':'')+(lec.bons_livraison&&lec.bons_livraison.length?'<div class="s muted">bon'+(lec.bons_livraison.length>1?'s':'')+' de livraison : '+lec.bons_livraison.map(esc).join(', ')+'</div>':'')+'</div>'
     +'<div><label>N° de facture</label><input value="'+esc(d.numero||'')+'" onchange="facSet(\'numero\',this.value.trim()||null)"></div>'
     +'<div><label>Date de la facture (= date des nouveaux prix)</label><input type="date" value="'+esc(d.date_doc||'')+'" onchange="facSet(\'date_doc\',this.value||null)"></div>'
     +'<div><label>Total HT</label><input inputmode="decimal" value="'+esc(fq(d.total_ht))+'" onchange="facSet(\'total_ht\',num(this.value))"></div>'
