@@ -899,6 +899,28 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
+## 🧼 Hygiène (HACCP) — remplace Octopus (v20.382, 13/12/2026, maquette `hygiene-mockup.html`, migration `migration-v20.382-hygiene.sql`)
+
+Comparatif Otami / Kooklin / ChefsTouch (13/12) : le vrai manque de l'app = l'hygiène. Phil : « Remplacer Octopus » (logiciel HACCP
+utilisé aujourd'hui). Plan en 3 étapes : (1) onglet Hygiène, (2) contrôle à réception dans 📸 Bon (lot / DLC / température), (3) sondes
+connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche** pendant le rodage et **exporter son historique** avant de résilier.
+- **Étape 1 (v20.382)** : module à part **`hygiene.js`** (chargé par l'app, `hygiene.js?v=…`). Onglet **« 🧼 Hygiène »** au Local, à Veigné, Tours,
+  St-Avertin (fin de la barre), **pastille** = à noter + à cocher + à jeter (`hyBadgeCount`, chargé en arrière-plan à l'entrée, `hyBadgeMaj`).
+  Prénom choisi une fois en haut (`peopleOf`, mémorisé `rememberPerson`), obligatoire pour toute saisie.
+  - **Températures** : chaque appareil noté **matin (avant 14h, `HY_SOIR`) et soir** au pavé (signe moins tout seul pour un congélateur) ;
+    **hors norme** (`t_min` / `t_max`) = fenêtre « Qu'avez-vous fait ? » (choix + détail) → `action` ; bandeau rouge tant qu'il n'y a pas de réponse.
+  - **Nettoyage** : tâches `jour` / `semaine` (jour prévu, 0 = lundi) / `mois` ; un appui = fait (`hy_faits`, clé de période `2026-12-14`,
+    `S:<lundi>`, `M:2026-12`), un 2e = annulé (dans la journée seulement, règle en base) ; « En retard : c'était lundi ».
+  - **Étiquettes « entamé »** : produit ouvert → étiquette Brother (`printLabels`, classes `.lb`) « ouvert le… / à utiliser jusqu'au… » (+ N jours
+    de la fiche) → `hy_ouverts` ; liste jusqu'à **Fini / 🗑 Jeté** (dernier jour / dépassé en rouge) ; 🖨 réimprimer.
+  - **BackOffice → 🧼 Hygiène** : **Registre** semaine × 4 sites (% de ce qui devait être fait : 2 relevés par appareil + tâches à leur échéance,
+    `hyBilanJour` ; rien avant la création de l'appareil / la tâche), détail d'une journée, hors normes, produits jetés, **feuille A4 paysage**
+    (`hyAdminRegistreHtml`, une page par site : températures, nettoyage, entamés). **Réglages** par site : appareils (min / max), tâches, produits
+    (tous sites ou un seul) ; « Retirer » = `actif false` (le registre garde l'historique) ; **modèle de départ** (`HY_MODELE`, 3 appareils,
+    8 tâches, 8 produits) à corriger d'après Octopus.
+  - **Droits** (`hy_*`) : rien pour la clé publique ; une boutique lit les réglages de SON site et tient SON journal ; BackOffice / maître : tout.
+  - Test : spec 79.
+
 ## Workflow déploiement
 
 1. Modif faite dans Claude Code → diff revu → validé

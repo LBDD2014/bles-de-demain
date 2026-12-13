@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette onglet Hygiène</title>
+<meta name="claude:search" content="Maquette cliquable d'un onglet Hygiène pour tablette de boulangerie : relevés de température des frigos et congélateurs (sondes ou saisie), plan de nettoyage à cocher, étiquettes « entamé le » avec date limite, et registre du BackOffice par site. Remplace un logiciel HACCP du marché.">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FAF6EE,#1b1c27);--card:light-dark(#fff,#262838);--ink:light-dark(#2E3044,#f1ede4);--soft:light-dark(#6b6d76,#b4b1a9);--line:light-dark(#e7e1d3,#383b50);--gold:#CEAB52;--golddk:light-dark(#8B6914,#E8D5A3);--green:light-dark(#4A7C59,#86c79a);--gbg:light-dark(#e4efe6,#1f3527);--red:light-dark(#B83232,#f08a8a);--rbg:light-dark(#f8e1e1,#3d2023);--orange:light-dark(#D4701A,#f0b46a);--obg:light-dark(#fbeedd,#3a2c19);--blue:light-dark(#2C5F8A,#8bbbe6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+.top{background:#2E3044;color:#f6f1e6;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font:700 22px "Playfair Display",Georgia,serif;margin:0;color:var(--gold)}
+.top .site{font-weight:700}.top .sp{flex:1}
+.top select{font:inherit;font-size:16px;padding:6px 10px;border-radius:8px;border:0}
+.note{font-size:13px;color:#cfc9bb}
+.alerte{margin:12px 16px 0;padding:12px 14px;border-radius:12px;background:var(--rbg);color:var(--red);font-weight:600;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.alerte button{border:0;background:var(--red);color:#fff;border-radius:18px;padding:6px 14px;min-height:38px}
+.tabs{display:flex;gap:8px;padding:12px 16px 0;overflow-x:auto}
+.tabs button{flex:none;min-height:48px;padding:8px 16px;border-radius:24px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+.tabs button[aria-selected=true]{border-color:var(--gold);background:#2E3044;color:#fff}
+.tabs .pill{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px}
+.tabs .pill.ok{background:var(--green)}
+main{padding:14px 16px 40px;max-width:1100px;margin:0 auto}
+h2{font:700 24px "Playfair Display",Georgia,serif;margin:6px 0 4px}
+p.sub{margin:0 0 14px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ap{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.ap.ko{border-color:var(--red)}.ap.wait{border-color:var(--orange)}
+.ap .n{font-weight:700;font-size:17px}.ap .lim{font-size:14px;color:var(--soft)}
+.ap .t{font:700 38px/1 "Source Sans 3",sans-serif}
+.ap.ok .t{color:var(--green)}.ap.ko .t{color:var(--red)}.ap.wait .t{color:var(--orange);font-size:20px}
+.ap .src{font-size:14px;color:var(--soft)}
+.spark{display:flex;align-items:flex-end;gap:2px;height:30px}.spark i{flex:1;background:var(--line);border-radius:2px}.spark i.k{background:var(--red)}
+.ap .act{font-size:14px;background:var(--rbg);color:var(--red);border-radius:8px;padding:6px 8px}
+.ap .act.done{background:var(--gbg);color:var(--green)}
+.btn{min-height:44px;border-radius:22px;border:2px solid var(--gold);background:var(--card);color:var(--ink);font-weight:700;padding:6px 14px}
+.btn.p{background:var(--gold);color:#2E3044}
+.grp{margin:18px 0 8px;font-weight:700;color:var(--golddk)}
+.task{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;width:100%;text-align:left;color:var(--ink);min-height:58px}
+.task .bx{flex:none;width:34px;height:34px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700}
+.task.on .bx{background:var(--green);border-color:var(--green);color:#fff}
+.task .tx{flex:1}.task .tx b{display:block}.task .tx span{font-size:14px;color:var(--soft)}
+.task.late .tx span{color:var(--red);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.prods button{min-height:64px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-align:left;padding:8px 10px}
+.prods button b{display:block}.prods button span{font-size:13px;color:var(--soft)}
+.ouv{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ouv .tx{flex:1}.ouv .tx b{display:block}.ouv .tx span{font-size:14px;color:var(--soft)}
+.tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:12px;white-space:nowrap}
+.tag.r{background:var(--rbg);color:var(--red)}.tag.o{background:var(--obg);color:var(--orange)}.tag.g{background:var(--gbg);color:var(--green)}
+.lbl{background:#fff;color:#000;width:248px;border:1px dashed #999;padding:12px;font-family:Arial,sans-serif;margin:8px 0}
+.lbl .p{font-weight:700;font-size:20px}.lbl .big{font-size:17px;font-weight:700;margin-top:6px}.lbl .s{font-size:13px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:center;font-size:15px}
+th:first-child,td:first-child{text-align:left}
+td .c{display:inline-block;min-width:54px;padding:4px 6px;border-radius:8px;font-weight:700}
+.c.g{background:var(--gbg);color:var(--green)}.c.o{background:var(--obg);color:var(--orange)}.c.r{background:var(--rbg);color:var(--red)}
+.scroll{overflow-x:auto}
+.dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dlg.on{display:flex}
+.box{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,100%);max-height:92vh;overflow:auto}
+.box h3{margin:0 0 8px;font:700 21px "Playfair Display",Georgia,serif}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.pad button{min-height:56px;font-size:22px;font-weight:700;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.disp{font:700 40px/1 "Source Sans 3";text-align:center;padding:10px;border-radius:12px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chips button{min-height:44px;border-radius:22px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 12px}
+.chips button[aria-pressed=true]{border-color:var(--gold);background:var(--obg)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.foot{font-size:13px;color:var(--soft);margin-top:24px}
+@media(prefers-reduced-motion:no-preference){.task,.ap{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<div class="top">
+ <h1>🧼 Hygiène</h1>
+ <span class="site">Veigné</span><span class="sp"></span>
+ <label class="note">Écran : <select id="vue"><option value="b">Boutique (tablette)</option><option value="bo">BackOffice (Phil)</option></select></label>
+</div>
+<div id="alerte"></div>
+<div class="tabs" id="tabs" role="tablist"></div>
+<main id="main"></main>
+<div class="dlg" id="dlg"><div class="box" id="box"></div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const now=new Date(2026,11,14,9,40);
+const hm=d=>String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0');
+const PRENOMS=['Zora','Lucas','Inès','Marc'];
+let prenom='Zora';
+const AP=[
+ {n:'Vitrine pâtisserie',min:0,max:4,t:3.1,src:'sonde',h:'9h35',hist:[3,3.2,2.9,3.4,3.1,3,3.3,3.1]},
+ {n:'Chambre froide',min:0,max:4,t:2.4,src:'sonde',h:'9h35',hist:[2,2.3,2.6,2.4,2.2,2.5,2.4,2.4]},
+ {n:'Frigo traiteur',min:0,max:4,t:6.8,src:'sonde',h:'9h35',hist:[3,3.1,3.5,4.2,5.1,6,6.5,6.8],act:null},
+ {n:'Congélateur 1',min:-99,max:-18,t:-21,src:'sonde',h:'9h35',hist:[-21,-22,-21,-20,-21,-22,-21,-21]},
+ {n:'Congélateur 2 (réserve)',min:-99,max:-18,t:null,src:'main',h:null,hist:[]}
+];
+const NET=[
+ {g:'Chaque jour',l:[['Plans de travail et tables','Après chaque production',1,'Inès','7h10'],['Trancheuse à pain','Le soir',0],['Vitrine pâtisserie (vitres et grilles)','Avant ouverture',1,'Zora','6h55'],['Sols atelier et boutique','Le soir',0],['Poubelles vidées et lavées','Le soir',0]]},
+ {g:'Chaque semaine',l:[['Chambre froide (étagères, sol)','Le lundi',0,null,null,1],['Four : portes et soles','Le vendredi',0]]},
+ {g:'Chaque mois',l:[['Hotte et filtres','Avant le 31/12',0]]}
+];
+const PR=[['Crème liquide entière',3],['Lait entier',3],['Coulis framboise',3],['Crème pâtissière maison',2],['Jambon blanc entamé',3],['Œufs liquides',2],['Mascarpone',3],['Pâte d\'amande',30]];
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const dfr=d=>d.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'});
+let OUV=[{p:'Crème liquide entière',o:add(now,-3),j:3,qui:'Inès'},{p:'Coulis framboise',o:add(now,-2),j:3,qui:'Zora'},{p:'Mascarpone',o:add(now,-1),j:3,qui:'Lucas'},{p:'Pâte d\'amande',o:add(now,-12),j:30,qui:'Inès'}];
+let tab='temp';
+const ok=a=>a.t!=null&&a.t>=a.min&&a.t<=a.max;
+function etat(a){return a.t==null?'wait':ok(a)?'ok':'ko'}
+function reste(x){const lim=add(x.o,x.j);const d=Math.round((new Date(lim.getFullYear(),lim.getMonth(),lim.getDate())-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);return{lim,d}}
+function compte(){
+ const t=AP.filter(a=>etat(a)!=='ok'&&!(a.act)).length;
+ const n=NET[0].l.filter(x=>!x[2]).length+NET[1].l.filter(x=>x[5]&&!x[2]).length;
+ const e=OUV.filter(x=>reste(x).d<=0).length;return{t,n,e}}
+function tabs(){
+ const c=compte(),bo=$('#vue').value==='bo';
+ const T=bo?[['reg','Registre'],['regl','Réglages']]:[['temp','Températures',c.t],['net','Nettoyage',c.n],['etq','Étiquettes « entamé »',c.e]];
+ if(!T.some(x=>x[0]===tab))tab=T[0][0];
+ $('#tabs').innerHTML=T.map(([k,l,p])=>`<button role="tab" data-t="${k}" aria-selected="${tab===k}">${l}${p!=null?`<span class="pill ${p?'':'ok'}">${p||'✓'}</span>`:''}</button>`).join('');
+ const ko=AP.filter(a=>etat(a)==='ko'&&!a.act);
+ $('#alerte').innerHTML=!bo&&ko.length?`<div class="alerte">⚠️ ${ko.map(a=>a.n+' à '+String(a.t).replace('.',',')+' °C').join(', ')} : dites ce que vous avez fait.<button data-k="${AP.indexOf(ko[0])}">Répondre</button></div>`:'';
+}
+function vTemp(){
+ return `<h2>Températures</h2><p class="sub">Les sondes envoient la température toute seule. Un appareil sans sonde : on la note à la main, matin et soir.</p><div class="grid">${AP.map((a,i)=>{const e=etat(a),mx=Math.max(...a.hist.map(Math.abs),1);return `<div class="ap ${e}"><div class="n">${a.n}</div><div class="lim">${a.max<-10?'−18 °C ou moins':'entre 0 et +4 °C'}</div><div class="t">${a.t==null?'Pas encore noté ce matin':(a.t>0?'+':'')+String(a.t).replace('.',',')+' °C'}</div>${a.hist.length?`<div class="spark" title="dernières heures">${a.hist.map(v=>`<i class="${(v<a.min||v>a.max)?'k':''}" style="height:${Math.abs(v)/mx*100}%"></i>`).join('')}</div>`:''}<div class="src">${a.src==='sonde'?'📡 Sonde · '+a.h:'✍️ Saisie à la main'+(a.h?' · '+a.h:'')}</div>${e==='ko'?(a.act?`<div class="act done">✓ ${a.act}</div>`:`<div class="act">Hors norme depuis 7h50</div><button class="btn p" data-k="${i}">Dire ce qu'on a fait</button>`):''}${a.src==='main'?`<button class="btn" data-m="${i}">✍️ Noter la température</button>`:''}</div>`}).join('')}</div>`}
+function vNet(){
+ return `<h2>Nettoyage</h2><p class="sub">Un appui = fait, avec le prénom et l'heure. Un deuxième appui annule.</p>`+NET.map((g,gi)=>`<div class="grp">${g.g}</div>`+g.l.map((x,i)=>`<button class="task ${x[2]?'on':''} ${x[5]&&!x[2]?'late':''}" data-n="${gi}-${i}"><span class="bx">${x[2]?'✓':''}</span><span class="tx"><b>${x[0]}</b><span>${x[2]?'Fait par '+x[3]+' à '+x[4]:x[5]?'En retard : c\'était lundi':x[1]}</span></span></button>`).join('')).join('')}
+function vEtq(){
+ const L=[...OUV].sort((a,b)=>reste(a).d-reste(b).d);
+ return `<h2>Étiquettes « entamé »</h2><p class="sub">On ouvre un produit : un appui, l'étiquette sort sur la Brother avec la date limite. L'app prévient le jour où il faut le jeter.</p><div class="cols"><div><div class="grp">J'ouvre…</div><div class="prods">${PR.map(([p,j],i)=>`<button data-o="${i}"><b>${p}</b><span>se garde ${j} jour${j>1?'s':''}</span></button>`).join('')}</div></div><div><div class="grp">Ouverts en ce moment</div>${L.map(x=>{const r=reste(x);return `<div class="ouv"><div class="tx"><b>${x.p}</b><span>ouvert ${dfr(x.o)} par ${x.qui} · à jeter ${dfr(r.lim)}</span></div><span class="tag ${r.d<=0?'r':r.d===1?'o':'g'}">${r.d<0?'dépassé':r.d===0?'à jeter aujourd\'hui':r.d===1?'demain':'encore '+r.d+' j'}</span><button class="btn" data-j="${OUV.indexOf(x)}">${r.d<=0?'🗑 Jeté':'Fini'}</button></div>`}).join('')}</div></div>`}
+function vReg(){
+ const S=['Le Local','Veigné','Tours','St-Avertin'],J=['lun 8','mar 9','mer 10','jeu 11','ven 12','sam 13','dim 14'];
+ const v=[[100,100,96,100,100,92,60],[100,88,100,100,75,100,40],[92,100,100,63,100,100,30],[100,100,100,100,100,88,50]];
+ return `<h2>Registre d'hygiène</h2><p class="sub">Semaine du 8 au 14 décembre : part de ce qui devait être fait (températures, nettoyage, étiquettes). Un appui sur une case ouvre le détail de la journée.</p><div class="scroll"><table><thead><tr><th>Site</th>${J.map(j=>`<th>${j}</th>`).join('')}</tr></thead><tbody>${S.map((s,i)=>`<tr><td><b>${s}</b></td>${v[i].map((x,k)=>`<td><span class="c ${k===6?'o':x>=95?'g':x>=80?'o':'r'}">${k===6?'en cours':x+' %'}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="grp">À regarder</div><div class="ouv"><div class="tx"><b>Tours, jeudi 11 : frigo traiteur à +7,2 °C pendant 3 h</b><span>Réponse : « porte mal fermée, produits vérifiés, gardés », par Marc à 15h20</span></div><span class="tag o">réglé</span></div><div class="ouv"><div class="tx"><b>Veigné, vendredi 12 : four pas nettoyé</b><span>Tâche du vendredi pas cochée</span></div><span class="tag r">oubli</span></div><div class="row" style="justify-content:flex-start"><button class="btn p">🖨 Imprimer le registre (contrôle sanitaire)</button><button class="btn">⬇️ Excel</button></div>`}
+function vRegl(){
+ return `<h2>Réglages (BackOffice)</h2><p class="sub">Par site : les appareils et leurs limites, les tâches de nettoyage et leur fréquence, les produits « entamé » et leur durée. Repris d'Octopus au départ.</p><div class="cols"><div><div class="grp">Appareils · Veigné</div>${AP.map(a=>`<div class="ouv"><div class="tx"><b>${a.n}</b><span>${a.max<-10?'≤ −18 °C':'0 à +4 °C'} · ${a.src==='sonde'?'📡 sonde reliée':'✍️ à la main, matin et soir'}</span></div><button class="btn">Modifier</button></div>`).join('')}<button class="btn p">+ Appareil</button></div><div><div class="grp">Produits « entamé »</div>${PR.map(([p,j])=>`<div class="ouv"><div class="tx"><b>${p}</b><span>${j} jour${j>1?'s':''} après ouverture</span></div><button class="btn">Modifier</button></div>`).join('')}<button class="btn p">+ Produit</button></div></div>`}
+function render(){tabs();$('#main').innerHTML={temp:vTemp,net:vNet,etq:vEtq,reg:vReg,regl:vRegl}[tab]()+`<p class="foot">Maquette : appareils, tâches, produits et chiffres d'exemple. Les vrais viendront d'Octopus.</p>`}
+const dlg=$('#dlg'),box=$('#box');
+const close=()=>dlg.classList.remove('on');
+const who=()=>`<div class="grp" style="margin-top:6px">Qui ?</div><div class="chips" id="who">${PRENOMS.map(p=>`<button data-p="${p}" aria-pressed="${p===prenom}">${p}</button>`).join('')}</div>`;
+function openAct(i){const a=AP[i];let ch='';box.innerHTML=`<h3>${a.n} à ${(a.t>0?'+':'')+String(a.t).replace('.',',')} °C</h3><p class="sub">Qu'avez-vous fait ?</p><div class="chips" id="ch">${['Porte mal fermée, refermée','Thermostat réglé','Produits déplacés dans un autre frigo','Produits jetés','Réparateur appelé'].map(x=>`<button data-c="${x}" aria-pressed="false">${x}</button>`).join('')}</div>${who()}<div class="row"><button class="btn" id="x">Annuler</button><button class="btn p" id="v">Enregistrer</button></div>`;dlg.classList.add('on');
+ box.querySelector('#ch').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;ch=b.dataset.c;box.querySelectorAll('#ch button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+ $('#x').onclick=close;$('#v').onclick=()=>{if(!ch)return;a.act=ch+' · '+prenom+' '+hm(now);close();render()}}
+function openMain(i){const a=AP[i];let s='';const neg=a.max<-10;const show=()=>box.querySelector('.disp').textContent=(s?(neg?'−':'')+s:'…')+' °C';
+ box.innerHTML=`<h3>${a.n}</h3><p class="sub">${neg?'Le signe moins est mis tout seul.':'Entre 0 et +4 °C attendu.'}</p><div class="disp"></div><div class="pad">${[1,2,3,4,5,6,7,8,9,',',0,'⌫'].map(k=>`<button data-d="${k}">${k}</button>`).join('')}</div>${who()}<div class="row"><button class="btn" id="x">Annuler</button><button class="btn p" id="v">Enregistrer</button></div>`;show();dlg.classList.add('on');
+ box.querySelector('.pad').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=b.dataset.d;s=d==='⌫'?s.slice(0,-1):(s+d).slice(0,5);show()};
+ $('#x').onclick=close;$('#v').onclick=()=>{if(!s)return;a.t=(neg?-1:1)*parseFloat(s.replace(',','.'));a.h=hm(now);close();render()}}
+function openEtq(i){const[p,j]=PR[i],lim=add(now,j);box.innerHTML=`<h3>${p}</h3><p class="sub">Aperçu de l'étiquette (Brother 62 mm)</p><div class="lbl"><div class="p">${p}</div><div class="s">Ouvert le ${now.toLocaleDateString('fr-FR')} à ${hm(now)} · Veigné</div><div class="big">À utiliser avant le ${lim.toLocaleDateString('fr-FR')}</div><div class="s">Par ${prenom}</div></div>${who()}<div class="row"><button class="btn" id="x">Annuler</button><button class="btn p" id="v">🖨 Imprimer</button></div>`;dlg.classList.add('on');
+ $('#x').onclick=close;$('#v').onclick=()=>{OUV.push({p,o:new Date(now),j,qui:prenom});close();render()}}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
+ const k=e.target.closest('[data-k]');if(k){openAct(+k.dataset.k);return}
+ const m=e.target.closest('[data-m]');if(m){openMain(+m.dataset.m);return}
+ const o=e.target.closest('[data-o]');if(o){openEtq(+o.dataset.o);return}
+ const p=e.target.closest('[data-p]');if(p){prenom=p.dataset.p;p.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===p));return}
+ const j=e.target.closest('[data-j]');if(j){OUV.splice(+j.dataset.j,1);render();return}
+ const n=e.target.closest('[data-n]');if(n){const[g,i]=n.dataset.n.split('-').map(Number),x=NET[g].l[i];if(x[2]){x[2]=0}else{x[2]=1;x[3]=prenom;x[4]=hm(now)}render();return}
+ if(e.target===dlg)close();
+});
+$('#vue').addEventListener('change',()=>{tab=$('#vue').value==='bo'?'reg':'temp';render()});
+render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,574 @@
+/* ============================================================================
+   v20.382 — 🧼 Hygiène (HACCP), étape 1 (13/12/2026). Phil : « Remplacer Octopus » ; maquette hygiene-mockup.html validée.
+   Onglet « 🧼 Hygiène » au Local, à Veigné, à Tours et à St-Avertin (tablettes) :
+     · Températures : chaque appareil (frigo, vitrine, congélateur) noté à la main MATIN (avant 14h) et SOIR (à partir de 14h).
+       Hors norme = « qu'avez-vous fait ? » (action corrective, obligatoire pour éteindre l'alerte). Sondes : étape 3.
+     · Nettoyage : tâches du jour / de la semaine (jour prévu) / du mois, un appui = fait (prénom + heure), un 2e = annulé.
+     · Étiquettes « entamé » : on ouvre un produit → étiquette Brother (ouvert le…, à utiliser jusqu'au…) ; liste des produits
+       ouverts jusqu'à « fini » ou « jeté » ; dernier jour / dépassé en couleur.
+   BackOffice → 🧼 Hygiène : registre semaine × site (% de ce qui devait être fait), détail d'une journée, hors normes,
+   feuille A4 pour un contrôle sanitaire ; réglages (appareils, tâches, produits) + modèle de départ à corriger.
+   Tables hy_* (migration-v20.382-hygiene.sql) : rien n'est supprimé du journal, sauf une tâche décochée dans la journée.
+   Utilise les fonctions de l'app : supa, currentBoutique, escapeHtml, showToast, printLabels, _printDocument,
+   peopleOf, loadShopPeople, rememberedPerson, rememberPerson, isPermissionDenied, renderNav, BOUTIQUE_NAMES.
+   ============================================================================ */
+const HY_SITES = ['local', 'veigne', 'tours', 'saint-avertin'];
+const HY_SOIR = 14;   // à partir de 14h, c'est le relevé du soir
+const HY_ACTIONS = ['Porte mal fermée, refermée', 'Thermostat réglé', 'Dégivrage en cours', 'Produits déplacés dans un autre frigo', 'Produits jetés', 'Réparateur appelé'];
+const HY_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+let hy = null;           // écran de la boutique
+let hyBadgeCount = 0;    // pastille de l'onglet
+let hyA = null;          // écran du BackOffice
+
+function hySiteOk(b) { return HY_SITES.indexOf(b) !== -1; }
+function hySiteNom(s) { return (typeof BOUTIQUE_NAMES !== 'undefined' && BOUTIQUE_NAMES[s]) || s; }
+function hyP2(n) { return String(n).padStart(2, '0'); }
+function hyISO(d) { return d.getFullYear() + '-' + hyP2(d.getMonth() + 1) + '-' + hyP2(d.getDate()); }
+function hyD(iso) { const p = String(iso).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function hyAdd(d, n) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+function hyLundi(d) { return hyAdd(d, -((d.getDay() + 6) % 7)); }
+function hyDow(d) { return (d.getDay() + 6) % 7; }   // 0 = lundi
+function hyHm(iso) { const d = new Date(iso); return hyP2(d.getHours()) + 'h' + hyP2(d.getMinutes()); }
+function hyJM(d) { return hyP2(d.getDate()) + '/' + hyP2(d.getMonth() + 1); }
+function hyJour(d) { return HY_JOURS[hyDow(d)] + ' ' + hyJM(d); }
+function hyTemp(t) { return t == null ? '' : (t > 0 ? '+' : t < 0 ? '−' : '') + String(Math.abs(+t)).replace('.', ',') + ' °C'; }
+function hyHors(a, t) { return (a.t_min != null && t < +a.t_min) || (a.t_max != null && t > +a.t_max); }
+function hyLimites(a) {
+  if (a.t_min == null && a.t_max != null) return hyTemp(a.t_max) + ' ou moins';
+  if (a.t_max == null && a.t_min != null) return hyTemp(a.t_min) + ' ou plus';
+  return 'entre ' + hyTemp(a.t_min) + ' et ' + hyTemp(a.t_max);
+}
+function hyCle(t, d) {   // période d'une tâche pour le jour d
+  if (t.frequence === 'semaine') return 'S:' + hyISO(hyLundi(d));
+  if (t.frequence === 'mois') return 'M:' + hyISO(d).slice(0, 7);
+  return hyISO(d);
+}
+function hyEcheance(t, d) {   // jour où la tâche doit être faite (pour la période qui contient d)
+  if (t.frequence === 'semaine') return hyAdd(hyLundi(d), t.jour == null ? 6 : +t.jour);
+  if (t.frequence === 'mois') return new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function hyCreneau(iso) { return new Date(iso).getHours() < HY_SOIR ? 'matin' : 'soir'; }
+function hyId(p) { return p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function hyErr(e) {
+  return isPermissionDenied(e) ? 'Cette tablette n\'est pas connectée : entre dans la boutique avec son code, puis réessaie.'
+    : /hy_|relation|does not exist|schema cache/i.test((e && e.message) || '') ? 'L\'hygiène n\'est pas encore installée dans la base (migration v20.382 à lancer).'
+    : 'Lecture impossible (' + ((e && e.message) || e) + ').';
+}
+async function hyTout(q) { const r = await q; if (r.error) throw r.error; return r.data || []; }
+
+// ---------------------------------------------------------------- styles
+(function () {
+  if (document.getElementById('hy-css')) return;
+  const st = document.createElement('style'); st.id = 'hy-css';
+  st.textContent = '.hy{padding:4px 2px 40px;max-width:1100px;margin:0 auto}'
+    + '.hy-qui{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 10px;font-size:14px;color:var(--grey-light)}'
+    + '.hy-chip{min-height:40px;border-radius:20px;border:2px solid #E5DCC8;background:#fff;color:var(--grey-dark,#2E3044);padding:4px 12px;font:inherit;font-size:15px;cursor:pointer}'
+    + '.hy-chip.on{border-color:var(--gold);background:#FFF5DC;font-weight:700}'
+    + '.hy-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}'
+    + '.hy-tab{flex:none;min-height:46px;padding:6px 16px;border-radius:23px;border:2px solid #E5DCC8;background:#fff;font:inherit;font-weight:700;cursor:pointer;color:var(--grey-dark,#2E3044)}'
+    + '.hy-tab.on{background:var(--grey-dark,#2E3044);color:#fff;border-color:var(--gold)}'
+    + '.hy-pill{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px;text-align:center}'
+    + '.hy-pill.ok{background:var(--green)}'
+    + '.hy-alerte{background:#FBE3E3;color:var(--red);border-radius:12px;padding:10px 14px;font-weight:600;margin-bottom:10px}'
+    + '.hy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}'
+    + '.hy-ap{background:#fff;border:2px solid #E5DCC8;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:5px}'
+    + '.hy-ap.ko{border-color:var(--red)}.hy-ap.att{border-color:var(--orange)}'
+    + '.hy-ap .n{font-weight:700;font-size:17px}.hy-ap .l,.hy-ap .s{font-size:13.5px;color:var(--grey-light)}'
+    + '.hy-ap .t{font-size:34px;font-weight:700;line-height:1.05}.hy-ap.ok .t{color:var(--green)}.hy-ap.ko .t{color:var(--red)}.hy-ap.att .t{color:var(--orange);font-size:19px}'
+    + '.hy-act{font-size:13.5px;border-radius:8px;padding:5px 8px;background:#FBE3E3;color:var(--red)}.hy-act.ok{background:#E4EFE6;color:var(--green)}'
+    + '.hy-btn{min-height:44px;border-radius:22px;border:2px solid var(--gold);background:#fff;font:inherit;font-weight:700;padding:6px 14px;cursor:pointer;color:var(--grey-dark,#2E3044)}'
+    + '.hy-btn.p{background:var(--gold);color:#2E3044}.hy-btn.r{border-color:var(--red);color:var(--red)}'
+    + '.hy-grp{margin:16px 0 6px;font-weight:700;color:var(--gold-dark)}'
+    + '.hy-task{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #E5DCC8;border-radius:12px;padding:9px 12px;margin-bottom:7px;width:100%;text-align:left;min-height:56px;font:inherit;cursor:pointer;color:var(--grey-dark,#2E3044)}'
+    + '.hy-task .bx{flex:none;width:32px;height:32px;border-radius:8px;border:2px solid #E5DCC8;display:grid;place-items:center;font-weight:700}'
+    + '.hy-task.on .bx{background:var(--green);border-color:var(--green);color:#fff}'
+    + '.hy-task .tx{flex:1}.hy-task .tx b{display:block}.hy-task .tx span{font-size:13.5px;color:var(--grey-light)}'
+    + '.hy-task.late .tx span{color:var(--red);font-weight:600}.hy-task.plus{opacity:.65}'
+    + '.hy-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:760px){.hy-cols{grid-template-columns:minmax(0,1fr)}}'
+    + '.hy-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}'
+    + '.hy-prods button{min-height:60px;border-radius:12px;border:2px solid #E5DCC8;background:#fff;text-align:left;padding:7px 10px;font:inherit;cursor:pointer;color:var(--grey-dark,#2E3044)}'
+    + '.hy-prods button b{display:block}.hy-prods button span{font-size:12.5px;color:var(--grey-light)}'
+    + '.hy-row{background:#fff;border:1px solid #E5DCC8;border-radius:12px;padding:9px 12px;margin-bottom:7px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}'
+    + '.hy-row .tx{flex:1;min-width:160px}.hy-row .tx b{display:block}.hy-row .tx span{font-size:13.5px;color:var(--grey-light)}'
+    + '.hy-tag{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:12px;white-space:nowrap}'
+    + '.hy-tag.r{background:#FBE3E3;color:var(--red)}.hy-tag.o{background:#FFF1D6;color:var(--orange)}.hy-tag.g{background:#E4EFE6;color:var(--green)}'
+    + '.hy-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}'
+    + '.hy-pad button{min-height:54px;font-size:22px;font-weight:700;border-radius:12px;border:1px solid #E5DCC8;background:#FAF6EE;cursor:pointer}'
+    + '.hy-disp{font-size:38px;font-weight:700;text-align:center;padding:8px;border-radius:12px;background:#FAF6EE}'
+    + '.hy-tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}'
+    + '.hy-tbl th,.hy-tbl td{padding:8px;border-bottom:1px solid #EEE7D8;text-align:center;font-size:14.5px}'
+    + '.hy-tbl th:first-child,.hy-tbl td:first-child{text-align:left}'
+    + '.hy-c{display:inline-block;min-width:52px;padding:4px 6px;border-radius:8px;font-weight:700;cursor:pointer;border:0;font:inherit;font-weight:700}'
+    + '.hy-c.g{background:#E4EFE6;color:var(--green)}.hy-c.o{background:#FFF1D6;color:var(--orange)}.hy-c.r{background:#FBE3E3;color:var(--red)}.hy-c.n{background:#F2EEE6;color:var(--grey-light)}'
+    + '.hy-in{font:inherit;font-size:16px;padding:7px 9px;border:1px solid #D8CFBE;border-radius:8px;background:#fff;min-width:0}'
+    + '.hy-scroll{overflow-x:auto}';
+  document.head.appendChild(st);
+})();
+
+// ---------------------------------------------------------------- la boutique
+function hyPrenom() { return (hy && hy.prenom) || rememberedPerson() || ''; }
+async function hyCharger(site) {
+  const now = new Date(), d0 = hyAdd(now, -7);
+  const cles = [hyISO(now), 'S:' + hyISO(hyLundi(now)), 'M:' + hyISO(now).slice(0, 7)];
+  const [ap, rel, ta, fa, pr, ou] = await Promise.all([
+    hyTout(supa.from('hy_appareils').select('*').eq('site', site).eq('actif', true).order('ordre')),
+    hyTout(supa.from('hy_releves').select('*').eq('site', site).gte('pris_le', d0.toISOString()).order('pris_le', { ascending: false }).limit(2000)),
+    hyTout(supa.from('hy_taches').select('*').eq('site', site).eq('actif', true).order('ordre')),
+    hyTout(supa.from('hy_faits').select('*').eq('site', site).in('periode', cles)),
+    hyTout(supa.from('hy_produits').select('*').eq('actif', true).order('ordre')),
+    hyTout(supa.from('hy_ouverts').select('*').eq('site', site).is('clos_le', null).order('limite')),
+  ]);
+  return { app: ap, rel: rel, taches: ta, faits: fa, prods: pr.filter(function (p) { return !p.site || p.site === site; }), ouv: ou };
+}
+// état d'un appareil aujourd'hui : relevé du créneau en cours, dernier relevé, hors norme sans réponse
+function hyEtatAppareil(a, rel, now) {
+  const auj = hyISO(now), cr = now.getHours() < HY_SOIR ? 'matin' : 'soir';
+  const siens = rel.filter(function (r) { return r.appareil_id === a.id; });
+  const dernier = siens[0] || null;
+  const duJour = siens.filter(function (r) { return hyISO(new Date(r.pris_le)) === auj; });
+  const creneau = duJour.find(function (r) { return hyCreneau(r.pris_le) === cr; }) || null;
+  const sansReponse = duJour.find(function (r) { return r.hors_norme && !r.action; }) || null;
+  return { dernier: dernier, creneau: creneau, cr: cr, sansReponse: sansReponse, aNoter: !creneau && a.mode !== 'sonde' };
+}
+function hyEtatTache(t, faits, now) {
+  const fait = faits.find(function (f) { return f.tache_id === t.id && f.periode === hyCle(t, now); }) || null;
+  const ech = hyEcheance(t, now), auj = hyAdd(now, 0);
+  return { fait: fait, ech: ech, du: !fait && ech <= auj, retard: !fait && ech < auj };
+}
+function hyEtatOuvert(o, now) {
+  const n = Math.round((hyD(o.limite) - hyAdd(now, 0)) / 864e5);
+  return n < 0 ? { cls: 'r', txt: 'dépassé → à jeter', n: n } : n === 0 ? { cls: 'r', txt: 'dernier jour', n: n } : n === 1 ? { cls: 'o', txt: 'jusqu\'à demain', n: n } : { cls: 'g', txt: 'encore ' + n + ' j', n: n };
+}
+function hyCompte(s, now) {
+  const t = s.app.filter(function (a) { const e = hyEtatAppareil(a, s.rel, now); return e.aNoter || e.sansReponse; }).length;
+  const n = s.taches.filter(function (x) { return hyEtatTache(x, s.faits, now).du; }).length;
+  const e = s.ouv.filter(function (o) { return hyEtatOuvert(o, now).n <= 0; }).length;
+  return { t: t, n: n, e: e, total: t + n + e };
+}
+async function hyBadgeMaj() {   // pastille de l'onglet, chargée en arrière-plan à l'entrée de la boutique
+  if (!hySiteOk(currentBoutique)) { hyBadgeCount = 0; return; }
+  const site = currentBoutique;
+  try { const s = await hyCharger(site); if (currentBoutique !== site) return; hyBadgeCount = hyCompte(s, new Date()).total; }
+  catch (e) { hyBadgeCount = 0; }
+  if (typeof renderNav === 'function') renderNav();
+}
+async function openHygiene() {
+  const site = currentBoutique;
+  hy = { site: site, onglet: (hy && hy.site === site && hy.onglet) || 'temp', prenom: rememberedPerson() || '', err: null };
+  try {
+    if (typeof loadShopPeople === 'function') await loadShopPeople();
+    Object.assign(hy, await hyCharger(site));
+  } catch (e) { hy.err = hyErr(e); }
+  hyBadgeCount = hy.err ? 0 : hyCompte(hy, new Date()).total;
+  if (typeof renderNav === 'function') renderNav();
+  renderHygiene();
+}
+async function hyRecharger() {
+  if (!hy) return;
+  try { Object.assign(hy, await hyCharger(hy.site)); hy.err = null; } catch (e) { hy.err = hyErr(e); }
+  hyBadgeCount = hy.err ? 0 : hyCompte(hy, new Date()).total;
+  if (typeof renderNav === 'function') renderNav();
+  renderHygiene();
+}
+function renderHygiene() {
+  const el = document.getElementById('main-content'); if (!el || !hy) return;
+  if (hy.err) { el.innerHTML = '<div class="hy"><div class="hy-alerte">' + escapeHtml(hy.err) + '</div></div>'; return; }
+  const now = new Date(), c = hyCompte(hy, now);
+  const gens = peopleOf(hy.site).map(function (p) { return p.prenom; });
+  let h = '<div class="hy"><div class="hy-qui">Qui fait l\'hygiène ? ';
+  if (gens.length) h += gens.map(function (p) { return '<button class="hy-chip' + (p === hy.prenom ? ' on' : '') + '" onclick="hyChoisirPrenom(\'' + escapeHtml(p).replace(/'/g, '&#39;') + '\')">' + escapeHtml(p) + '</button>'; }).join('');
+  else h += '<input class="hy-in" style="width:160px" placeholder="Ton prénom" value="' + escapeHtml(hy.prenom) + '" onchange="hyChoisirPrenom(this.value)">';
+  h += '</div>';
+  const sansRep = hy.app.map(function (a) { return { a: a, e: hyEtatAppareil(a, hy.rel, now) }; }).filter(function (x) { return x.e.sansReponse; });
+  if (sansRep.length) h += '<div class="hy-alerte">⚠️ ' + sansRep.map(function (x) { return escapeHtml(x.a.nom) + ' à ' + hyTemp(x.e.sansReponse.temp); }).join(', ') + ' : dites ce que vous avez fait.</div>';
+  const T = [['temp', 'Températures', c.t], ['net', 'Nettoyage', c.n], ['etq', 'Étiquettes « entamé »', c.e]];
+  h += '<div class="hy-tabs">' + T.map(function (x) { return '<button class="hy-tab' + (hy.onglet === x[0] ? ' on' : '') + '" onclick="hy.onglet=\'' + x[0] + '\';renderHygiene()">' + x[1] + '<span class="hy-pill' + (x[2] ? '' : ' ok') + '">' + (x[2] || '✓') + '</span></button>'; }).join('') + '</div>';
+  h += hy.onglet === 'net' ? hyVueNettoyage(now) : hy.onglet === 'etq' ? hyVueEtiquettes(now) : hyVueTemperatures(now);
+  el.innerHTML = h + '</div>';
+}
+function hyChoisirPrenom(p) { hy.prenom = String(p || '').trim(); rememberPerson(hy.prenom); renderHygiene(); }
+function hyQui() { const p = hyPrenom(); if (!p) showToast('Choisis d\'abord ton prénom en haut de l\'écran', 'error'); return p; }
+
+function hyVueTemperatures(now) {
+  if (!hy.app.length) return '<div class="hy-row"><div class="tx"><b>Aucun appareil réglé pour ce site.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
+  return '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Chaque appareil se note le matin (avant ' + HY_SOIR + 'h) et le soir. Ce que je dois noter maintenant est en orange.</p><div class="hy-grid">'
+    + hy.app.map(function (a) {
+      const e = hyEtatAppareil(a, hy.rel, now), r = e.creneau || null;
+      const cls = e.sansReponse ? 'ko' : e.aNoter ? 'att' : r && r.hors_norme ? 'ko' : 'ok';
+      let s = '<div class="hy-ap ' + cls + '"><div class="n">' + escapeHtml(a.nom) + '</div><div class="l">' + escapeHtml(hyLimites(a)) + '</div>';
+      s += '<div class="t">' + (e.aNoter ? 'À noter ce ' + e.cr : hyTemp(r.temp)) + '</div>';
+      s += '<div class="s">' + (r ? '✍️ ' + escapeHtml(r.par || '') + ' à ' + hyHm(r.pris_le) : e.dernier ? 'Dernier : ' + hyTemp(e.dernier.temp) + ' le ' + hyJM(new Date(e.dernier.pris_le)) + ' à ' + hyHm(e.dernier.pris_le) : 'Jamais noté') + '</div>';
+      if (e.sansReponse) s += '<div class="hy-act">Hors norme à ' + hyHm(e.sansReponse.pris_le) + '</div><button class="hy-btn p" onclick="hyOuvrirAction(\'' + e.sansReponse.id + '\')">Dire ce qu\'on a fait</button>';
+      else if (r && r.hors_norme && r.action) s += '<div class="hy-act ok">✓ ' + escapeHtml(r.action) + ' · ' + escapeHtml(r.action_par || '') + '</div>';
+      s += '<button class="hy-btn' + (e.aNoter ? ' p' : '') + '" onclick="hyOuvrirReleve(\'' + escapeHtml(a.id) + '\')">✍️ ' + (e.aNoter ? 'Noter la température' : 'Noter à nouveau') + '</button></div>';
+      return s;
+    }).join('') + '</div>';
+}
+function hyVueNettoyage(now) {
+  if (!hy.taches.length) return '<div class="hy-row"><div class="tx"><b>Aucune tâche de nettoyage réglée pour ce site.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
+  const G = [['jour', 'Chaque jour'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois']];
+  return '<p style="margin:0 0 4px;color:var(--grey-light);font-size:14px">Un appui = fait (prénom et heure). Un deuxième appui annule.</p>' + G.map(function (g) {
+    const L = hy.taches.filter(function (t) { return (t.frequence || 'jour') === g[0]; });
+    if (!L.length) return '';
+    return '<div class="hy-grp">' + g[1] + '</div>' + L.map(function (t) {
+      const e = hyEtatTache(t, hy.faits, now);
+      let sous = e.fait ? 'Fait par ' + (e.fait.par || '?') + ' le ' + hyJM(new Date(e.fait.fait_le)) + ' à ' + hyHm(e.fait.fait_le)
+        : e.retard ? 'En retard : c\'était ' + (t.frequence === 'semaine' ? HY_JOURS[hyDow(e.ech)] : hyJM(e.ech))
+        : t.frequence === 'semaine' ? (t.jour == null ? 'Dans la semaine' : (e.du ? 'Aujourd\'hui' : 'Le ' + HY_JOURS[+t.jour]))
+        : t.frequence === 'mois' ? 'Avant le ' + hyJM(e.ech) : '';
+      if (t.consigne && !e.fait) sous = escapeHtml(t.consigne) + (sous ? ' · ' + sous : ''); else sous = escapeHtml(sous);
+      return '<button class="hy-task' + (e.fait ? ' on' : '') + (e.retard ? ' late' : '') + (!e.fait && !e.du ? ' plus' : '') + '" onclick="hyCocher(\'' + escapeHtml(t.id) + '\')"><span class="bx">' + (e.fait ? '✓' : '') + '</span><span class="tx"><b>' + escapeHtml(t.nom) + '</b><span>' + sous + '</span></span></button>';
+    }).join('');
+  }).join('');
+}
+function hyVueEtiquettes(now) {
+  const L = hy.ouv.slice().sort(function (a, b) { return String(a.limite).localeCompare(String(b.limite)); });
+  let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">On ouvre un produit : un appui, l\'étiquette sort sur la Brother. Le jour où il faut le jeter, il passe en rouge.</p><div class="hy-cols"><div><div class="hy-grp" style="margin-top:0">J\'ouvre…</div>';
+  h += hy.prods.length ? '<div class="hy-prods">' + hy.prods.map(function (p) { return '<button onclick="hyOuvrirProduit(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>se garde ' + p.jours + ' jour' + (p.jours > 1 ? 's' : '') + '</span></button>'; }).join('') + '</div>'
+    : '<div class="hy-row"><div class="tx"><b>Aucun produit réglé.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
+  h += '</div><div><div class="hy-grp" style="margin-top:0">Ouverts en ce moment (' + L.length + ')</div>';
+  h += L.length ? L.map(function (o) {
+    const e = hyEtatOuvert(o, now);
+    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(o.nom) + '</b><span>ouvert le ' + hyJM(new Date(o.ouvert_le)) + ' par ' + escapeHtml(o.par || '?') + ' · jusqu\'au ' + hyJM(hyD(o.limite)) + '</span></div><span class="hy-tag ' + e.cls + '">' + e.txt + '</span>'
+      + '<button class="hy-btn" onclick="hyReimprimer(\'' + o.id + '\')" title="Réimprimer">🖨</button>'
+      + '<button class="hy-btn' + (e.n <= 0 ? ' r' : '') + '" onclick="hyClore(\'' + o.id + '\',\'' + (e.n < 0 ? 'jete' : 'fini') + '\')">' + (e.n < 0 ? '🗑 Jeté' : 'Fini') + '</button>'
+      + (e.n >= 0 ? '<button class="hy-btn r" onclick="hyClore(\'' + o.id + '\',\'jete\')" title="Jeté">🗑</button>' : '') + '</div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien d\'ouvert.</div>';
+  return h + '</div></div>';
+}
+
+// fenêtres
+function hyModal(html) {
+  let el = document.getElementById('hy-modal');
+  if (!el) { el = document.createElement('div'); el.id = 'hy-modal'; el.className = 'modal-overlay'; document.body.appendChild(el); }
+  el.innerHTML = '<div class="modal" style="max-width:460px;max-height:94vh;overflow-y:auto">' + html + '</div>';
+  el.classList.add('show');
+}
+function hyFermer() { const el = document.getElementById('hy-modal'); if (el) { el.classList.remove('show'); el.innerHTML = ''; } }
+
+let hySaisie = null;   // { appareil, s }
+function hyOuvrirReleve(aid) {
+  if (!hyQui()) return;
+  const a = hy.app.find(function (x) { return x.id === aid; }); if (!a) return;
+  hySaisie = { a: a, s: '', neg: a.t_max != null && +a.t_max < 0 };
+  hyModal('<div class="modal-title">' + escapeHtml(a.nom) + '</div><div style="font-size:14px;color:var(--grey-light)">' + escapeHtml(hyLimites(a)) + (hySaisie.neg ? ' · le signe moins est mis tout seul' : '') + '</div>'
+    + '<div class="hy-disp" id="hy-disp"></div><div class="hy-pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map(function (k) { return '<button onclick="hyTouche(\'' + k + '\')">' + k + '</button>'; }).join('') + '</div>'
+    + (hySaisie.neg ? '' : '<div style="text-align:center;margin-bottom:6px"><button class="hy-chip" id="hy-signe" onclick="hySaisie.neg=!hySaisie.neg;hyTouche()">± signe moins</button></div>')
+    + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="hy-btn" onclick="hyFermer()">Annuler</button><button class="hy-btn p" onclick="hyEnregistrerReleve()">Enregistrer</button></div>');
+  hyTouche();
+}
+function hyTouche(k) {
+  const s = hySaisie; if (!s) return;
+  if (k === '⌫') s.s = s.s.slice(0, -1); else if (k === ',') { if (s.s.indexOf(',') === -1) s.s = (s.s || '0') + ','; } else if (k != null) s.s = (s.s + k).slice(0, 5);
+  const el = document.getElementById('hy-disp'); if (el) el.textContent = s.s ? (s.neg ? '−' : '') + s.s + ' °C' : '… °C';
+}
+async function hyEnregistrerReleve() {
+  const s = hySaisie; if (!s || !s.s) return;
+  const t = (s.neg ? -1 : 1) * parseFloat(s.s.replace(',', '.'));
+  if (!isFinite(t)) return;
+  const par = hyQui(); if (!par) return;
+  const hors = hyHors(s.a, t);
+  const r = await supa.from('hy_releves').insert({ site: hy.site, appareil_id: s.a.id, temp: t, source: 'main', pris_le: new Date().toISOString(), par: par, hors_norme: hors }).select().single();
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  hySaisie = null; hyFermer();
+  hy.rel.unshift(r.data);
+  if (hors) { hyOuvrirAction(r.data.id); renderHygiene(); return; }
+  showToast(s.a.nom + ' : ' + hyTemp(t) + ' ✓', 'success');
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+let hyActionChoix = '';
+function hyOuvrirAction(rid) {
+  const r = hy.rel.find(function (x) { return String(x.id) === String(rid); }); if (!r) return;
+  const a = hy.app.find(function (x) { return x.id === r.appareil_id; }) || { nom: '' };
+  hyActionChoix = '';
+  hyModal('<div class="modal-title">' + escapeHtml(a.nom) + ' à ' + hyTemp(r.temp) + '</div><div style="font-size:14px;color:var(--red);margin-bottom:6px">Hors norme (' + escapeHtml(hyLimites(a)) + '). Qu\'avez-vous fait ?</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:6px" id="hy-acts">' + HY_ACTIONS.map(function (x) { return '<button class="hy-chip" onclick="hyChoixAction(this)">' + escapeHtml(x) + '</button>'; }).join('') + '</div>'
+    + '<input class="hy-in" id="hy-act-autre" style="width:100%;margin-top:8px" placeholder="Autre chose, ou un détail (facultatif)">'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="hy-btn" onclick="hyFermer()">Plus tard</button><button class="hy-btn p" onclick="hyEnregistrerAction(\'' + r.id + '\')">Enregistrer</button></div>');
+}
+function hyChoixAction(b) { hyActionChoix = b.textContent; document.querySelectorAll('#hy-acts .hy-chip').forEach(function (x) { x.classList.toggle('on', x === b); }); }
+async function hyEnregistrerAction(rid) {
+  const autre = (document.getElementById('hy-act-autre') || {}).value || '';
+  const txt = [hyActionChoix, autre.trim()].filter(Boolean).join(' · ');
+  if (!txt) { showToast('Choisis ce que vous avez fait, ou écris-le', 'error'); return; }
+  const par = hyQui(); if (!par) return;
+  const patch = { action: txt, action_par: par, action_le: new Date().toISOString() };
+  const r = await supa.from('hy_releves').update(patch).eq('id', rid);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  const x = hy.rel.find(function (y) { return String(y.id) === String(rid); }); if (x) Object.assign(x, patch);
+  hyFermer(); hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+async function hyCocher(tid) {
+  const t = hy.taches.find(function (x) { return x.id === tid; }); if (!t) return;
+  const now = new Date(), e = hyEtatTache(t, hy.faits, now);
+  if (e.fait) {
+    const r = await supa.from('hy_faits').delete().eq('id', e.fait.id);
+    if (r.error) { showToast(isPermissionDenied(r.error) ? 'Trop tard pour annuler (plus d\'un jour)' : hyErr(r.error), 'error'); return; }
+    hy.faits = hy.faits.filter(function (f) { return f !== e.fait; });
+  } else {
+    const par = hyQui(); if (!par) return;
+    const r = await supa.from('hy_faits').insert({ site: hy.site, tache_id: t.id, periode: hyCle(t, now), fait_le: now.toISOString(), par: par }).select().single();
+    if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+    hy.faits.push(r.data);
+  }
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+function hyLimite(jours, d) { return hyISO(hyAdd(d || new Date(), +jours || 0)); }
+function hyEtiquetteHtml(o) {
+  const ouv = new Date(o.ouvert_le);
+  return '<div class="lb"><div class="lb-site">Entamé · ' + escapeHtml(hySiteNom(o.site)) + '</div><div class="lb-cut"></div>'
+    + '<div class="lb-client">' + escapeHtml(o.nom) + '</div>'
+    + '<div class="lb-tel">Ouvert le ' + hyJM(ouv) + '/' + ouv.getFullYear() + ' à ' + hyHm(o.ouvert_le) + '</div>'
+    + '<div class="lb-big">À utiliser jusqu\'au ' + hyJM(hyD(o.limite)) + '/' + hyD(o.limite).getFullYear() + '</div>'
+    + '<div class="lb-foot">Par ' + escapeHtml(o.par || '') + '</div></div>';
+}
+function hyOuvrirProduit(pid) {
+  const par = hyQui(); if (!par) return;
+  const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p) return;
+  const o = { site: hy.site, produit_id: p.id, nom: p.nom, jours: p.jours, ouvert_le: new Date().toISOString(), limite: hyLimite(p.jours), par: par };
+  hyModal('<div class="modal-title">' + escapeHtml(p.nom) + '</div><div style="font-size:14px;color:var(--grey-light)">Se garde ' + p.jours + ' jour' + (p.jours > 1 ? 's' : '') + ' après ouverture. Étiquette Brother 62 mm :</div>'
+    + '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(o) + '</div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hyFermer()">Annuler</button><button class="hy-btn" onclick="hyEnregistrerOuvert(\'' + escapeHtml(p.id) + '\',false)">Noter sans imprimer</button><button class="hy-btn p" onclick="hyEnregistrerOuvert(\'' + escapeHtml(p.id) + '\',true)">🖨 Imprimer</button></div>');
+}
+async function hyEnregistrerOuvert(pid, imprimer) {
+  const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p) return;
+  const par = hyQui(); if (!par) return;
+  const o = { site: hy.site, produit_id: p.id, nom: p.nom, jours: p.jours, ouvert_le: new Date().toISOString(), limite: hyLimite(p.jours), par: par };
+  const r = await supa.from('hy_ouverts').insert(o).select().single();
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  hy.ouv.push(r.data); hyFermer();
+  if (imprimer) printLabels(hyEtiquetteHtml(r.data));
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+function hyReimprimer(id) { const o = hy.ouv.find(function (x) { return String(x.id) === String(id); }); if (o) printLabels(hyEtiquetteHtml(o)); }
+async function hyClore(id, how) {
+  const par = hyQui(); if (!par) return;
+  const patch = { clos: how, clos_le: new Date().toISOString(), clos_par: par };
+  const r = await supa.from('hy_ouverts').update(patch).eq('id', id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  hy.ouv = hy.ouv.filter(function (o) { return String(o.id) !== String(id); });
+  showToast(how === 'jete' ? 'Noté : jeté' : 'Noté : fini', 'success');
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+
+// ---------------------------------------------------------------- BackOffice
+async function hyAdminCharger() {
+  const lun = hyD(hyA.semaine), dim = hyAdd(lun, 7);
+  const cles = [];
+  for (let i = 0; i < 7; i++) { const d = hyAdd(lun, i); cles.push(hyISO(d)); cles.push('M:' + hyISO(d).slice(0, 7)); }
+  cles.push('S:' + hyISO(lun));
+  const [ap, rel, ta, fa, pr, ou] = await Promise.all([
+    hyTout(supa.from('hy_appareils').select('*').order('ordre')),
+    hyTout(supa.from('hy_releves').select('*').gte('pris_le', lun.toISOString()).lt('pris_le', dim.toISOString()).order('pris_le').limit(5000)),
+    hyTout(supa.from('hy_taches').select('*').order('ordre')),
+    hyTout(supa.from('hy_faits').select('*').in('periode', cles.filter(function (x, i) { return cles.indexOf(x) === i; }))),
+    hyTout(supa.from('hy_produits').select('*').order('ordre')),
+    hyTout(supa.from('hy_ouverts').select('*').gte('ouvert_le', hyAdd(lun, -60).toISOString()).order('ouvert_le')),
+  ]);
+  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou };
+}
+async function openHygieneAdmin() {
+  if (!hyA) hyA = { vue: 'reg', site: 'veigne', semaine: hyISO(hyLundi(new Date())), jour: null, err: null, data: null };
+  try { await hyAdminCharger(); hyA.err = null; } catch (e) { hyA.err = hyErr(e); }
+  renderHygieneAdmin();
+}
+// un appareil / une tâche créé(e) après ce jour-là ne compte pas comme un oubli
+function hyDejaLa(x, iso) { return !x.cree_le || hyISO(new Date(x.cree_le)) <= iso; }
+// ce qui devait être fait / ce qui a été fait, pour un site un jour donné
+function hyBilanJour(D, site, d) {
+  const now = new Date(), auj = hyAdd(now, 0), iso = hyISO(d);
+  if (d > auj) return null;
+  const out = { attendu: 0, fait: 0, lignes: [] };
+  D.app.filter(function (a) { return a.site === site && a.actif !== false && a.mode !== 'sonde' && hyDejaLa(a, iso); }).forEach(function (a) {
+    const rs = D.rel.filter(function (r) { return r.appareil_id === a.id && hyISO(new Date(r.pris_le)) === iso; });
+    ['matin', 'soir'].forEach(function (cr) {
+      if (+d === +auj && cr === 'soir' && now.getHours() < HY_SOIR) return;
+      const r = rs.find(function (x) { return hyCreneau(x.pris_le) === cr; });
+      out.attendu++; if (r) out.fait++;
+      out.lignes.push({ k: 'temp', nom: a.nom + ' · ' + cr, ok: !!r, txt: r ? hyTemp(r.temp) + ' · ' + (r.par || '') + ' ' + hyHm(r.pris_le) + (r.hors_norme ? ' · HORS NORME' + (r.action ? ' → ' + r.action : ' · sans réponse') : '') : 'pas noté', hors: r && r.hors_norme });
+    });
+  });
+  D.taches.filter(function (t) { return t.site === site && t.actif !== false && hyDejaLa(t, iso); }).forEach(function (t) {
+    if (+hyEcheance(t, d) !== +d) return;   // seulement le jour où elle doit être faite
+    const f = D.faits.find(function (x) { return x.tache_id === t.id && x.periode === hyCle(t, d); });
+    out.attendu++; if (f) out.fait++;
+    out.lignes.push({ k: 'net', nom: t.nom, ok: !!f, txt: f ? (f.par || '') + ' le ' + hyJM(new Date(f.fait_le)) + ' ' + hyHm(f.fait_le) : 'pas fait' });
+  });
+  D.ouv.filter(function (o) { return o.site === site && hyISO(new Date(o.ouvert_le)) === iso; }).forEach(function (o) {
+    out.lignes.push({ k: 'etq', nom: o.nom, ok: true, txt: 'ouvert ' + hyHm(o.ouvert_le) + ' par ' + (o.par || '') + ', jusqu\'au ' + hyJM(hyD(o.limite)) + (o.clos ? ' · ' + (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : '') });
+  });
+  return out;
+}
+function renderHygieneAdmin() {
+  const el = document.getElementById('main-content'); if (!el || !hyA) return;
+  let h = '<div class="hy"><div class="hy-tabs"><button class="hy-tab' + (hyA.vue === 'reg' ? ' on' : '') + '" onclick="hyA.vue=\'reg\';renderHygieneAdmin()">Registre</button><button class="hy-tab' + (hyA.vue === 'regl' ? ' on' : '') + '" onclick="hyA.vue=\'regl\';renderHygieneAdmin()">Réglages</button></div>';
+  if (hyA.err) { el.innerHTML = h + '<div class="hy-alerte">' + escapeHtml(hyA.err) + '</div></div>'; return; }
+  if (!hyA.data) { el.innerHTML = h + '<div style="padding:20px;color:var(--grey-light)">Chargement…</div></div>'; return; }
+  el.innerHTML = h + (hyA.vue === 'regl' ? hyAdminReglages() : hyAdminRegistre()) + '</div>';
+}
+function hyAdminRegistre() {
+  const D = hyA.data, lun = hyD(hyA.semaine), jours = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return hyAdd(lun, i); });
+  let h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="hy-btn" onclick="hyAdminSemaine(-7)">◀</button><b style="font-size:17px">Semaine du ' + hyJM(lun) + ' au ' + hyJM(jours[6]) + '</b><button class="hy-btn" onclick="hyAdminSemaine(7)">▶</button>'
+    + '<span style="flex:1"></span><button class="hy-btn p" onclick="hyAdminImprimer()">🖨 Registre A4 (contrôle sanitaire)</button></div>';
+  h += '<p style="margin:0 0 8px;color:var(--grey-light);font-size:14px">Part de ce qui devait être fait (températures matin et soir, tâches de nettoyage du jour). Un appui sur une case = le détail de la journée.</p>';
+  h += '<div class="hy-scroll"><table class="hy-tbl"><thead><tr><th>Site</th>' + jours.map(function (d) { return '<th>' + HY_JOURS[hyDow(d)].slice(0, 3) + ' ' + d.getDate() + '</th>'; }).join('') + '</tr></thead><tbody>';
+  HY_SITES.forEach(function (s) {
+    h += '<tr><td><b>' + escapeHtml(hySiteNom(s)) + '</b></td>' + jours.map(function (d) {
+      const b = hyBilanJour(D, s, d);
+      if (!b) return '<td></td>';
+      if (!b.attendu) return '<td><button class="hy-c n" onclick="hyAdminJour(\'' + s + '\',\'' + hyISO(d) + '\')">—</button></td>';
+      const p = Math.round(b.fait / b.attendu * 100);
+      return '<td><button class="hy-c ' + (p >= 95 ? 'g' : p >= 80 ? 'o' : 'r') + '" onclick="hyAdminJour(\'' + s + '\',\'' + hyISO(d) + '\')">' + p + ' %</button></td>';
+    }).join('') + '</tr>';
+  });
+  h += '</tbody></table></div>';
+  if (hyA.jour) {
+    const b = hyBilanJour(D, hyA.jour.site, hyD(hyA.jour.date)) || { lignes: [] };
+    h += '<div class="hy-grp">' + escapeHtml(hySiteNom(hyA.jour.site)) + ' · ' + hyJour(hyD(hyA.jour.date)) + '</div>';
+    h += b.lignes.length ? b.lignes.map(function (l) {
+      return '<div class="hy-row"><div class="tx"><b>' + (l.k === 'temp' ? '🌡 ' : l.k === 'net' ? '🧽 ' : '🏷 ') + escapeHtml(l.nom) + '</b><span>' + escapeHtml(l.txt) + '</span></div><span class="hy-tag ' + (l.hors ? 'r' : l.ok ? 'g' : 'r') + '">' + (l.hors ? 'hors norme' : l.ok ? 'ok' : 'oubli') + '</span></div>';
+    }).join('') : '<div style="color:var(--grey-light)">Rien de prévu ce jour-là.</div>';
+  }
+  const hors = D.rel.filter(function (r) { return r.hors_norme; });
+  h += '<div class="hy-grp">Hors normes de la semaine (' + hors.length + ')</div>';
+  h += hors.length ? hors.map(function (r) {
+    const a = D.app.find(function (x) { return x.id === r.appareil_id; }) || { nom: '?' };
+    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(r.site)) + ' · ' + escapeHtml(a.nom) + ' à ' + hyTemp(r.temp) + ', ' + hyJour(new Date(r.pris_le)) + ' ' + hyHm(r.pris_le) + '</b><span>' + (r.action ? escapeHtml(r.action) + ' · ' + escapeHtml(r.action_par || '') : 'Pas de réponse') + '</span></div><span class="hy-tag ' + (r.action ? 'o' : 'r') + '">' + (r.action ? 'réglé' : 'sans réponse') + '</span></div>';
+  }).join('') : '<div style="color:var(--grey-light)">Aucun.</div>';
+  const jetes = D.ouv.filter(function (o) { return o.clos === 'jete' && o.clos_le && new Date(o.clos_le) >= lun && new Date(o.clos_le) < hyAdd(lun, 7); });
+  if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>ouvert le ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');
+  return h;
+}
+async function hyAdminSemaine(n) { hyA.semaine = hyISO(hyAdd(hyD(hyA.semaine), n)); hyA.jour = null; hyA.data = null; renderHygieneAdmin(); await openHygieneAdmin(); }
+function hyAdminJour(site, iso) { hyA.jour = (hyA.jour && hyA.jour.site === site && hyA.jour.date === iso) ? null : { site: site, date: iso }; renderHygieneAdmin(); }
+function hyAdminRegistreHtml() {
+  const D = hyA.data, lun = hyD(hyA.semaine), jours = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return hyAdd(lun, i); });
+  let h = '<div class="rj-sheet"><div class="rj-sheet-head"><h1>Registre d\'hygiène — Les Blés de Demain</h1></div><div class="rj-sheet-sub">Semaine du ' + hyJM(lun) + ' au ' + hyJM(jours[6]) + '/' + jours[6].getFullYear() + ' · imprimé le ' + hyJM(new Date()) + ' à ' + hyHm(new Date().toISOString()) + '</div>';
+  HY_SITES.forEach(function (s, i) {
+    const apps = D.app.filter(function (a) { return a.site === s && a.actif !== false; });
+    const taches = D.taches.filter(function (t) { return t.site === s && t.actif !== false; });
+    if (!apps.length && !taches.length) return;
+    h += '<div style="' + (i ? 'page-break-before:always;' : '') + 'margin-top:4mm"><h1 style="font-size:14pt">' + escapeHtml(hySiteNom(s)) + '</h1>';
+    if (apps.length) {
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Températures</h2><table><thead><tr><th>Jour</th>' + apps.map(function (a) { return '<th>' + escapeHtml(a.nom) + '<br><small>' + escapeHtml(hyLimites(a)) + '</small></th>'; }).join('') + '</tr></thead><tbody>';
+      jours.forEach(function (d) {
+        h += '<tr><td class="h">' + hyJour(d) + '</td>' + apps.map(function (a) {
+          const rs = D.rel.filter(function (r) { return r.appareil_id === a.id && hyISO(new Date(r.pris_le)) === hyISO(d); });
+          return '<td>' + ['matin', 'soir'].map(function (cr) {
+            const r = rs.find(function (x) { return hyCreneau(x.pris_le) === cr; });
+            return r ? (r.hors_norme ? '<b>' : '') + hyTemp(r.temp) + (r.hors_norme ? '</b>' : '') + ' <small>' + hyHm(r.pris_le) + ' ' + escapeHtml(r.par || '') + '</small>' + (r.hors_norme ? '<br><small>→ ' + escapeHtml(r.action || 'sans réponse') + '</small>' : '') : '<small>' + cr + ' : —</small>';
+          }).join('<br>') + '</td>';
+        }).join('') + '</tr>';
+      });
+      h += '</tbody></table>';
+    }
+    if (taches.length) {
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Nettoyage</h2><table><thead><tr><th>Tâche</th><th>Fréquence</th>' + jours.map(function (d) { return '<th>' + HY_JOURS[hyDow(d)].slice(0, 3) + ' ' + d.getDate() + '</th>'; }).join('') + '</tr></thead><tbody>';
+      taches.forEach(function (t) {
+        h += '<tr><td>' + escapeHtml(t.nom) + '</td><td>' + (t.frequence === 'semaine' ? 'semaine' + (t.jour != null ? ' (' + HY_JOURS[+t.jour] + ')' : '') : t.frequence === 'mois' ? 'mois' : 'jour') + '</td>' + jours.map(function (d) {
+          const f = D.faits.find(function (x) { return x.tache_id === t.id && x.periode === hyCle(t, d) && hyISO(new Date(x.fait_le)) === hyISO(d); });
+          return '<td>' + (f ? '✓ <small>' + escapeHtml(f.par || '') + ' ' + hyHm(f.fait_le) + '</small>' : (+hyEcheance(t, d) === +d && d <= hyAdd(new Date(), 0) && !D.faits.some(function (x) { return x.tache_id === t.id && x.periode === hyCle(t, d); }) ? '<b>non fait</b>' : '')) + '</td>';
+        }).join('') + '</tr>';
+      });
+      h += '</tbody></table>';
+    }
+    const ou = D.ouv.filter(function (o) { return o.site === s && new Date(o.ouvert_le) >= lun && new Date(o.ouvert_le) < hyAdd(lun, 7); });
+    if (ou.length) {
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Produits entamés</h2><table><thead><tr><th>Produit</th><th>Ouvert</th><th>Par</th><th>Jusqu\'au</th><th>Fin</th></tr></thead><tbody>'
+        + ou.map(function (o) { return '<tr><td>' + escapeHtml(o.nom) + '</td><td>' + hyJM(new Date(o.ouvert_le)) + ' ' + hyHm(o.ouvert_le) + '</td><td>' + escapeHtml(o.par || '') + '</td><td>' + hyJM(hyD(o.limite)) + '</td><td>' + (o.clos ? (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : 'en cours') + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
+function hyAdminImprimer() { _printDocument(hyAdminRegistreHtml(), '@page { size: A4 landscape; margin: 10mm; }'); }
+
+// Réglages
+function hyAdminReglages() {
+  const D = hyA.data, s = hyA.site;
+  const apps = D.app.filter(function (a) { return a.site === s && a.actif !== false; });
+  const taches = D.taches.filter(function (t) { return t.site === s && t.actif !== false; });
+  const prods = D.prods.filter(function (p) { return p.actif !== false && (!p.site || p.site === s); });
+  let h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + HY_SITES.map(function (x) { return '<button class="hy-chip' + (x === s ? ' on' : '') + '" onclick="hyA.site=\'' + x + '\';renderHygieneAdmin()">' + escapeHtml(hySiteNom(x)) + '</button>'; }).join('') + '</div>';
+  if (!apps.length && !taches.length) h += '<div class="hy-row" style="background:#FFF5DC"><div class="tx"><b>Rien de réglé pour ' + escapeHtml(hySiteNom(s)) + '.</b><span>Le modèle de départ pose 3 appareils, 8 tâches de nettoyage et des produits « entamé » courants. Tout se corrige ensuite (les vrais réglages viendront d\'Octopus).</span></div><button class="hy-btn p" onclick="hyAdminModele()">Charger le modèle de départ</button></div>';
+  // appareils
+  h += '<div class="hy-grp">🌡 Appareils · ' + escapeHtml(hySiteNom(s)) + '</div>';
+  h += apps.map(function (a) {
+    const id = escapeHtml(a.id);
+    return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(a.nom) + '" onchange="hyAdminMaj(\'hy_appareils\',\'' + id + '\',{nom:this.value.trim()})">'
+      + '<label style="font-size:13px;color:var(--grey-light)">min <input class="hy-in" style="width:70px" inputmode="decimal" value="' + (a.t_min == null ? '' : String(a.t_min).replace('.', ',')) + '" onchange="hyAdminMaj(\'hy_appareils\',\'' + id + '\',{t_min:hyNum(this.value)})"></label>'
+      + '<label style="font-size:13px;color:var(--grey-light)">max <input class="hy-in" style="width:70px" inputmode="decimal" value="' + (a.t_max == null ? '' : String(a.t_max).replace('.', ',')) + '" onchange="hyAdminMaj(\'hy_appareils\',\'' + id + '\',{t_max:hyNum(this.value)})"></label>'
+      + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_appareils\',\'' + id + '\')">Retirer</button></div>';
+  }).join('');
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="hy-btn" onclick="hyAdminAjouterAppareil(\'Frigo\',0,4)">+ Frigo (0 à +4)</button><button class="hy-btn" onclick="hyAdminAjouterAppareil(\'Vitrine réfrigérée\',0,4)">+ Vitrine (0 à +4)</button><button class="hy-btn" onclick="hyAdminAjouterAppareil(\'Congélateur\',null,-18)">+ Congélateur (−18 ou moins)</button></div>';
+  // tâches
+  h += '<div class="hy-grp">🧽 Nettoyage · ' + escapeHtml(hySiteNom(s)) + '</div>';
+  h += taches.map(function (t) {
+    const id = escapeHtml(t.id);
+    return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(t.nom) + '" onchange="hyAdminMaj(\'hy_taches\',\'' + id + '\',{nom:this.value.trim()})">'
+      + '<input class="hy-in" style="flex:2;min-width:140px" placeholder="Consigne (facultatif)" value="' + escapeHtml(t.consigne || '') + '" onchange="hyAdminMaj(\'hy_taches\',\'' + id + '\',{consigne:this.value.trim()||null})">'
+      + '<select class="hy-in" onchange="hyAdminMaj(\'hy_taches\',\'' + id + '\',{frequence:this.value})">' + [['jour', 'Chaque jour'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois']].map(function (f) { return '<option value="' + f[0] + '"' + ((t.frequence || 'jour') === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>'
+      + (t.frequence === 'semaine' ? '<select class="hy-in" onchange="hyAdminMaj(\'hy_taches\',\'' + id + '\',{jour:this.value===\'\'?null:+this.value})"><option value="">dans la semaine</option>' + HY_JOURS.map(function (j, i) { return '<option value="' + i + '"' + (t.jour != null && +t.jour === i ? ' selected' : '') + '>le ' + j + '</option>'; }).join('') + '</select>' : '')
+      + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_taches\',\'' + id + '\')">Retirer</button></div>';
+  }).join('');
+  h += '<button class="hy-btn" onclick="hyAdminAjouterTache()">+ Tâche</button>';
+  // produits
+  h += '<div class="hy-grp">🏷 Produits « entamé » (vus à ' + escapeHtml(hySiteNom(s)) + ')</div>';
+  h += prods.map(function (p) {
+    const id = escapeHtml(p.id);
+    return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(p.nom) + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{nom:this.value.trim()})">'
+      + '<label style="font-size:13px;color:var(--grey-light)">se garde <input class="hy-in" style="width:60px" inputmode="numeric" value="' + p.jours + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{jours:Math.max(0,parseInt(this.value,10)||0)})"> jour(s)</label>'
+      + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{site:this.value||null})"><option value="">tous les sites</option><option value="' + s + '"' + (p.site === s ? ' selected' : '') + '>' + escapeHtml(hySiteNom(s)) + ' seulement</option></select>'
+      + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_produits\',\'' + id + '\')">Retirer</button></div>';
+  }).join('');
+  h += '<button class="hy-btn" onclick="hyAdminAjouterProduit()">+ Produit</button>';
+  return h;
+}
+function hyNum(v) { v = String(v || '').trim().replace(',', '.').replace('−', '-'); if (!v) return null; const n = parseFloat(v); return isFinite(n) ? n : null; }
+function hyTableData(t) { return { hy_appareils: 'app', hy_taches: 'taches', hy_produits: 'prods' }[t]; }
+async function hyAdminMaj(table, id, patch) {
+  const r = await supa.from(table).update(patch).eq('id', id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  const x = hyA.data[hyTableData(table)].find(function (y) { return y.id === id; }); if (x) Object.assign(x, patch);
+  showToast('Enregistré', 'success'); renderHygieneAdmin();
+}
+async function hyAdminRetirer(table, id) {   // retiré = plus affiché, l'historique du registre reste
+  await hyAdminMaj(table, id, { actif: false });
+}
+async function hyAdminInserer(table, rows) {
+  const r = await supa.from(table).insert(rows).select();
+  if (r.error) { showToast(hyErr(r.error), 'error'); return false; }
+  hyA.data[hyTableData(table)] = hyA.data[hyTableData(table)].concat(r.data || rows);
+  return true;
+}
+function hyOrdre(list) { return list.reduce(function (m, x) { return Math.max(m, +x.ordre || 0); }, 0) + 1; }
+async function hyAdminAjouterAppareil(nom, min, max) {
+  const n = hyA.data.app.filter(function (a) { return a.site === hyA.site && a.actif !== false && a.nom.indexOf(nom) === 0; }).length;
+  if (await hyAdminInserer('hy_appareils', [{ id: hyId('hya'), site: hyA.site, nom: nom + (n ? ' ' + (n + 1) : ''), t_min: min, t_max: max, mode: 'main', ordre: hyOrdre(hyA.data.app), actif: true }])) renderHygieneAdmin();
+}
+async function hyAdminAjouterTache() {
+  if (await hyAdminInserer('hy_taches', [{ id: hyId('hyt'), site: hyA.site, nom: 'Nouvelle tâche', frequence: 'jour', ordre: hyOrdre(hyA.data.taches), actif: true }])) renderHygieneAdmin();
+}
+async function hyAdminAjouterProduit() {
+  if (await hyAdminInserer('hy_produits', [{ id: hyId('hyp'), site: null, nom: 'Nouveau produit', jours: 3, ordre: hyOrdre(hyA.data.prods), actif: true }])) renderHygieneAdmin();
+}
+// modèle de départ (à corriger : les vrais réglages viendront d'Octopus)
+const HY_MODELE = {
+  app: [['Chambre froide', 0, 4], ['Vitrine réfrigérée', 0, 4], ['Congélateur', null, -18]],
+  taches: [['Plans de travail et tables', 'Après chaque production', 'jour'], ['Matériel : trancheuse, batteur, couteaux', 'Le soir', 'jour'], ['Vitrines', 'Avant l\'ouverture', 'jour'],
+    ['Sols', 'Le soir', 'jour'], ['Poubelles vidées et lavées', 'Le soir', 'jour'], ['Chambre froide et frigos : étagères, joints', '', 'semaine', 0],
+    ['Fours, chariots et grilles', '', 'semaine', 4], ['Hotte, filtres, murs et plafonds', '', 'mois']],
+  prods: [['Crème liquide', 3], ['Lait', 3], ['Coulis de fruits', 3], ['Crème pâtissière maison', 2], ['Œufs liquides', 2], ['Mascarpone', 3], ['Jambon entamé', 3], ['Fromage râpé', 5]],
+};
+async function hyAdminModele() {
+  const s = hyA.site, o = hyOrdre(hyA.data.app), ot = hyOrdre(hyA.data.taches);
+  const ok1 = await hyAdminInserer('hy_appareils', HY_MODELE.app.map(function (a, i) { return { id: hyId('hya') + i, site: s, nom: a[0], t_min: a[1], t_max: a[2], mode: 'main', ordre: o + i, actif: true }; }));
+  const ok2 = ok1 && await hyAdminInserer('hy_taches', HY_MODELE.taches.map(function (t, i) { return { id: hyId('hyt') + i, site: s, nom: t[0], consigne: t[1] || null, frequence: t[2], jour: t[3] == null ? null : t[3], ordre: ot + i, actif: true }; }));
+  if (ok2 && !hyA.data.prods.some(function (p) { return p.actif !== false && !p.site; })) {
+    const op = hyOrdre(hyA.data.prods);
+    await hyAdminInserer('hy_produits', HY_MODELE.prods.map(function (p, i) { return { id: hyId('hyp') + i, site: null, nom: p[0], jours: p[1], ordre: op + i, actif: true }; }));
+  }
+  if (ok2) showToast('Modèle chargé pour ' + hySiteNom(s) + ' : à corriger', 'success');
+  renderHygieneAdmin();
+}

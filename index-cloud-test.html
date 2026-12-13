@@ -3036,6 +3036,7 @@ outline: none; border-color: var(--gold); background: white;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="fiches-calcul.js?v=20.375"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
+<script src="hygiene.js?v=20.382"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3047,7 +3048,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.381';
+const APP_VERSION  = 'v20.382';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3244,7 +3245,8 @@ const NAV_ITEMS = {
     { id: 'stock_pat',    lbl: 'Stock Pât.' },
     { id: 'pros_orders',  lbl: 'Pros' },
     { id: 'recap',        lbl: 'Récap' },
-    { id: 'messages',     lbl: 'Messages' }
+    { id: 'messages',     lbl: 'Messages' },
+    { id: 'hygiene',      lbl: '🧼 Hygiène' }   // v20.382 — remplace Octopus
   ],
   'tours': [
     { id: 'ventes',       lbl: 'Ventes' },
@@ -3255,7 +3257,8 @@ const NAV_ITEMS = {
     { id: 'production',   lbl: 'À produire' },
     { id: 'pros_orders',  lbl: 'Pros' },
     { id: 'recap',        lbl: 'Récap' },
-    { id: 'messages',     lbl: 'Messages' }
+    { id: 'messages',     lbl: 'Messages' },
+    { id: 'hygiene',      lbl: '🧼 Hygiène' }   // v20.382 — remplace Octopus
   ],
   'saint-avertin': [
     { id: 'ventes',           lbl: 'Ventes' },
@@ -3265,7 +3268,8 @@ const NAV_ITEMS = {
     { id: 'previs_traiteur',  lbl: 'Prév. Trait.' },
     { id: 'specials',         lbl: 'Spéciales' },
     { id: 'recap',            lbl: 'Récap' },
-    { id: 'messages',         lbl: 'Messages' }
+    { id: 'messages',         lbl: 'Messages' },
+    { id: 'hygiene',          lbl: '🧼 Hygiène' }   // v20.382
   ],
   'livreur': [
     { id: 'ma_journee', lbl: 'Ma journée' },   // v20.186 — feuille de route du jour
@@ -3288,7 +3292,8 @@ const NAV_ITEMS = {
     { id: 'metro',          lbl: 'Metro' },
     { id: 'specials',       lbl: 'Spéciales' },
     { id: 'pros_orders',    lbl: 'Pros' },
-    { id: 'messages',       lbl: 'Messages' }
+    { id: 'messages',       lbl: 'Messages' },
+    { id: 'hygiene',        lbl: '🧼 Hygiène' }   // v20.382
   ],
   'backoffice': [
     { id: 'produits', lbl: 'Produits' },
@@ -3302,6 +3307,7 @@ const NAV_ITEMS = {
     { id: 'pros', lbl: 'Pros' },
     { id: 'fetes_admin', lbl: 'Fêtes' }, // v20.222 — onglet éphémère (Noël, Galettes…)
     { id: 'oublis_admin', lbl: 'Oublis' }, // v20.264 — oublis de saisie, tous sites
+    { id: 'hygiene_admin', lbl: '🧼 Hygiène' }, // v20.382 — registre + réglages hygiène, 4 sites
     { id: 'acces', lbl: 'Accès' }
   ]
 };
@@ -4319,6 +4325,7 @@ document.getElementById('splash').style.display = 'none';
 document.getElementById('app').style.display = 'flex';
 document.getElementById('header-boutique').textContent = BOUTIQUE_NAMES[b] || b;
 blMajBouton(); // v20.381 — 📸 Bon de livraison (Le Local, Veigné, Tours, St-Avertin)
+if (typeof hyBadgeMaj === 'function') { hyBadgeCount = 0; hyBadgeMaj(); }   // v20.382 — pastille 🧼 Hygiène, en arrière-plan
 // Messagerie : tous les sites chargent + s'abonnent dès l'entrée
 // (badge non-lus + pop-up "J'ai vu" sur tous les onglets). Pas pour le back-office.
 if (b !== 'backoffice') {
@@ -4404,6 +4411,9 @@ document.getElementById('bottom-nav').innerHTML = items.map(function(it) {
 let badge = '';
 if (it.id === 'messages' && unread > 0) {
 badge = '<span class="bnav-badge">' + (unread > 9 ? '9+' : unread) + '</span>';
+}
+if (it.id === 'hygiene' && typeof hyBadgeCount !== 'undefined' && hyBadgeCount > 0) {   // v20.382 — à noter / à cocher / à jeter
+badge = '<span class="bnav-badge">' + (hyBadgeCount > 9 ? '9+' : hyBadgeCount) + '</span>';
 }
 const ghost = it.id === 'specials' && feteRemplaceSpecial(currentBoutique);   // v20.328 — Special grisé pendant la fête
 return '<button class="bnav-item ' + (it.id === currentVue ? 'active' : '') + (ghost ? ' bnav-ghost' : '') + '" data-vue="' + it.id + '"><span class="lbl">' + escapeHtml(it.lbl) + '</span>' + badge + '</button>';
@@ -4634,6 +4644,10 @@ renderMisesEnCompte();
 } else if (v === 'clients_admin') {   // v20.376
 await icLoad();
 renderIc();
+} else if (v === 'hygiene') {   // v20.382 — 🧼 Hygiène (boutique)
+await openHygiene();
+} else if (v === 'hygiene_admin') {   // v20.382 — registre + réglages
+await openHygieneAdmin();
 } else if (v === 'fiches_admin') {   // v20.374 — fiches techniques : page à part, même session
 document.getElementById('main-content').innerHTML = '<div class="card" style="padding:18px;max-width:640px">'
   + '<h3 style="margin:0 0 8px">📒 Fiches techniques</h3>'
