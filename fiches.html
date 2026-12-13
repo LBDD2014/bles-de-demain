@@ -95,6 +95,7 @@ table.l select{padding:6px}
   <button data-t="pv" onclick="ftTab('pv')">🥐 Produits vendus</button>
   <button data-t="pa" onclick="ftTab('pa')">💶 Prix d'achat</button>
   <button data-t="mg" onclick="ftTab('mg')">📊 Marges</button>
+  <button data-t="fac" onclick="ftTab('fac')">🧾 Factures</button>
   <button data-t="imp" onclick="ftTab('imp')">📥 Import / Export</button>
 </nav>
 <main id="main"><div class="muted" style="text-align:center;margin-top:40px">Chargement…</div></main>
@@ -187,6 +188,7 @@ async function ftLoad(){
     const [st,pr2,tv,icc,icf,icp]=await Promise.all([ftAll('ft_sites','*').catch(()=>[]),ftAll('ft_prix_achat','*').catch(()=>null),ftAll('ft_tva','*').catch(()=>null),
       ftAll('ic_clients','*').catch(()=>[]),ftAll('ic_familles','*').catch(()=>[]),ftAll('ic_prix','*').catch(()=>[])]);
     ftSitesT=st||[];paManque=pr2===null||tv===null;pa=pr2||[];tvaF={};(tv||[]).forEach(x=>{tvaF[x.famille]=+x.tva_pct;});icCli=icc;icFamT=icf;icPrixT=icp;
+    await facLoad(); // v20.379 — factures
   }catch(e){
     document.getElementById('main').innerHTML='<div class="card banner warn">Lecture impossible : '+esc(e.message||e)
       +'<br>Si c\'est « permission denied » ou « does not exist », le fichier SQL v20.374 n\'est pas encore lancé.</div>';
@@ -238,8 +240,8 @@ function ecartFab(ref){
 // ---------- Navigation ----------
 function ftSetSite(s){ftSite=s||'';try{localStorage.setItem('lbdd_ft_site',ftSite);}catch(e){}ftTab(ftTabCur);}
 function ftTab(t){ftTabCur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  if(t==='mat')renderMats();else if(t==='rec')renderRecs();else if(t==='pv')renderPv();else if(t==='pa')renderPa();else if(t==='mg')renderMg();else renderImp();}
-function ftOpen(h){document.getElementById('ovb').innerHTML=h;document.getElementById('ov').classList.add('show');}
+  if(t==='mat')renderMats();else if(t==='rec')renderRecs();else if(t==='pv')renderPv();else if(t==='pa')renderPa();else if(t==='mg')renderMg();else if(t==='fac')renderFac();else renderImp();}
+function ftOpen(h){const b=document.getElementById('ovb');b.style.maxWidth='';b.innerHTML=h;document.getElementById('ov').classList.add('show');}
 function ftClose(){document.getElementById('ov').classList.remove('show');ed=null;}
 
 // ---------- Matières ----------
@@ -1169,6 +1171,274 @@ function impModele(){
      ['Crème pâtissière','Pâtisserie','Bases',1,'kg','','Sucre',0.15,'kg','',''],['Crème pâtissière','Pâtisserie','Bases',1,'kg','Veigné','Lait entier',0.75,'L','version Veigné','']],'modele-fiches-techniques.xlsx');
 }
 function impExport(){impEcrire(impMatsExport(),impLignesExport(),'fiches-techniques-'+new Date().toISOString().slice(0,10)+'.xlsx');}
+
+// ===================== v20.379 — 🧾 Factures fournisseurs lues par l'IA (étape 1, 13/12/2026) =====================
+// Phil : « mes bons de livraison et factures doivent être lus par un OCR ». Étape 1 = les factures, déposées ici
+// (photo, PDF reçu par mail, PDF téléchargé sur le site du fournisseur). La fonction serveur `lire-facture` les lit,
+// l'app rapproche chaque ligne d'une matière (ce qui a été appris chez ce fournisseur passe avant la lecture),
+// Phil vérifie puis valide : un prix d'achat daté du jour de la facture par matière (ft_prix_achat), et l'app retient
+// « réf / libellé de ce fournisseur = telle matière, telle contenance » (ach_articles) pour la fois suivante.
+let facManque=false, facFour=[], facDocs=[], facArt=[], facSoc='', facMois='', facFourF='', facEd=null, facProg='';
+const FAC_ECART=15; // % au-delà duquel un nouveau prix est à confirmer
+const FAC_UNITES=['kg','g','L','cl','pièce'];
+async function facLoad(){
+  const [f,d,a]=await Promise.all([ftAll('ach_fournisseurs','*').catch(()=>null),
+    ftAll('ach_documents','id,type,societe,fournisseur_id,fournisseur_nom,numero,date_doc,total_ht,total_tva,total_ttc,fichier,fichier_type,statut,note,lecture,saisi_le,valide_le').catch(()=>null),
+    ftAll('ach_articles','*').catch(()=>null)]);
+  facManque=f===null||d===null||a===null;facFour=(f||[]).sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom)));facDocs=d||[];facArt=a||[];
+}
+function facMoisCur(){if(!facMois)facMois=aujourdhui().slice(0,7);return facMois;}
+function facMoisLbl(m){const p=m.split('-');return ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][+p[1]-1]+' '+p[0];}
+function facMoisPlus(n){const p=facMoisCur().split('-').map(Number);const d=new Date(p[0],p[1]-1+n,1);facMois=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);renderFac();}
+function facFourById(id){return facFour.find(f=>f.id===id);}
+function facFourNom(d){const f=d.fournisseur_id?facFourById(d.fournisseur_id):null;return f?f.nom:(d.fournisseur_nom||'Fournisseur ?');}
+// fournisseur lu → fiche connue (nom, autre nom déjà vu, ou l'un contient l'autre)
+function facTrouverFour(nom){
+  const n=norm(nom).replace(/[^a-z0-9]+/g,' ').trim();if(!n)return null;
+  const nn=f=>norm(f).replace(/[^a-z0-9]+/g,' ').trim();
+  return facFour.find(f=>nn(f.nom)===n||(f.alias||[]).some(a=>nn(a)===n))
+    ||facFour.find(f=>{const k=nn(f.nom);return k.length>=4&&(n.indexOf(k)!==-1||(n.length>=4&&k.indexOf(n)!==-1));})||null;
+}
+// clé d'un article chez un fournisseur : son code, sinon son libellé simplifié
+function facCle(l){const r=norm(l.ref).replace(/\s+/g,'');return r?'ref:'+r:'lib:'+norm(l.libelle).replace(/[^a-z0-9]+/g,' ').trim();}
+function facAppris(l,fourId){if(!fourId)return null;const k=facCle(l);return facArt.find(a=>a.fournisseur_id===fourId&&a.cle===k)||null;}
+function facUnite(u){u=String(u||'').toLowerCase().trim();if(!u)return null;if(/^pi[eè]ce/.test(u)||u==='pc'||u==='u')return 'pièce';if(u==='l'||u==='litre'||u==='litres')return 'L';return FAC_UNITES.indexOf(u)!==-1?u:null;}
+function facPu(l){if(l.prix_unitaire_ht!=null&&l.prix_unitaire_ht!=='')return +l.prix_unitaire_ht;if(l.montant_ht!=null&&+l.qte>0)return +l.montant_ht/+l.qte;return null;}
+// le prix que cette ligne donnerait pour sa matière, comparé au prix en cours de la société
+function facPrixLigne(l,soc){
+  if(l.ignore||!l.ingredient_id||!(+l.contenance>0))return null;const pu=facPu(l);if(pu==null||!isFinite(pu))return null;
+  const unite=l.contenance_unite||'kg',cur=FTC.prixCourant(pa,soc,l.ingredient_id);
+  const row={prix:Math.round(pu*10000)/10000,qte:+l.contenance,unite:unite,poids_piece_g:unite==='pièce'&&cur&&cur.unite==='pièce'?cur.poids_piece_g:null};
+  const u=FTC.prixUnitaire(row),uc=cur?FTC.prixUnitaire(cur):null;
+  let ecart=null;if(u&&uc){if(u.parKg!=null&&uc.parKg)ecart=(u.parKg/uc.parKg-1)*100;else if(u.parPiece!=null&&uc.parPiece)ecart=(u.parPiece/uc.parPiece-1)*100;}
+  const pareil=!!(cur&&Math.abs(+cur.prix-row.prix)<0.005&&Math.abs(+cur.qte-row.qte)<1e-9&&cur.unite===row.unite);
+  return {row:row,u:u,cur:cur,uc:uc,ecart:ecart,pareil:pareil};
+}
+function facDateOk(s){s=String(s||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);}return null;}
+
+// ----- l'écran -----
+async function renderFac(){
+  const main=document.getElementById('main');
+  if(paManque){main.innerHTML='<div class="card banner warn">Le fichier SQL v20.377 (prix d\'achat) n\'est pas encore lancé.</div>';return;}
+  if(facManque){main.innerHTML='<div class="card banner warn">Le fichier SQL v20.379 (factures) n\'est pas encore lancé.</div>';return;}
+  if(!facSoc||socs().indexOf(facSoc)===-1)facSoc=socDe(ftSite);
+  const mois=facMoisCur();
+  const docs=facDocs.filter(d=>d.societe===facSoc);
+  const aVerif=docs.filter(d=>d.statut!=='valide').sort((a,b)=>String(b.saisi_le).localeCompare(String(a.saisi_le)));
+  let duMois=docs.filter(d=>d.statut==='valide'&&String(d.date_doc||d.saisi_le||'').slice(0,7)===mois);
+  if(facFourF)duMois=duMois.filter(d=>(d.fournisseur_id||'?'+facFourNom(d))===facFourF);
+  duMois.sort((a,b)=>String(b.date_doc||'').localeCompare(String(a.date_doc||''))||(+b.id||0)-(+a.id||0));
+  let h='<div class="bar">'+socs().map(s=>'<span class="chip'+(s===facSoc?' on':'')+'" onclick="facSoc=\''+s+'\';facFourF=\'\';renderFac()">'+esc(socLbl(s,true))+'</span>').join('')
+    +'<span class="sp" style="flex:1"></span><label class="b gold" style="cursor:pointer">📷 Déposer des factures<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="facDeposer(this)"></label></div>'
+    +'<div class="muted" style="margin-bottom:8px">Photo ou PDF (mail, site du fournisseur), plusieurs à la fois. L\'IA lit chaque facture, tu vérifies les lignes, tu valides : '
+    +'<b>les prix d\'achat se mettent à jour</b> à la date de la facture. L\'app retient tes corrections chez chaque fournisseur.</div>'
+    +'<div id="facProg">'+facProg+'</div>';
+  if(aVerif.length){h+='<div class="grp">À vérifier ('+aVerif.length+')</div>';aVerif.forEach(d=>{h+=facRowHtml(d);});}
+  const fours={};docs.filter(d=>d.statut==='valide'&&String(d.date_doc||d.saisi_le||'').slice(0,7)===mois).forEach(d=>{const k=d.fournisseur_id||'?'+facFourNom(d);
+    fours[k]=fours[k]||{nom:facFourNom(d),n:0,ht:0,ttc:0};fours[k].n++;fours[k].ht+=+d.total_ht||0;fours[k].ttc+=+d.total_ttc||0;});
+  h+='<div class="bar" style="margin-top:14px"><button class="b sm" onclick="facMoisPlus(-1)">◀</button><b style="font-size:16px">'+esc(facMoisLbl(mois))+'</b><button class="b sm" onclick="facMoisPlus(1)">▶</button>'
+    +'<select onchange="facFourF=this.value;renderFac()"><option value="">Tous les fournisseurs</option>'+Object.keys(fours).map(k=>'<option value="'+esc(k)+'"'+(k===facFourF?' selected':'')+'>'+esc(fours[k].nom)+'</option>').join('')+'</select></div>';
+  const ks=Object.keys(fours);
+  if(ks.length){let tht=0,tttc=0;h+='<div class="card" style="padding:10px"><table class="l"><tr><th>Fournisseur</th><th class="num">Factures</th><th class="num">HT</th><th class="num">TTC</th></tr>';
+    ks.sort((a,b)=>fours[b].ht-fours[a].ht).forEach(k=>{const f=fours[k];tht+=f.ht;tttc+=f.ttc;h+='<tr><td>'+esc(f.nom)+'</td><td class="num">'+f.n+'</td><td class="num">'+fe(f.ht)+' €</td><td class="num">'+fe(f.ttc)+' €</td></tr>';});
+    h+='<tr><td><b>Total</b></td><td></td><td class="num"><b>'+fe(tht)+' €</b></td><td class="num"><b>'+fe(tttc)+' €</b></td></tr></table></div>';}
+  h+=duMois.length?duMois.map(facRowHtml).join(''):'<div class="muted">Aucune facture validée ce mois-ci.</div>';
+  main.innerHTML=h;
+}
+function facRowHtml(d){
+  const err=d.lecture&&d.lecture.erreur;
+  return '<div class="row" onclick="facOuvrir(\''+esc(String(d.id))+'\')"><div class="n">'+esc(facFourNom(d))+(d.numero?' <span class="muted">n° '+esc(d.numero)+'</span>':'')
+    +'<div class="s">'+(d.date_doc?dateCourte(d.date_doc):'date ?')+(d.total_ht!=null?' · '+fe(d.total_ht)+' € HT':'')+(d.total_ttc!=null?' · '+fe(d.total_ttc)+' € TTC':'')+'</div></div>'
+    +(err?'<span class="badge w">à saisir à la main</span>':d.statut==='valide'?'<span class="badge f">✓ validée</span>':'<span class="badge w">à vérifier</span>')+'</div>';
+}
+
+// ----- déposer : fichier → stockage → lecture IA → facture « à vérifier » -----
+function facB64(blob){return new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>ko(r.error);r.readAsDataURL(blob);});}
+// photo réduite à 2400 px (lisible, et la lecture reste rapide)
+function facReduire(file){return new Promise(ok=>{const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const k=Math.min(1,2400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>ok(b||file),'image/jpeg',0.85);};
+  img.onerror=()=>{URL.revokeObjectURL(url);ok(file);};img.src=url;});}
+async function facDeposer(input){
+  const files=[...(input.files||[])];input.value='';if(!files.length)return;
+  let dernier=null,ok=0;
+  for(let i=0;i<files.length;i++){
+    facProg='<div class="banner ref">⏳ Lecture de « '+esc(files[i].name)+' » ('+(i+1)+' / '+files.length+')… une facture prend 20 à 60 secondes.</div>';
+    const el=document.getElementById('facProg');if(el)el.innerHTML=facProg;
+    try{dernier=await facLireUn(files[i]);ok++;}catch(e){toast(files[i].name+' : '+(e.message||e));}
+  }
+  facProg='';renderFac();
+  if(files.length===1&&dernier!=null)facOuvrir(String(dernier));else if(ok)toast(ok+' facture'+(ok>1?'s':'')+' à vérifier');
+}
+async function facLireUn(file){
+  const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+  const blob=pdf?file:await facReduire(file),mime=pdf?'application/pdf':(blob.type||'image/jpeg');
+  if(blob.size>25*1024*1024)throw new Error('fichier trop gros (25 Mo au plus)');
+  const path=facSoc+'/'+aujourdhui().slice(0,7)+'/'+nid('fac')+(pdf?'.pdf':'.jpg');
+  const up=await supa.storage.from('achats').upload(path,blob,{contentType:mime});
+  if(up.error)throw new Error('fichier pas enregistré : '+(up.error.message||''));
+  let lec=null,err=null,modele=null;
+  try{
+    const r=await supa.functions.invoke('lire-facture',{body:{fichier:await facB64(blob),mimeType:mime,
+      matieres:mats.filter(m=>m.actif!==false).map(m=>({id:m.id,nom:m.nom,unite:m.unite||null,code:m.code_fournisseur||null})),
+      fournisseurs:facFour.filter(f=>f.actif!==false).map(f=>({nom:f.nom}))}});
+    if(r.error){err=r.error.message||'lecture impossible';try{const j=await r.error.context.json();if(j&&j.error)err=j.error;}catch(e){}}
+    else if(r.data&&r.data.error)err=r.data.error;else{lec=r.data&&r.data.lecture;modele=r.data&&r.data.modele;}
+  }catch(e){err=e.message||String(e);}
+  if(!lec&&!err)err='lecture vide';
+  const four=lec?facTrouverFour(lec.fournisseur):null;
+  const doc={type:'facture',societe:facSoc,fournisseur_id:four?four.id:null,fournisseur_nom:lec?lec.fournisseur||null:null,numero:lec?lec.numero||null:null,
+    date_doc:lec?facDateOk(lec.date):null,total_ht:lec?lec.total_ht:null,total_tva:lec?lec.total_tva:null,total_ttc:lec?lec.total_ttc:null,
+    fichier:path,fichier_type:mime,lecture:lec?Object.assign({},lec,{modele:modele}):{erreur:err},statut:'a_verifier',
+    note:lec&&lec.remarques?lec.remarques:(lec&&lec.type_document&&lec.type_document!=='facture'?'Document lu comme : '+lec.type_document:null),saisi_par:compte};
+  const ins=await supa.from('ach_documents').insert(doc).select().single();
+  if(ins.error)throw new Error('facture pas enregistrée : '+(ins.error.message||''));
+  const d=ins.data;facDocs.unshift(d);
+  const ids=new Set(mats.map(m=>m.id));
+  const ls=(lec&&lec.lignes||[]).map((x,i)=>{
+    const l={document_id:d.id,ordre:i,ref:x.ref||null,libelle:x.libelle||null,qte:x.qte,unite_facture:x.unite_facture||null,prix_unitaire_ht:x.prix_unitaire_ht,
+      montant_ht:x.montant_ht,tva_pct:x.tva_pct,ingredient_id:x.ingredient_id&&ids.has(x.ingredient_id)?x.ingredient_id:null,
+      contenance:x.contenance,contenance_unite:facUnite(x.contenance_unite),ignore:!!x.ignore};
+    if(l.prix_unitaire_ht==null)l.prix_unitaire_ht=facPu(l);
+    const a=facAppris(l,doc.fournisseur_id); // ce que l'app a appris chez ce fournisseur passe avant la lecture
+    if(a){l.ingredient_id=a.ingredient_id||null;l.ignore=!!a.ignore;if(a.contenance!=null){l.contenance=a.contenance;l.contenance_unite=a.contenance_unite;}}
+    return l;});
+  if(ls.length){const r2=await supa.from('ach_lignes').insert(ls);if(r2.error)toast('Lignes pas enregistrées : '+(r2.error.message||''));}
+  if(err)toast('Lecture impossible ('+err+') : la facture est gardée, à saisir à la main');
+  return d.id;
+}
+
+// ----- vérifier / corriger / valider une facture -----
+async function facOuvrir(id){
+  const d=facDocs.find(x=>String(x.id)===String(id));if(!d)return;
+  const r=await supa.from('ach_lignes').select('*').eq('document_id',d.id).order('ordre');
+  facEd={d:Object.assign({},d),l:(r.data||[]).map(x=>Object.assign({},x)),url:null};
+  renderFacEd();
+  if(d.fichier&&supa.storage){try{const s=await supa.storage.from('achats').createSignedUrl(d.fichier,3600);if(s&&s.data&&facEd&&facEd.d.id===d.id){facEd.url=s.data.signedUrl;const a=document.getElementById('facVoir');if(a){a.href=facEd.url;a.style.display='';}}}catch(e){}}
+}
+function facSet(k,v){if(!facEd)return;facEd.d[k]=v;if(k==='fournisseur_id'||k==='societe')renderFacEd();else facControle();}
+function facSetL(i,k,v){const l=facEd.l[i];if(!l)return;l[k]=v;
+  if(k==='ingredient_id'&&v&&!(+l.contenance>0)){const a=facAppris(l,facEd.d.fournisseur_id);if(a&&a.contenance!=null){l.contenance=a.contenance;l.contenance_unite=a.contenance_unite;}}
+  if(k==='qte'||k==='montant_ht'){if(l.qte>0&&l.montant_ht!=null)l.prix_unitaire_ht=Math.round(l.montant_ht/l.qte*10000)/10000;}
+  renderFacEd();}
+function facPrixCell(l){
+  const p=facPrixLigne(l,facEd.d.societe);
+  if(l.ignore)return '<span class="muted">ignorée</span>';
+  if(!l.ingredient_id)return '<span class="muted">pas une matière suivie ?</span>';
+  if(!p)return '<span style="color:var(--orange)">contenance ?</span>';
+  const m=matById(l.ingredient_id),u=p.u;
+  let t='<b>'+(u&&u.parKg!=null?fe(u.parKg)+' €/'+paUnitTxt(m):u&&u.parPiece!=null?fe(u.parPiece,3)+' €/pièce':'—')+'</b>';
+  if(p.pareil)t+='<div class="s muted">= prix en cours</div>';
+  else if(p.ecart!=null){const fort=Math.abs(p.ecart)>FAC_ECART;t+='<div class="s" style="color:'+(fort?'var(--red)':'var(--grey-light)')+'">avant '
+    +(p.uc.parKg!=null?fe(p.uc.parKg):fe(p.uc.parPiece,3))+' · '+(p.ecart>0?'+':'')+fe(p.ecart,0)+' %'+(fort?' ⚠️':'')+'</div>';}
+  else if(!p.cur)t+='<div class="s" style="color:var(--green)">1er prix</div>';
+  return t;
+}
+function facControle(){ // totaux, doublon
+  const el=document.getElementById('facCtl');if(!el||!facEd)return;const d=facEd.d,msgs=[];
+  const somme=facEd.l.reduce((s,l)=>s+(+l.montant_ht||0),0);
+  if(d.total_ht!=null&&d.total_ht!==''&&facEd.l.length&&Math.abs(somme-(+d.total_ht))>0.05)
+    msgs.push('Les lignes font <b>'+fe(somme)+' € HT</b>, la facture dit <b>'+fe(d.total_ht)+' €</b> : une ligne manque ou est mal lue.');
+  if(d.numero&&d.fournisseur_id){const dbl=facDocs.find(x=>String(x.id)!==String(d.id)&&x.fournisseur_id===d.fournisseur_id&&norm(x.numero)===norm(d.numero));
+    if(dbl)msgs.push('⚠️ Une facture n° '+esc(d.numero)+' de ce fournisseur est déjà enregistrée ('+(dbl.date_doc?dateCourte(dbl.date_doc):'')+').');}
+  el.innerHTML=msgs.map(m=>'<div class="banner warn">'+m+'</div>').join('');
+}
+function renderFacEd(){
+  if(!facEd)return;const d=facEd.d,lec=d.lecture||{};
+  const matOpts=sel=>'<option value="">— pas une matière suivie —</option>'+mats.filter(m=>m.actif!==false||m.id===sel).map(m=>'<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.nom)+'</option>').join('');
+  const fourLu=d.fournisseur_nom&&!d.fournisseur_id;
+  let h='<div class="bar" style="margin-bottom:6px"><h3 style="margin:0;flex:1">🧾 Facture '+esc(facFourNom(d))+'</h3>'
+    +'<a id="facVoir" class="b sm" target="_blank" rel="noopener" style="text-decoration:none;'+(facEd.url?'':'display:none')+'" href="'+esc(facEd.url||'#')+'">📄 Voir la facture</a>'
+    +'<button class="b" onclick="facFermer()">✕</button></div>';
+  if(lec.erreur)h+='<div class="banner warn">L\'IA n\'a pas pu lire ce document ('+esc(lec.erreur)+'). Tape les lignes à la main avec « + Ligne », ou supprime-le et redépose une photo plus nette.</div>';
+  if(d.note)h+='<div class="banner warn">'+esc(d.note)+'</div>';
+  if(d.statut==='valide')h+='<div class="banner ref">✓ Validée'+(d.valide_le?' le '+dateCourte(d.valide_le):'')+'. Tu peux corriger puis revalider : seuls les prix qui changent sont ajoutés.</div>';
+  h+='<div class="grid2"><div><label>Fournisseur'+(fourLu?' · lu : « '+esc(d.fournisseur_nom)+' »':'')+'</label><select onchange="facSet(\'fournisseur_id\',this.value||null)">'
+    +'<option value="">'+(fourLu?'➕ Nouveau : '+esc(d.fournisseur_nom):'— choisir —')+'</option>'
+    +facFour.filter(f=>f.actif!==false||f.id===d.fournisseur_id).map(f=>'<option value="'+esc(f.id)+'"'+(f.id===d.fournisseur_id?' selected':'')+'>'+esc(f.nom)+'</option>').join('')+'</select></div>'
+    +'<div><label>Société</label><select onchange="facSet(\'societe\',this.value)">'+socs().map(s=>'<option value="'+s+'"'+(s===d.societe?' selected':'')+'>'+esc(socLbl(s,true))+'</option>').join('')+'</select>'
+    +(lec.client?'<div class="s muted">facturé à : '+esc(lec.client)+'</div>':'')+'</div>'
+    +'<div><label>N° de facture</label><input value="'+esc(d.numero||'')+'" onchange="facSet(\'numero\',this.value.trim()||null)"></div>'
+    +'<div><label>Date de la facture (= date des nouveaux prix)</label><input type="date" value="'+esc(d.date_doc||'')+'" onchange="facSet(\'date_doc\',this.value||null)"></div>'
+    +'<div><label>Total HT</label><input inputmode="decimal" value="'+esc(fq(d.total_ht))+'" onchange="facSet(\'total_ht\',num(this.value))"></div>'
+    +'<div><label>TVA · TTC</label><div style="display:flex;gap:6px"><input inputmode="decimal" style="width:50%" value="'+esc(fq(d.total_tva))+'" onchange="facSet(\'total_tva\',num(this.value))">'
+    +'<input inputmode="decimal" style="width:50%" value="'+esc(fq(d.total_ttc))+'" onchange="facSet(\'total_ttc\',num(this.value))"></div></div></div>'
+    +'<div id="facCtl" style="margin-top:8px"></div>'
+    +'<div class="muted" style="margin:8px 0 4px"><b>Contenance</b> = ce que contient UNE unité facturée (un sac de 25 kg → 25 kg ; au kg → 1 kg). 🧠 = l\'app s\'en souvient chez ce fournisseur.</div>'
+    +'<div style="overflow-x:auto"><table class="l"><tr><th>Article</th><th class="num">Qté</th><th class="num">PU HT</th><th class="num">Montant HT</th><th>Matière</th><th>Contenance</th><th>Prix</th><th title="Ligne qui ne fait pas un prix : port, consigne…">Ignorer</th></tr>';
+  facEd.l.forEach((l,i)=>{const a=facAppris(l,d.fournisseur_id);
+    h+='<tr'+(l.ignore?' style="opacity:.55"':'')+'><td style="min-width:170px"><input style="width:100%" value="'+esc(l.libelle||'')+'" onchange="facSetL('+i+',\'libelle\',this.value)">'
+      +'<div class="s muted">'+(l.ref?'réf. '+esc(l.ref):'')+(a?' 🧠':'')+'</div></td>'
+      +'<td class="num"><input class="qte" style="width:64px" inputmode="decimal" value="'+esc(fq(l.qte))+'" onchange="facSetL('+i+',\'qte\',num(this.value))"><div class="s muted">'+esc(l.unite_facture||'')+'</div></td>'
+      +'<td class="num"><input class="qte" style="width:76px" inputmode="decimal" value="'+esc(fq(l.prix_unitaire_ht))+'" onchange="facSetL('+i+',\'prix_unitaire_ht\',num(this.value))"></td>'
+      +'<td class="num"><input class="qte" style="width:80px" inputmode="decimal" value="'+esc(fq(l.montant_ht))+'" onchange="facSetL('+i+',\'montant_ht\',num(this.value))"></td>'
+      +'<td><select style="max-width:180px" onchange="facSetL('+i+',\'ingredient_id\',this.value||null)">'+matOpts(l.ingredient_id)+'</select></td>'
+      +'<td style="white-space:nowrap"><input class="qte" style="width:60px" inputmode="decimal" value="'+esc(fq(l.contenance))+'" onchange="facSetL('+i+',\'contenance\',num(this.value))">'
+      +'<select onchange="facSetL('+i+',\'contenance_unite\',this.value)">'+FAC_UNITES.map(u=>'<option'+(u===(l.contenance_unite||'kg')?' selected':'')+'>'+u+'</option>').join('')+'</select></td>'
+      +'<td style="min-width:110px">'+facPrixCell(l)+'</td>'
+      +'<td style="text-align:center"><input type="checkbox"'+(l.ignore?' checked':'')+' onchange="facSetL('+i+',\'ignore\',this.checked)"></td></tr>';});
+  h+='</table></div><button class="b sm" style="margin-top:6px" onclick="facEd.l.push({ordre:facEd.l.length,ignore:false,contenance_unite:\'kg\'});renderFacEd()">+ Ligne</button>';
+  const nPrix=facEd.l.filter(l=>{const p=facPrixLigne(l,d.societe);return p&&!p.pareil;}).length;
+  h+='<div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="b red" onclick="facSuppr()">🗑 Supprimer</button><span style="flex:1"></span>'
+    +'<button class="b" onclick="facEnregistrer()">💾 Enregistrer</button>'
+    +'<button class="b gold" onclick="facValider()">✓ Valider'+(nPrix?' · '+nPrix+' prix mis à jour':'')+'</button></div>';
+  ftOpen(h);document.getElementById('ovb').style.maxWidth='1180px';facControle();
+}
+function facFermer(){facEd=null;ftClose();renderFac();}
+async function facSauver(){
+  const d=facEd.d;
+  const patch={societe:d.societe,fournisseur_id:d.fournisseur_id||null,numero:d.numero||null,date_doc:d.date_doc||null,total_ht:d.total_ht,total_tva:d.total_tva,total_ttc:d.total_ttc};
+  const r=await supa.from('ach_documents').update(patch).eq('id',d.id);if(r.error)throw new Error(r.error.message||'');
+  const r2=await supa.from('ach_lignes').delete().eq('document_id',d.id);if(r2.error)throw new Error(r2.error.message||'');
+  const ls=facEd.l.filter(l=>l.libelle||l.montant_ht!=null||l.ingredient_id).map((l,i)=>({document_id:d.id,ordre:i,ref:l.ref||null,libelle:l.libelle||null,qte:l.qte==null?null:+l.qte,
+    unite_facture:l.unite_facture||null,prix_unitaire_ht:l.prix_unitaire_ht==null?null:+l.prix_unitaire_ht,montant_ht:l.montant_ht==null?null:+l.montant_ht,tva_pct:l.tva_pct==null?null:+l.tva_pct,
+    ingredient_id:l.ingredient_id||null,contenance:l.contenance==null?null:+l.contenance,contenance_unite:l.contenance_unite||null,ignore:!!l.ignore}));
+  if(ls.length){const r3=await supa.from('ach_lignes').insert(ls);if(r3.error)throw new Error(r3.error.message||'');}
+  const i=facDocs.findIndex(x=>String(x.id)===String(d.id));if(i!==-1)Object.assign(facDocs[i],patch);
+}
+async function facEnregistrer(){try{await facSauver();toast('Enregistré');facFermer();}catch(e){toast('Pas enregistré : '+(e.message||e));}}
+async function facSuppr(){
+  const d=facEd.d;if(!confirm('Supprimer cette facture'+(d.numero?' n° '+d.numero:'')+' ?'+(d.statut==='valide'?'\nLes prix d\'achat déjà mis à jour restent (Prix d\'achat → historique pour les retirer).':'')))return;
+  const r=await supa.from('ach_documents').delete().eq('id',d.id);if(r.error){toast('Pas supprimée : '+(r.error.message||''));return;}
+  if(d.fichier&&supa.storage){try{await supa.storage.from('achats').remove([d.fichier]);}catch(e){}}
+  facDocs=facDocs.filter(x=>String(x.id)!==String(d.id));toast('Supprimée');facFermer();
+}
+async function facValider(){
+  const d=facEd.d;
+  if(!d.date_doc){toast('Date de la facture manquante');return;}
+  if(!d.fournisseur_id&&!d.fournisseur_nom){toast('Choisis le fournisseur');return;}
+  const forts=[];
+  facEd.l.forEach(l=>{const p=facPrixLigne(l,d.societe);if(p&&!p.pareil&&p.ecart!=null&&Math.abs(p.ecart)>FAC_ECART){const m=matById(l.ingredient_id);
+    forts.push('• '+(m?m.nom:l.libelle)+' : '+(p.uc.parKg!=null?fe(p.uc.parKg)+' → '+fe(p.u.parKg)+' €/kg':fe(p.uc.parPiece,3)+' → '+fe(p.u.parPiece,3)+' €/pièce')+' ('+(p.ecart>0?'+':'')+fe(p.ecart,0)+' %)');}});
+  if(forts.length&&!confirm('Gros changements de prix (plus de '+FAC_ECART+' %) :\n'+forts.join('\n')+'\n\nC\'est bien ça ? (sinon Annuler et corrige la contenance ou la matière)'))return;
+  try{
+    // fournisseur nouveau → fiche créée ; nom lu différent → retenu comme autre nom
+    if(!d.fournisseur_id){const id='four_'+norm(d.fournisseur_nom).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,30)+'_'+Date.now().toString(36).slice(-4);
+      const r=await supa.from('ach_fournisseurs').insert({id:id,nom:d.fournisseur_nom,alias:[]});if(r.error)throw new Error(r.error.message||'');
+      facFour.push({id:id,nom:d.fournisseur_nom,alias:[],actif:true});d.fournisseur_id=id;}
+    else{const f=facFourById(d.fournisseur_id);if(f&&d.fournisseur_nom&&norm(d.fournisseur_nom)!==norm(f.nom)&&!(f.alias||[]).some(a=>norm(a)===norm(d.fournisseur_nom))){
+      f.alias=(f.alias||[]).concat([d.fournisseur_nom]);await supa.from('ach_fournisseurs').update({alias:f.alias}).eq('id',f.id);}}
+    await facSauver();
+    const four=facFourById(d.fournisseur_id),fnom=four?four.nom:d.fournisseur_nom;
+    const prix=[];facEd.l.forEach(l=>{const p=facPrixLigne(l,d.societe);if(p&&!p.pareil)prix.push(Object.assign({societe:d.societe,ingredient_id:l.ingredient_id,fournisseur:fnom,
+      date_effet:d.date_doc,saisi_par:compte+' · facture'+(d.numero?' '+d.numero:'')},p.row));});
+    if(prix.length){const r=await supa.from('ft_prix_achat').insert(prix);if(r.error)throw new Error('prix : '+(r.error.message||''));}
+    // ce que l'app retient chez ce fournisseur
+    const seen={},appris=[];facEd.l.forEach(l=>{if(!(l.libelle||l.ref)||(!l.ingredient_id&&!l.ignore))return;const k=facCle(l);if(seen[k])return;seen[k]=1;
+      appris.push({fournisseur_id:d.fournisseur_id,cle:k,ingredient_id:l.ignore?null:l.ingredient_id,contenance:l.ignore?null:(l.contenance==null?null:+l.contenance),
+        contenance_unite:l.ignore?null:(l.contenance_unite||null),ignore:!!l.ignore,maj_le:new Date().toISOString()});});
+    if(appris.length){const r=await supa.from('ach_articles').upsert(appris,{onConflict:'fournisseur_id,cle'});
+      if(!r.error)appris.forEach(a=>{const i=facArt.findIndex(x=>x.fournisseur_id===a.fournisseur_id&&x.cle===a.cle);if(i!==-1)facArt[i]=Object.assign(facArt[i],a);else facArt.push(a);});}
+    const v={statut:'valide',valide_le:new Date().toISOString(),valide_par:compte};
+    const r=await supa.from('ach_documents').update(v).eq('id',d.id);if(r.error)throw new Error(r.error.message||'');
+    const i=facDocs.findIndex(x=>String(x.id)===String(d.id));if(i!==-1)Object.assign(facDocs[i],v,{fournisseur_id:d.fournisseur_id});
+    await paRecharger();
+    toast('Facture validée'+(prix.length?' : '+prix.length+' prix mis à jour':''));
+    if(d.date_doc)facMois=d.date_doc.slice(0,7);
+    facFermer();
+  }catch(e){toast('Pas validée : '+(e.message||e));}
+}
 
 ftStart();
 </script>

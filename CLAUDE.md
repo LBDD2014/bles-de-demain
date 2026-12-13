@@ -850,6 +850,21 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   (`verrouPretHtml`) : BackOffice, maître, Local, Veigné, Tours, St-Av, Livreur, Marchés doivent être à 6 chiffres solides (`codeTropFaible`),
   chefs pâtissier / tourier facultatifs ; tout vert = Phil prévient Claude pour poser `migration-v20.289b-verrou.sql`. Phil change les codes
   **en passant dans chaque boutique** (pas de SMS) ; chaque tablette retape le code une fois. Test : spec 75.
+- **🧾 Factures lues par l'IA — étape 1, v20.379 (13/12, `migration-v20.379-factures-ia.sql` + fonction serveur `lire-facture`)** : Phil : « mes bons
+  de livraison et factures doivent être lus par un OCR », plan **B par étapes** : (1) factures déposées par Phil, (2) bons de livraison photographiés
+  en boutique, tous fournisseurs, (3) bon ↔ facture : écarts + **mail d'avoir pré-rempli** (sa boîte). Commandes passées par téléphone / site : pas de
+  bon de commande à comparer. **Fiches → 🧾 Factures** : 📷 Déposer (photos ou PDF, plusieurs à la fois) → fichier dans le stockage privé `achats`
+  (`<société>/<mois>/…`) → fonction **`lire-facture`** (Edge Function à part de `rapid-worker`, SDK Anthropic, **claude-opus-5-5**, sortie JSON imposée
+  par schéma, `fallbacks: "default"`, session BackOffice / maître vérifiée sinon 403, rien écrit en base) → facture **« à vérifier »** (`ach_documents`
+  + `ach_lignes`). Écran de vérification : fournisseur (reconnu par son nom ou un autre nom déjà vu, sinon « ➕ Nouveau »), société, n°, date (= date des
+  nouveaux prix), totaux ; par ligne : matière, **contenance** (ce que contient UNE unité facturée : sac de 25 kg → 25 kg), prix au kg calculé et écart
+  avec le prix en cours ; « ignorer » pour le port / les consignes ; alerte si les lignes ne font pas le total HT, si le n° existe déjà chez ce fournisseur.
+  **✓ Valider** = une ligne `ft_prix_achat` par matière dont le prix change (date de la facture, `saisi_par` « backoffice · facture N »), **écart > 15 %
+  à confirmer**, et l'app **retient** chez ce fournisseur réf / libellé → matière + contenance ou « à ignorer » (`ach_articles`, clé `ref:` ou `lib:`) :
+  la facture suivante arrive déjà rapprochée (🧠), ce qui a été appris passe avant la lecture de l'IA. Lecture impossible = facture gardée, à saisir à la
+  main. Registre du mois (◀ ▶) par société et fournisseur, totaux HT / TTC. Tables `ach_*` et stockage `achats` : **BackOffice / maître seulement**
+  (les bons des boutiques, étape 2, ouvriront l'écriture aux comptes boutiques). Fonctions `facLoad`, `renderFac`, `facLireUn`, `renderFacEd`,
+  `facPrixLigne`, `facValider`. Test : spec 76. **À régler sur les vraies factures** de Phil (Metro, meunier, crèmerie) : le texte de lecture.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
