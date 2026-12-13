@@ -865,6 +865,20 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   main. Registre du mois (◀ ▶) par société et fournisseur, totaux HT / TTC. Tables `ach_*` et stockage `achats` : **BackOffice / maître seulement**
   (les bons des boutiques, étape 2, ouvriront l'écriture aux comptes boutiques). Fonctions `facLoad`, `renderFac`, `facLireUn`, `renderFacEd`,
   `facPrixLigne`, `facValider`. Test : spec 76. **À régler sur les vraies factures** de Phil (Metro, meunier, crèmerie) : le texte de lecture.
+- **📧 Factures reçues par mail — v20.380 (13/12, `migration-v20.380-factures-mail.sql`)** : Phil : « que mon application aille chercher les factures
+  dans mon adresse email pour que ce ne soit pas une charge de travail pour moi » (boîte **Gmail**, PAS celle reliée à Claude ; factures reconnues **par
+  l'expéditeur** ; **validée seule si tout va bien** ; Fuseau et meuniers en PDF). Approche A = **programme Google Apps Script installé par Phil dans cette
+  boîte** (généré par Fiches → 🧾 Factures → **📧 Factures par mail** → « 📋 Copier le programme », contient l'adresse de la fonction + le mot de passe
+  `ach_config.mail_secret` créé au hasard par la migration ; `lbddInstaller` = minuteur toutes les heures). Chaque heure : relève une fois par jour les
+  expéditeurs de PDF (90 j) → `ach_expediteurs` (Phil relie à un fournisseur, en crée un, ou « pas un fournisseur ») ; envoie chaque PDF des adresses
+  reliées (`ach_fournisseurs.emails`, 30 j) à **`lire-facture`** avec l'en-tête `x-lbdd-secret` (un appel par pièce jointe, `message_id` = id Gmail + `#n`,
+  `ach_mails` = jamais reçu deux fois), étiquette Gmail « Facture lue ». Côté serveur (clé service, lecture en arrière-plan `EdgeRuntime.waitUntil`) :
+  rangée dans `achats/<société du fournisseur (societe_defaut)>/<mois>/mail_…`, lue, ce qui est appris appliqué ; pas une facture / n° déjà enregistré
+  = mail ignoré ; **validée seule** (`auto_valide`, `valide_par` « auto », prix `ft_prix_achat` « mail · facture N ») si : n°, date et total lus, lignes
+  = total HT (±0,05), **chaque ligne déjà apprise** chez ce fournisseur, rien de mal lu, pas d'avoir, **aucun écart > 15 %** ; sinon « à vérifier » avec
+  les raisons (`ach_documents.motifs`, bandeau dans la facture). Valider à la main efface les raisons ; une ligne laissée « pas une matière suivie »
+  s'apprend aussi. Fonctions `mailLoad`, `mailProgramme`, `renderMail`, `mailRelier`, `mailIgnorer`, `mailSociete` ; serveur `modeMail`, `recevoir`,
+  `traiter`. Limites : factures téléchargées sur les sites des fournisseurs = toujours à déposer (leur demander l'envoi par mail). Test : spec 77.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 

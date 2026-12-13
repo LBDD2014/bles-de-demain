@@ -1183,7 +1183,7 @@ const FAC_ECART=15; // % au-delà duquel un nouveau prix est à confirmer
 const FAC_UNITES=['kg','g','L','cl','pièce'];
 async function facLoad(){
   const [f,d,a]=await Promise.all([ftAll('ach_fournisseurs','*').catch(()=>null),
-    ftAll('ach_documents','id,type,societe,fournisseur_id,fournisseur_nom,numero,date_doc,total_ht,total_tva,total_ttc,fichier,fichier_type,statut,note,lecture,saisi_le,valide_le').catch(()=>null),
+    ftAll('ach_documents','*').catch(()=>null),
     ftAll('ach_articles','*').catch(()=>null)]);
   facManque=f===null||d===null||a===null;facFour=(f||[]).sort((x,y)=>norm(x.nom).localeCompare(norm(y.nom)));facDocs=d||[];facArt=a||[];
 }
@@ -1230,7 +1230,7 @@ async function renderFac(){
   if(facFourF)duMois=duMois.filter(d=>(d.fournisseur_id||'?'+facFourNom(d))===facFourF);
   duMois.sort((a,b)=>String(b.date_doc||'').localeCompare(String(a.date_doc||''))||(+b.id||0)-(+a.id||0));
   let h='<div class="bar">'+socs().map(s=>'<span class="chip'+(s===facSoc?' on':'')+'" onclick="facSoc=\''+s+'\';facFourF=\'\';renderFac()">'+esc(socLbl(s,true))+'</span>').join('')
-    +'<span class="sp" style="flex:1"></span><label class="b gold" style="cursor:pointer">📷 Déposer des factures<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="facDeposer(this)"></label></div>'
+    +'<span class="sp" style="flex:1"></span><button class="b" onclick="mailOuvrir()">📧 Factures par mail</button><label class="b gold" style="cursor:pointer">📷 Déposer des factures<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="facDeposer(this)"></label></div>'
     +'<div class="muted" style="margin-bottom:8px">Photo ou PDF (mail, site du fournisseur), plusieurs à la fois. L\'IA lit chaque facture, tu vérifies les lignes, tu valides : '
     +'<b>les prix d\'achat se mettent à jour</b> à la date de la facture. L\'app retient tes corrections chez chaque fournisseur.</div>'
     +'<div id="facProg">'+facProg+'</div>';
@@ -1250,7 +1250,8 @@ function facRowHtml(d){
   const err=d.lecture&&d.lecture.erreur;
   return '<div class="row" onclick="facOuvrir(\''+esc(String(d.id))+'\')"><div class="n">'+esc(facFourNom(d))+(d.numero?' <span class="muted">n° '+esc(d.numero)+'</span>':'')
     +'<div class="s">'+(d.date_doc?dateCourte(d.date_doc):'date ?')+(d.total_ht!=null?' · '+fe(d.total_ht)+' € HT':'')+(d.total_ttc!=null?' · '+fe(d.total_ttc)+' € TTC':'')+'</div></div>'
-    +(err?'<span class="badge w">à saisir à la main</span>':d.statut==='valide'?'<span class="badge f">✓ validée</span>':'<span class="badge w">à vérifier</span>')+'</div>';
+    +(d.source==='mail'?'<span class="badge f" title="Reçue par mail">📧</span>':'')
+    +(err?'<span class="badge w">à saisir à la main</span>':d.statut==='valide'?'<span class="badge f">✓ '+(d.auto_valide?'validée seule':'validée')+'</span>':'<span class="badge w">à vérifier</span>')+'</div>';
 }
 
 // ----- déposer : fichier → stockage → lecture IA → facture « à vérifier » -----
@@ -1352,6 +1353,8 @@ function renderFacEd(){
     +'<a id="facVoir" class="b sm" target="_blank" rel="noopener" style="text-decoration:none;'+(facEd.url?'':'display:none')+'" href="'+esc(facEd.url||'#')+'">📄 Voir la facture</a>'
     +'<button class="b" onclick="facFermer()">✕</button></div>';
   if(lec.erreur)h+='<div class="banner warn">L\'IA n\'a pas pu lire ce document ('+esc(lec.erreur)+'). Tape les lignes à la main avec « + Ligne », ou supprime-le et redépose une photo plus nette.</div>';
+  if(d.motifs&&d.motifs.length&&d.statut!=='valide')h+='<div class="banner warn"><b>Pas validée seule</b>, à regarder :<ul style="margin:4px 0 0;padding-left:20px">'+d.motifs.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul></div>';
+  if(d.auto_valide&&d.statut==='valide')h+='<div class="banner ref">📧 Reçue par mail et <b>validée seule</b> : tout était reconnu, le total juste, aucun prix ne bougeait de plus de '+FAC_ECART+' %.</div>';
   if(d.note)h+='<div class="banner warn">'+esc(d.note)+'</div>';
   if(d.statut==='valide')h+='<div class="banner ref">✓ Validée'+(d.valide_le?' le '+dateCourte(d.valide_le):'')+'. Tu peux corriger puis revalider : seuls les prix qui changent sont ajoutés.</div>';
   h+='<div class="grid2"><div><label>Fournisseur'+(fourLu?' · lu : « '+esc(d.fournisseur_nom)+' »':'')+'</label><select onchange="facSet(\'fournisseur_id\',this.value||null)">'
@@ -1425,12 +1428,12 @@ async function facValider(){
       date_effet:d.date_doc,saisi_par:compte+' · facture'+(d.numero?' '+d.numero:'')},p.row));});
     if(prix.length){const r=await supa.from('ft_prix_achat').insert(prix);if(r.error)throw new Error('prix : '+(r.error.message||''));}
     // ce que l'app retient chez ce fournisseur
-    const seen={},appris=[];facEd.l.forEach(l=>{if(!(l.libelle||l.ref)||(!l.ingredient_id&&!l.ignore))return;const k=facCle(l);if(seen[k])return;seen[k]=1;
+    const seen={},appris=[];facEd.l.forEach(l=>{if(!(l.libelle||l.ref))return; /* v20.380 : « pas une matière suivie » s'apprend aussi (validation seule) */const k=facCle(l);if(seen[k])return;seen[k]=1;
       appris.push({fournisseur_id:d.fournisseur_id,cle:k,ingredient_id:l.ignore?null:l.ingredient_id,contenance:l.ignore?null:(l.contenance==null?null:+l.contenance),
         contenance_unite:l.ignore?null:(l.contenance_unite||null),ignore:!!l.ignore,maj_le:new Date().toISOString()});});
     if(appris.length){const r=await supa.from('ach_articles').upsert(appris,{onConflict:'fournisseur_id,cle'});
       if(!r.error)appris.forEach(a=>{const i=facArt.findIndex(x=>x.fournisseur_id===a.fournisseur_id&&x.cle===a.cle);if(i!==-1)facArt[i]=Object.assign(facArt[i],a);else facArt.push(a);});}
-    const v={statut:'valide',valide_le:new Date().toISOString(),valide_par:compte};
+    const v={statut:'valide',valide_le:new Date().toISOString(),valide_par:compte};if(d.motifs)v.motifs=null;
     const r=await supa.from('ach_documents').update(v).eq('id',d.id);if(r.error)throw new Error(r.error.message||'');
     const i=facDocs.findIndex(x=>String(x.id)===String(d.id));if(i!==-1)Object.assign(facDocs[i],v,{fournisseur_id:d.fournisseur_id});
     await paRecharger();
@@ -1439,6 +1442,156 @@ async function facValider(){
     facFermer();
   }catch(e){toast('Pas validée : '+(e.message||e));}
 }
+
+// ===================== v20.380 — 📧 Factures reçues par mail (programme Gmail de Phil) =====================
+// Phil : « je veux que mon application aille chercher les factures dans mon adresse email ». Un petit programme Google
+// (Apps Script) installé dans la boîte qui reçoit les factures : toutes les heures, il envoie à la fonction lire-facture
+// les PDF des fournisseurs reliés (adresses cochées ici) ; la fonction les lit et les valide seule si tout va bien.
+let mailManque=false, mailCfg={}, mailExp=[], mailRecus=[];
+async function mailLoad(){
+  const [c,e,m]=await Promise.all([ftAll('ach_config','*').catch(()=>null),ftAll('ach_expediteurs','*').catch(()=>null),
+    supa.from('ach_mails').select('*').order('traite_le',{ascending:false}).limit(40).then(r=>r.error?null:r.data).catch(()=>null)]);
+  mailManque=c===null||e===null||m===null;mailCfg={};(c||[]).forEach(x=>{mailCfg[x.cle]=x.valeur;});mailExp=e||[];mailRecus=m||[];
+}
+function mailEmailsRelies(){const o={};facFour.forEach(f=>(f.emails||[]).forEach(e=>{o[String(e).toLowerCase()]=f;}));return o;}
+function mailDepuis(iso){if(!iso)return null;const mn=Math.round((Date.now()-new Date(iso).getTime())/60000);
+  return mn<2?'à l\'instant':mn<90?'il y a '+mn+' min':mn<48*60?'il y a '+Math.round(mn/60)+' h':'il y a '+Math.round(mn/1440)+' jours';}
+function mailProgramme(){
+  return `// Les Blés de Demain — factures des fournisseurs reçues dans CETTE boîte Gmail → l'app (Fiches → 🧾 Factures)
+// Programme créé par l'app le ${dateCourte(aujourdhui())}. Ne pas le partager : il contient le mot de passe de l'app.
+// Installation : coller ici, enregistrer, choisir « lbddInstaller » en haut puis ▶ Exécuter, autoriser. C'est tout.
+const LBDD_URL = '${SUPABASE_URL}/functions/v1/lire-facture';
+const LBDD_SECRET = '${mailCfg.mail_secret||''}';
+const ETIQUETTE = 'Facture lue';
+
+function lbddInstaller() { // une seule fois : relève toutes les heures
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('lbddReleve').timeBased().everyHours(1).create();
+  PropertiesService.getScriptProperties().deleteProperty('exp');
+  lbddReleve();
+}
+function lbddAppel(corps) {
+  const r = UrlFetchApp.fetch(LBDD_URL, { method: 'post', contentType: 'application/json', headers: { 'x-lbdd-secret': LBDD_SECRET },
+    payload: JSON.stringify(corps), muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() >= 300) throw new Error(j.error || ('erreur ' + r.getResponseCode()));
+  return j;
+}
+function adresse(de) { const m = String(de).match(/<([^>]+)>/); return (m ? m[1] : String(de)).trim().toLowerCase(); }
+function nomDe(de) { const m = String(de).match(/^\\s*"?([^"<]*?)"?\\s*</); return m ? m[1].trim() : ''; }
+function pieces(m) { // les PDF du mail ; les photos seulement s'il n'y a pas de PDF (pas les logos des signatures)
+  const a = m.getAttachments({ includeInlineImages: false });
+  const pdf = a.filter(function (x) { return /pdf/i.test(x.getContentType()) || /\\.pdf$/i.test(x.getName()); });
+  return pdf.length ? pdf : a.filter(function (x) { return /^image\\//i.test(x.getContentType()) && x.getSize() > 60000; });
+}
+function lbddExpediteurs() { // une fois par jour : qui envoie des PDF (à cocher dans l'app)
+  const vus = {};
+  GmailApp.search('has:attachment filename:pdf newer_than:90d', 0, 300).forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      const e = adresse(m.getFrom()); if (!e) return;
+      const v = vus[e] || (vus[e] = { email: e, nom: nomDe(m.getFrom()), nb: 0, dernier: null });
+      v.nb++; const d = m.getDate().toISOString(); if (!v.dernier || d > v.dernier) v.dernier = d;
+    });
+  });
+  lbddAppel({ action: 'expediteurs', liste: Object.keys(vus).map(function (k) { return vus[k]; }) });
+}
+function lbddReleve() { // toutes les heures : les nouvelles factures des fournisseurs reliés
+  const p = PropertiesService.getScriptProperties(), jour = new Date().toISOString().slice(0, 10);
+  if (p.getProperty('exp') !== jour) { lbddExpediteurs(); p.setProperty('exp', jour); }
+  const emails = lbddAppel({ action: 'config' }).emails || [];
+  if (!emails.length) return;
+  const etiquette = GmailApp.getUserLabelByName(ETIQUETTE) || GmailApp.createLabel(ETIQUETTE);
+  const fin = Date.now() + 4 * 60 * 1000; // Google arrête un passage au bout de 6 min : le reste partira au passage suivant
+  for (let i = 0; i < emails.length; i += 20) {
+    const q = 'has:attachment newer_than:30d {' + emails.slice(i, i + 20).map(function (e) { return 'from:' + e; }).join(' ') + '}';
+    const fils = GmailApp.search(q, 0, 50);
+    for (let f = 0; f < fils.length; f++) {
+      if (Date.now() > fin) return;
+      const aEnvoyer = [];
+      fils[f].getMessages().forEach(function (m) {
+        if (emails.indexOf(adresse(m.getFrom())) === -1) return;
+        pieces(m).forEach(function (a, k) { aEnvoyer.push({ id: m.getId() + '#' + k, m: m, a: a }); });
+      });
+      if (!aEnvoyer.length) continue;
+      const connus = lbddAppel({ action: 'connus', ids: aEnvoyer.map(function (x) { return x.id; }) }).connus || [];
+      let toutEnvoye = true;
+      aEnvoyer.forEach(function (x) {
+        if (connus.indexOf(x.id) !== -1) return;
+        if (Date.now() > fin) { toutEnvoye = false; return; }
+        const nom = x.a.getName(), pdf = /\\.pdf$/i.test(nom) || /pdf/i.test(x.a.getContentType());
+        lbddAppel({ action: 'facture', message_id: x.id, expediteur: adresse(x.m.getFrom()), sujet: x.m.getSubject(),
+          date: x.m.getDate().toISOString(), piece: { nom: nom, mime: pdf ? 'application/pdf' : x.a.getContentType(), data: Utilities.base64Encode(x.a.getBytes()) } });
+      });
+      if (toutEnvoye) fils[f].addLabel(etiquette);
+    }
+  }
+}
+`;
+}
+async function mailCopier(){
+  const t=mailProgramme();
+  try{await navigator.clipboard.writeText(t);toast('Programme copié : colle-le dans script.google.com');}
+  catch(e){const ta=document.getElementById('mailProg');if(ta){ta.style.display='block';ta.value=t;ta.select();}toast('Sélectionné : copie-le (⌘C)');}
+}
+async function mailOuvrir(){await mailLoad();renderMail();}
+function renderMail(){
+  if(mailManque){ftOpen('<div class="bar"><h3 style="margin:0;flex:1">📧 Factures par mail</h3><button class="b" onclick="ftClose()">✕</button></div><div class="banner warn">Le fichier SQL v20.380 (factures par mail) n\'est pas encore lancé.</div>');return;}
+  const dernier=mailCfg.mail_dernier,relies=mailEmailsRelies();
+  const aCocher=mailExp.filter(e=>!e.ignore&&!relies[e.email]).sort((a,b)=>(b.nb||0)-(a.nb||0));
+  const ignores=mailExp.filter(e=>e.ignore&&!relies[e.email]);
+  let h='<div class="bar" style="margin-bottom:6px"><h3 style="margin:0;flex:1">📧 Factures reçues par mail</h3><button class="b" onclick="ftClose();renderFac()">✕</button></div>'
+    +(dernier?'<div class="banner ref">✓ Le programme Gmail passe toutes les heures · dernier passage <b>'+esc(mailDepuis(dernier))+'</b>.</div>'
+      :'<div class="banner warn">Le programme Gmail n\'est pas encore installé.</div>')
+    +'<details'+(dernier?'':' open')+' class="card" style="padding:10px"><summary style="cursor:pointer"><b>Installer le programme (une seule fois, 5 minutes)</b></summary><ol style="padding-left:20px;line-height:1.6">'
+    +'<li>Sur l\'ordinateur, ouvre <b>script.google.com</b> en étant connecté avec <b>l\'adresse Gmail qui reçoit les factures</b>.</li>'
+    +'<li>« Nouveau projet ». Efface ce qu\'il y a dans la page.</li>'
+    +'<li><button class="b sm gold" onclick="mailCopier()">📋 Copier le programme</button> puis colle-le dans la page, et clique sur 💾 (Enregistrer).</li>'
+    +'<li>En haut, choisis <b>lbddInstaller</b> puis <b>▶ Exécuter</b>. Google demande l\'autorisation : choisis ton compte → « Paramètres avancés » → « Accéder au projet » → Autoriser '
+    +'(c\'est ton propre programme, il lit tes mails pour l\'app et pose l\'étiquette « Facture lue »).</li>'
+    +'<li>Reviens ici dans 2 minutes : la liste des expéditeurs apparaît en dessous. Coche tes fournisseurs.</li></ol>'
+    +'<textarea id="mailProg" style="display:none;width:100%;height:120px;font-family:monospace;font-size:11px"></textarea></details>';
+  h+='<div class="grp">Expéditeurs de PDF à trier'+(aCocher.length?' ('+aCocher.length+')':'')+'</div>';
+  if(!aCocher.length)h+='<div class="muted">'+(mailExp.length?'Tous triés.':'Rien encore : le programme relève les expéditeurs à son premier passage.')+'</div>';
+  aCocher.slice(0,60).forEach(e=>{const sug=facTrouverFour(e.nom)||facTrouverFour(String(e.email).split('@')[1]||'');
+    h+='<div class="row" style="cursor:default;flex-wrap:wrap"><div class="n">'+esc(e.nom||e.email)+'<div class="s">'+esc(e.email)+' · '+(e.nb||0)+' mail'+((e.nb||0)>1?'s':'')+' avec PDF'+(e.dernier?' · dernier '+dateCourte(e.dernier):'')+'</div></div>'
+      +'<select id="mx_'+esc(btoa(e.email).replace(/=/g,''))+'"><option value="">➕ Nouveau fournisseur : '+esc(e.nom||e.email)+'</option>'
+      +facFour.filter(f=>f.actif!==false).map(f=>'<option value="'+esc(f.id)+'"'+(sug&&sug.id===f.id?' selected':'')+'>'+esc(f.nom)+'</option>').join('')+'</select>'
+      +'<button class="b sm gold" onclick="mailRelier(\''+esc(e.email)+'\')">✓ C\'est un fournisseur</button>'
+      +'<button class="b sm" onclick="mailIgnorer(\''+esc(e.email)+'\',true)">Pas un fournisseur</button></div>';});
+  const avec=facFour.filter(f=>(f.emails||[]).length);
+  h+='<div class="grp">Fournisseurs reliés ('+avec.length+')</div>';
+  if(!avec.length)h+='<div class="muted">Aucun : coche un expéditeur ci-dessus.</div>';
+  avec.forEach(f=>{h+='<div class="row" style="cursor:default;flex-wrap:wrap"><div class="n">'+esc(f.nom)+'<div class="s">'
+    +(f.emails||[]).map(e=>esc(e)+' <a href="#" onclick="mailDelier(\''+esc(f.id)+'\',\''+esc(e)+'\');return false" title="Ne plus lire ses mails">✕</a>').join(' · ')+'</div></div>'
+    +'<select onchange="mailSociete(\''+esc(f.id)+'\',this.value)">'+socs().map(s=>'<option value="'+s+'"'+(s===(f.societe_defaut||'societe_1')?' selected':'')+'>Facturé à : '+esc(socLbl(s,true))+'</option>').join('')+'</select></div>';});
+  if(mailRecus.length){h+='<div class="grp">Derniers mails reçus</div><table class="l"><tr><th>Reçu</th><th>Expéditeur</th><th>Objet</th><th>Résultat</th></tr>';
+    mailRecus.forEach(m=>{const docs=(m.document_ids||[]).map(String),doc=docs.length?facDocs.find(d=>String(d.id)===docs[0]):null;
+      const coince=m.statut==='en_cours'&&Date.now()-new Date(m.traite_le).getTime()>10*60000;
+      const res=m.statut==='lu'?(doc?'<a href="#" onclick="ftClose();facOuvrir(\''+esc(String(doc.id))+'\');return false">'+(doc.auto_valide?'✓ validée seule':'à vérifier')+'</a>':'lue')
+        :m.statut==='en_cours'?(coince?'<span style="color:var(--red)">lecture interrompue</span>':'⏳ en lecture'):m.statut==='erreur'?'<span style="color:var(--red)">'+esc(m.erreur||'erreur')+'</span>':'<span class="muted">'+esc(m.erreur||'ignoré')+'</span>';
+      h+='<tr><td>'+dateCourte(m.recu_le||m.traite_le)+'</td><td>'+esc(m.expediteur||'')+'</td><td>'+esc(m.sujet||'')+'</td><td>'+res+'</td></tr>';});
+    h+='</table>';}
+  if(ignores.length)h+='<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Pas des fournisseurs ('+ignores.length+')</summary>'
+    +ignores.map(e=>'<div class="row" style="cursor:default"><div class="n">'+esc(e.nom||e.email)+'<div class="s">'+esc(e.email)+'</div></div><button class="b sm" onclick="mailIgnorer(\''+esc(e.email)+'\',false)">↩️ Remettre</button></div>').join('')+'</details>';
+  ftOpen(h);document.getElementById('ovb').style.maxWidth='980px';
+}
+async function mailRelier(email){
+  const e=mailExp.find(x=>x.email===email);if(!e)return;
+  const sel=document.getElementById('mx_'+btoa(email).replace(/=/g,''));let fid=sel?sel.value:'';
+  if(!fid){const nom=String(e.nom||email.split('@')[1]||email).trim();
+    fid='four_'+norm(nom).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,30)+'_'+Date.now().toString(36).slice(-4);
+    const r=await supa.from('ach_fournisseurs').insert({id:fid,nom:nom,alias:[],emails:[email]});if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}
+    facFour.push({id:fid,nom:nom,alias:[],emails:[email],actif:true,societe_defaut:'societe_1'});}
+  else{const f=facFourById(fid);const em=[...new Set((f.emails||[]).concat([email]))];
+    const r=await supa.from('ach_fournisseurs').update({emails:em}).eq('id',fid);if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}f.emails=em;}
+  toast('Relié : ses factures arriveront au prochain passage');renderMail();
+}
+async function mailDelier(fid,email){const f=facFourById(fid);if(!f)return;const em=(f.emails||[]).filter(x=>x!==email);
+  const r=await supa.from('ach_fournisseurs').update({emails:em}).eq('id',fid);if(r.error){toast('Pas enregistré');return;}f.emails=em;renderMail();}
+async function mailIgnorer(email,v){const r=await supa.from('ach_expediteurs').update({ignore:v}).eq('email',email);if(r.error){toast('Pas enregistré');return;}
+  const e=mailExp.find(x=>x.email===email);if(e)e.ignore=v;renderMail();}
+async function mailSociete(fid,s){const r=await supa.from('ach_fournisseurs').update({societe_defaut:s}).eq('id',fid);if(r.error){toast('Pas enregistré');return;}
+  const f=facFourById(fid);if(f)f.societe_defaut=s;toast('Enregistré');}
 
 ftStart();
 </script>

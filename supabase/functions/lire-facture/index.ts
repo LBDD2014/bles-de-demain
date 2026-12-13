@@ -1,8 +1,11 @@
-// Edge Function : lire-facture (v20.379, 13/12/2026)
-// Lit une FACTURE fournisseur (photo ou PDF) et renvoie en-tête + lignes structurées.
-// Réservée aux comptes BackOffice / maître (session vérifiée ici, sinon 403).
-// La clé Anthropic vient du secret ANTHROPIC_API_KEY (déjà réglé pour rapid-worker) : jamais exposée au front.
-// Rien n'est écrit en base ici : l'écran 🧾 Factures montre la lecture, Phil corrige et valide.
+// Edge Function : lire-facture (v20.379 → v20.380, 13/12/2026)
+// Deux façons d'appeler :
+//  1. Depuis l'écran 🧾 Factures (session BackOffice / maître vérifiée, sinon 403) : lit une facture (photo ou PDF)
+//     et renvoie en-tête + lignes ; rien n'est écrit, Phil vérifie et valide à l'écran.
+//  2. Depuis le programme Gmail de Phil (v20.380, en-tête x-lbdd-secret = ach_config.mail_secret) : reçoit les factures
+//     des fournisseurs reconnus par leur adresse, les range, les lit et les VALIDE SEULES si tout va bien
+//     (lignes déjà apprises, total juste, pas d'écart > 15 %) ; sinon « à vérifier » avec les raisons (motifs).
+// La clé Anthropic vient du secret ANTHROPIC_API_KEY : jamais exposée au front. Réglage « Verify JWT » : OFF.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -61,6 +64,14 @@ const SCHEMA = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
+    // 0. Le programme Gmail (mot de passe partagé, comparé à celui de la base)
+    const secret = req.headers.get("x-lbdd-secret");
+    if (secret) {
+      const sb = admin();
+      const c = await sb.from("ach_config").select("valeur").eq("cle", "mail_secret").maybeSingle();
+      if (!c.data?.valeur || c.data.valeur !== secret) return json({ error: "Mot de passe du programme Gmail refusé" }, 403);
+      return await modeMail(await req.json(), sb);
+    }
     // 1. Qui appelle ? Seulement une session BackOffice / maître.
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, (Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))!);
@@ -72,13 +83,14 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { fichier, mimeType, matieres, fournisseurs } = body;
     if (!fichier) return json({ error: "Aucun fichier reçu" }, 400);
-    return await lireFacture(String(fichier), String(mimeType || "image/jpeg"), matieres || [], fournisseurs || []);
+    const r = await lecture(String(fichier), String(mimeType || "image/jpeg"), matieres || [], fournisseurs || []);
+    return r.erreur ? json({ error: r.erreur }, r.status || 422) : json({ ok: true, lecture: r.lecture, modele: r.modele, usage: r.usage });
   } catch (e: any) {
     return json({ error: String(e?.message || e) }, 500);
   }
 });
 
-async function lireFacture(data: string, mimeType: string, matieres: any[], fournisseurs: any[]) {
+async function lecture(data: string, mimeType: string, matieres: any[], fournisseurs: any[]): Promise<any> {
   const catalogue = matieres
     .map((m: any) => `- id="${m.id}" · ${m.nom}${m.unite ? ` (${m.unite})` : ""}${m.code ? ` · code fournisseur="${m.code}"` : ""}`)
     .join("\n");
@@ -121,12 +133,173 @@ ${catalogue || "(vide : ingredient_id à null partout)"}`;
   } as any);
   const msg: any = await stream.finalMessage();
 
-  if (msg.stop_reason === "refusal") return json({ error: "Lecture refusée par l'IA. Saisis cette facture à la main." }, 422);
-  if (msg.stop_reason === "max_tokens") return json({ error: "Facture trop longue pour une seule lecture : envoie-la en plusieurs morceaux (pages)." }, 422);
+  if (msg.stop_reason === "refusal") return { erreur: "Lecture refusée par l'IA. Saisis cette facture à la main.", status: 422 };
+  if (msg.stop_reason === "max_tokens") return { erreur: "Facture trop longue pour une seule lecture : envoie-la en plusieurs morceaux (pages).", status: 422 };
   const txt = (msg.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-  let out: any;
-  try { out = JSON.parse(txt); } catch { return json({ error: "Lecture impossible (réponse illisible)" }, 502); }
-  return json({ ok: true, lecture: out, modele: msg.model, usage: msg.usage });
+  try { return { lecture: JSON.parse(txt), modele: msg.model, usage: msg.usage }; }
+  catch { return { erreur: "Lecture impossible (réponse illisible)", status: 502 }; }
+}
+
+// ===================== v20.380 — factures reçues par mail (programme Gmail de Phil) =====================
+const ECART_MAX = 15; // % : au-delà, la facture reste « à vérifier »
+function admin() { return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!); }
+// mêmes règles que l'écran (fiches.html : norm, facCle) pour retrouver ce qui a été appris
+function norm(s: any) {
+  return String(s ?? "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, "'").trim();
+}
+function cleArt(l: any) { const r = norm(l.ref).replace(/\s+/g, ""); return r ? "ref:" + r : "lib:" + norm(l.libelle).replace(/[^a-z0-9]+/g, " ").trim(); }
+function unite(u: any) {
+  u = String(u || "").toLowerCase().trim(); if (!u) return null;
+  if (/^pi[eè]ce/.test(u) || u === "pc" || u === "u") return "pièce";
+  if (u === "l" || u === "litre" || u === "litres") return "L";
+  return ["kg", "g", "L", "cl", "pièce"].includes(u) ? u : null;
+}
+function enKg(q: number, u: string) { const x = +q; if (!isFinite(x)) return null;
+  switch (String(u || "kg").toLowerCase()) { case "kg": case "l": return x; case "g": return x / 1000; case "cl": return x / 100; default: return null; } }
+function parUnite(r: any) { // { kg, piece } comme FTC.prixUnitaire
+  const p = +r.prix, q = +r.qte || 1; if (!isFinite(p)) return null;
+  if (String(r.unite) === "pièce") { const g = +r.poids_piece_g; return { piece: p / q, kg: g > 0 ? p / (q * g / 1000) : null }; }
+  const k = enKg(q, r.unite); return { kg: k ? p / k : null, piece: null };
+}
+function dateOk(s: any) { s = String(s || "").trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/); if (!m) return null;
+  return (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2); }
+async function tout(sb: any, table: string, sel: string, mod?: (q: any) => any) {
+  let out: any[] = [], from = 0;
+  for (;;) { let q = sb.from(table).select(sel); if (mod) q = mod(q); const r = await q.range(from, from + 999);
+    if (r.error) throw new Error(table + " : " + r.error.message); out = out.concat(r.data || []); if ((r.data || []).length < 1000) break; from += 1000; }
+  return out;
+}
+
+async function modeMail(b: any, sb: any) {
+  const maint = new Date().toISOString();
+  await sb.from("ach_config").upsert({ cle: "mail_dernier", valeur: maint, maj_le: maint });
+  if (b.action === "config") { // les adresses des fournisseurs : seuls leurs mails sont envoyés
+    const f = await tout(sb, "ach_fournisseurs", "emails,actif");
+    const emails = [...new Set(f.filter((x) => x.actif !== false).flatMap((x) => x.emails || []).map((e: string) => e.toLowerCase().trim()))];
+    return json({ ok: true, emails });
+  }
+  if (b.action === "expediteurs") { // relevé des expéditeurs de PDF : Phil coche les fournisseurs dans l'app
+    const rows = (b.liste || []).filter((x: any) => x && x.email).slice(0, 500).map((x: any) => ({
+      email: String(x.email).toLowerCase().trim(), nom: x.nom || null, nb: +x.nb || 0, dernier: x.dernier || null, maj_le: maint }));
+    if (rows.length) { const r = await sb.from("ach_expediteurs").upsert(rows, { onConflict: "email" }); if (r.error) return json({ error: r.error.message }, 500); }
+    return json({ ok: true, n: rows.length });
+  }
+  if (b.action === "connus") { // ce qui a déjà été reçu : le programme n'envoie que le reste
+    const ids = (b.ids || []).map(String).slice(0, 500);
+    const r = ids.length ? await sb.from("ach_mails").select("message_id").in("message_id", ids) : { data: [] };
+    return json({ ok: true, connus: (r.data || []).map((x: any) => x.message_id) });
+  }
+  if (b.action === "facture") return await recevoir(b, sb);
+  return json({ error: "action inconnue" }, 400);
+}
+
+// une pièce jointe d'un mail = un appel (message_id « <id Gmail>#<n° de la pièce> ») : la lecture tient dans le temps imparti
+async function recevoir(b: any, sb: any) {
+  const mid = String(b.message_id || ""); if (!mid) return json({ error: "message_id manquant" }, 400);
+  const exp = String(b.expediteur || "").toLowerCase().trim();
+  const base = { message_id: mid, expediteur: exp, sujet: b.sujet || null, recu_le: b.date || null };
+  const deja = await sb.from("ach_mails").select("message_id").eq("message_id", mid).maybeSingle();
+  if (deja.data) return json({ ok: true, deja: true });
+  const fours = await tout(sb, "ach_fournisseurs", "*");
+  const four = fours.find((f) => f.actif !== false && (f.emails || []).map((e: string) => e.toLowerCase().trim()).includes(exp));
+  const p = b.piece || {};
+  if (!four || !p.data || !/pdf|image\//i.test(p.mime || "")) {
+    await sb.from("ach_mails").insert({ ...base, statut: "ignore", erreur: !four ? "expéditeur pas relié à un fournisseur" : "pas de PDF ni de photo" });
+    return json({ ok: true, ignore: true });
+  }
+  const ins = await sb.from("ach_mails").insert({ ...base, statut: "en_cours" });
+  if (ins.error) return json({ ok: true, deja: true }); // reçu en même temps par un autre passage
+  const travail = traiter(mid, four, p, sb).catch(async (e) => {
+    await sb.from("ach_mails").update({ statut: "erreur", erreur: String(e?.message || e), traite_le: new Date().toISOString() }).eq("message_id", mid);
+  });
+  // la lecture continue après la réponse (le programme Gmail n'attend pas une minute par facture)
+  // @ts-ignore EdgeRuntime est fourni par Supabase
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(travail); else await travail;
+  return json({ ok: true, recu: true });
+}
+
+async function traiter(mid: string, four: any, p: any, sb: any) {
+  const soc = four.societe_defaut || "societe_1";
+  const mime = /pdf/i.test(p.mime) ? "application/pdf" : String(p.mime);
+  const path = `${soc}/${new Date().toISOString().slice(0, 7)}/mail_${mid.replace(/[^A-Za-z0-9_-]/g, "_")}.${mime === "application/pdf" ? "pdf" : "jpg"}`;
+  const bytes = Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0));
+  const up = await sb.storage.from("achats").upload(path, bytes, { contentType: mime, upsert: true });
+  if (up.error) throw new Error("stockage : " + up.error.message);
+  const mats = (await tout(sb, "fab_ingredients", "id,nom,unite,code_fournisseur,actif")).filter((m) => m.actif !== false);
+  const r = await lecture(p.data, mime, mats.map((m) => ({ id: m.id, nom: m.nom, unite: m.unite, code: m.code_fournisseur })), [{ nom: four.nom }]);
+  const fin = async (statut: string, erreur: string | null, ids: any[] = []) =>
+    await sb.from("ach_mails").update({ statut, erreur, document_ids: ids.length ? ids : null, traite_le: new Date().toISOString() }).eq("message_id", mid);
+  const docBase = { type: "facture", societe: soc, fournisseur_id: four.id, fichier: path, fichier_type: mime, saisi_par: "mail", source: "mail" };
+  if (r.erreur) { // gardée, à saisir à la main
+    const d = await sb.from("ach_documents").insert({ ...docBase, lecture: { erreur: r.erreur }, statut: "a_verifier", motifs: ["lecture impossible : " + r.erreur] }).select("id").single();
+    await fin("erreur", r.erreur, d.data ? [d.data.id] : []); return;
+  }
+  const lec = r.lecture;
+  if (lec.type_document === "bon_livraison" || lec.type_document === "autre") { // conditions de vente, bon de livraison… : pas une facture
+    await sb.storage.from("achats").remove([path]); await fin("ignore", "pas une facture (" + lec.type_document + ")"); return;
+  }
+  const numero = lec.numero || null;
+  if (numero) { // le fournisseur renvoie parfois la même facture
+    const exist = await tout(sb, "ach_documents", "id,numero", (q) => q.eq("fournisseur_id", four.id));
+    const dbl = exist.find((x) => norm(x.numero) === norm(numero));
+    if (dbl) { await sb.storage.from("achats").remove([path]); await fin("ignore", "facture n° " + numero + " déjà enregistrée", [dbl.id]); return; }
+  }
+  const ids = new Set(mats.map((m) => m.id));
+  const arts = await tout(sb, "ach_articles", "*", (q) => q.eq("fournisseur_id", four.id));
+  const lignes = (lec.lignes || []).map((x: any, i: number) => {
+    const l: any = { ordre: i, ref: x.ref || null, libelle: x.libelle || null, qte: x.qte, unite_facture: x.unite_facture || null,
+      prix_unitaire_ht: x.prix_unitaire_ht, montant_ht: x.montant_ht, tva_pct: x.tva_pct,
+      ingredient_id: x.ingredient_id && ids.has(x.ingredient_id) ? x.ingredient_id : null,
+      contenance: x.contenance, contenance_unite: unite(x.contenance_unite), ignore: !!x.ignore };
+    if (l.prix_unitaire_ht == null && l.montant_ht != null && +l.qte > 0) l.prix_unitaire_ht = +l.montant_ht / +l.qte;
+    const a = arts.find((y) => y.cle === cleArt(l));
+    if (a) { l.ingredient_id = a.ingredient_id || null; l.ignore = !!a.ignore; if (a.contenance != null) { l.contenance = a.contenance; l.contenance_unite = a.contenance_unite; } }
+    return { l, appris: !!a, confiance: x.confiance };
+  });
+  // ----- tout va bien ? -----
+  const motifs: string[] = [];
+  const date = dateOk(lec.date);
+  if (lec.type_document === "avoir") motifs.push("c'est un avoir : à regarder");
+  if (!date) motifs.push("date pas lue");
+  if (!numero) motifs.push("n° de facture pas lu");
+  const somme = lignes.reduce((s: number, x: any) => s + (+x.l.montant_ht || 0), 0);
+  if (lec.total_ht == null) motifs.push("total HT pas lu");
+  else if (Math.abs(somme - +lec.total_ht) > 0.05) motifs.push("les lignes font " + somme.toFixed(2) + " € HT, la facture " + (+lec.total_ht).toFixed(2) + " €");
+  if (!lignes.length) motifs.push("aucune ligne lue");
+  const matIds = [...new Set(lignes.map((x: any) => x.l.ingredient_id).filter(Boolean))];
+  const prixT = matIds.length ? await tout(sb, "ft_prix_achat", "*", (q) => q.eq("societe", soc).in("ingredient_id", matIds)) : [];
+  const nouveaux: any[] = [];
+  for (const x of lignes) {
+    const l = x.l, nom = l.libelle || l.ref || "ligne";
+    if (l.ignore && !x.appris) continue; // port, taxe, consigne vus par l'IA : pas de prix, compté dans le total
+    if (!x.appris) { motifs.push("ligne nouvelle : " + nom); continue; }
+    if (l.ignore || !l.ingredient_id) continue; // apprise comme « pas une matière suivie »
+    if (x.confiance === "basse") motifs.push("ligne mal lue : " + nom);
+    const pu = l.prix_unitaire_ht == null ? null : +l.prix_unitaire_ht;
+    if (pu == null || !isFinite(pu) || !(+l.contenance > 0)) { motifs.push("prix pas calculable : " + nom); continue; }
+    const row = { prix: Math.round(pu * 10000) / 10000, qte: +l.contenance, unite: l.contenance_unite || "kg" };
+    let cur: any = null;
+    prixT.filter((y) => y.ingredient_id === l.ingredient_id).forEach((y) => {
+      if (!cur || String(y.date_effet) > String(cur.date_effet) || (String(y.date_effet) === String(cur.date_effet) && (+y.id || 0) >= (+cur.id || 0))) cur = y; });
+    if (cur && Math.abs(+cur.prix - row.prix) < 0.005 && Math.abs(+cur.qte - row.qte) < 1e-9 && cur.unite === row.unite) continue; // prix inchangé
+    const u = parUnite(row), uc = cur ? parUnite(cur) : null;
+    let ecart: number | null = null;
+    if (u && uc) { if (u.kg != null && uc.kg) ecart = (u.kg / uc.kg - 1) * 100; else if (u.piece != null && uc.piece) ecart = (u.piece / uc.piece - 1) * 100; }
+    if (ecart != null && Math.abs(ecart) > ECART_MAX) motifs.push(nom + " : " + (ecart > 0 ? "+" : "") + Math.round(ecart) + " %");
+    nouveaux.push({ ...row, poids_piece_g: row.unite === "pièce" && cur && cur.unite === "pièce" ? cur.poids_piece_g : null,
+      societe: soc, ingredient_id: l.ingredient_id, fournisseur: four.nom, date_effet: date, saisi_par: "mail · facture" + (numero ? " " + numero : "") });
+  }
+  const ok = motifs.length === 0, maint = new Date().toISOString();
+  const d = await sb.from("ach_documents").insert({ ...docBase, fournisseur_nom: lec.fournisseur || null, numero, date_doc: date,
+    total_ht: lec.total_ht, total_tva: lec.total_tva, total_ttc: lec.total_ttc, lecture: { ...lec, modele: r.modele },
+    note: lec.remarques || null, statut: ok ? "valide" : "a_verifier", auto_valide: ok, motifs: ok ? null : motifs.slice(0, 12),
+    valide_le: ok ? maint : null, valide_par: ok ? "auto" : null }).select("id").single();
+  if (d.error) throw new Error("facture : " + d.error.message);
+  const rl = await sb.from("ach_lignes").insert(lignes.map((x: any) => ({ ...x.l, document_id: d.data.id })));
+  if (rl.error) throw new Error("lignes : " + rl.error.message);
+  if (ok && nouveaux.length) { const rp = await sb.from("ft_prix_achat").insert(nouveaux); if (rp.error) throw new Error("prix : " + rp.error.message); }
+  await fin("lu", null, [d.data.id]);
 }
 
 function json(o: unknown, status = 200) {
