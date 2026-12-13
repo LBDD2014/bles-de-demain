@@ -146,7 +146,105 @@
     return h + '</table><div class="pied">● = contient cet allergène. * = fiche incomplète, demander en boutique. '
       + 'Liste des ingrédients sur demande.</div></div>';
   }
+  /* ---------- v20.377 — coût matière (prix d'achat par société) ----------
+     Un prix = une ligne datée { prix HT, qte, unite (kg/g/L/cl/pièce), poids_piece_g } ; le prix en cours = la date la plus récente. */
+  function prixCourant(rows, societe, matId) {
+    var best = null;
+    (rows || []).forEach(function (r) {
+      if (r.societe !== societe || r.ingredient_id !== matId) return;
+      if (!best || String(r.date_effet) > String(best.date_effet) || (String(r.date_effet) === String(best.date_effet)
+        && String(r.saisi_le || '') >= String(best.saisi_le || '') && (+r.id || 0) >= (+best.id || 0))) best = r; // même jour : la dernière saisie
+    });
+    return best;
+  }
+  // { parKg, parPiece } d'une ligne de prix (L ≈ kg)
+  function prixUnitaire(r) {
+    if (!r) return null;
+    var p = +r.prix, q = +r.qte || 1; if (!isFinite(p)) return null;
+    var u = String(r.unite || 'kg').toLowerCase();
+    if (u === 'pièce' || u === 'piece' || u === 'pièces') {
+      var g = +r.poids_piece_g;
+      return { parPiece: p / q, parKg: g > 0 ? p / (q * g / 1000) : null };
+    }
+    var k = enKg(q, u); return { parKg: k ? p / k : null, parPiece: null };
+  }
+  /* d = { mats, prix (lignes ft_prix_achat), societe } → fonctions coût d'une matière :
+     prix tapé ÷ rendement % ; levain sans prix = sa farine ÷ (1 + eau) ; eau = 0 */
+  function coutMatieres(d) {
+    var mats = d.mats || [], memo = {};
+    function matOf(id) { return mats.find(function (m) { return m.id === id; }); }
+    function kg(id, prof) {
+      if (memo[id] !== undefined) return memo[id];
+      var m = matOf(id), v = null;
+      if (m) {
+        var u = prixUnitaire(prixCourant(d.prix, d.societe, id));
+        if (u && u.parKg != null) v = u.parKg;
+        else if (m.farine_levain_id && (prof || 0) < 4) { var f = kg(m.farine_levain_id, (prof || 0) + 1); if (f != null) v = f / (1 + (+m.eau_ratio || 0)); }
+        else if (norm(m.categorie) === 'eau' || norm(m.nom) === 'eau') v = 0;
+        if (v != null && +m.rendement_pct > 0 && +m.rendement_pct < 100) v = v / (+m.rendement_pct / 100);
+      }
+      memo[id] = v; return v;
+    }
+    function piece(id) { var u = prixUnitaire(prixCourant(d.prix, d.societe, id)); return u ? u.parPiece : null; }
+    return { kg: kg, piece: piece, matOf: matOf };
+  }
+  /* coût d'une recette (version de la boutique) : d = { recs, lignes, mats, prix, societe, site } →
+     { total, poidsKg, parKg, parPiece, lignes:[{nom, q, unite, eur}], sansPrix:[noms] } */
+  function recetteCout(d, rec, prof, cm) {
+    cm = cm || coutMatieres(d); prof = prof || 0;
+    var recs = d.recs || [], site = d.site || '';
+    rec = effective(rec, site, recs);
+    var res = { total: 0, poidsKg: 0, parKg: null, parPiece: null, lignes: [], sansPrix: [] };
+    if (!rec || prof > 8) return res;
+    (d.lignes || []).filter(function (l) { return l.recette_id === rec.id; })
+      .sort(function (a, b) { return (a.position || 0) - (b.position || 0); }).forEach(function (l) {
+        var k = enKg(l.quantite, l.unite), eur = null, nom = '?';
+        if (k != null) res.poidsKg += k;
+        if (l.sous_recette_id) {
+          var sr = recs.find(function (r) { return r.id === l.sous_recette_id; }), s = recetteCout(d, sr, prof + 1, cm);
+          nom = sr ? sr.nom : '?';
+          if (k != null && s.parKg != null) eur = k * s.parKg;
+          else if (k == null && s.parPiece != null) eur = (+l.quantite || 0) * s.parPiece;
+          s.sansPrix.forEach(function (n) { if (res.sansPrix.indexOf(n) === -1) res.sansPrix.push(n); });
+          if (eur == null && !s.sansPrix.length) res.sansPrix.push(nom);
+        } else if (l.ingredient_id) {
+          var m = cm.matOf(l.ingredient_id); nom = m ? m.nom : '?';
+          var pk = cm.kg(l.ingredient_id), pp = cm.piece(l.ingredient_id);
+          if (k != null && pk != null) eur = k * pk;
+          else if (k == null && pp != null) eur = (+l.quantite || 0) * pp;
+          if (eur == null && res.sansPrix.indexOf(nom) === -1) res.sansPrix.push(nom);
+        }
+        if (eur != null) res.total += eur;
+        res.lignes.push({ nom: nom, q: l.quantite, unite: l.unite, eur: eur });
+      });
+    if (res.poidsKg > 0) res.parKg = res.total / res.poidsKg;
+    var u = norm(rec.unite);
+    if (+rec.rendement > 0 && u.indexOf('piece') === 0) res.parPiece = res.total / +rec.rendement;
+    return res;
+  }
+  /* coût matière d'UNE pièce d'un produit vendu : compos (grammes par pièce) → { cout, lignes:[{nom, g, eur}], sansPrix, vide } */
+  function produitCout(d) {
+    var cm = coutMatieres(d), recs = d.recs || [];
+    var res = { cout: 0, lignes: [], sansPrix: [], vide: !(d.compos || []).length };
+    (d.compos || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); }).forEach(function (c) {
+      var g = +c.grammes || 0, eur = null, nom = '?';
+      if (c.recette_id) {
+        var r = recs.find(function (x) { return x.id === c.recette_id; }), s = recetteCout(d, r, 0, cm);
+        nom = r ? r.nom : '?';
+        if (s.parKg != null) eur = g / 1000 * s.parKg;
+        s.sansPrix.forEach(function (n) { if (res.sansPrix.indexOf(n) === -1) res.sansPrix.push(n); });
+        if (eur == null && !s.sansPrix.length) res.sansPrix.push(nom);
+      } else if (c.ingredient_id) {
+        var m = cm.matOf(c.ingredient_id), pk = cm.kg(c.ingredient_id); nom = m ? m.nom : '?';
+        if (pk != null) eur = g / 1000 * pk; else if (res.sansPrix.indexOf(nom) === -1) res.sansPrix.push(nom);
+      }
+      if (eur != null) res.cout += eur;
+      res.lignes.push({ nom: nom, g: g, eur: eur });
+    });
+    return res;
+  }
   window.FTC = { ALL: ALL, ALL_LBL: ALL_LBL, MOTS: MOTS, norm: norm, esc: esc, suggest: suggest, enKg: enKg, effective: effective,
     produit: produit, ingredientsHtml: ingredientsHtml, allergenesTexte: allergenesTexte,
-    etiquetteHtml: etiquetteHtml, afficheHtml: afficheHtml, CSS: CSS, dateFr: dateFr };
+    etiquetteHtml: etiquetteHtml, afficheHtml: afficheHtml, CSS: CSS, dateFr: dateFr,
+    prixCourant: prixCourant, prixUnitaire: prixUnitaire, coutMatieres: coutMatieres, recetteCout: recetteCout, produitCout: produitCout };
 })();

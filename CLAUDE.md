@@ -829,7 +829,20 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   📄 Relevé A4 (« ce document n'est pas une facture », TVA par taux) et ⬇️ Excel. **Pas de numéro de facture** (à reporter dans l'outil de facturation,
   choix Kolecto / Henrri avec la comptable). Tables `ic_*` : lecture ET écriture backoffice / master seulement. Fonctions `icLoad`, `icCompute`, `icTotaux`,
   `renderIc`, `icValider`, `icPrintA4`, `icExcel`. Test : spec 73. Reste de l'étape 4 : factures fournisseurs (prix d'achat) **après le verrou**.
-- **Étapes suivantes** : (2) prix d'achat par société + coût + marges — **seulement après le verrou 289b** ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
+- **Étape 2 — v20.377 (13/12, `migration-v20.377-prix-achat-marges.sql`)** : Phil : prix **par société**, « Import Excel + saisie », coût =
+  **matière seule** (frais / main d'œuvre « peut-être dans quelques mois »), Tours = **prix du relevé 🤝**. (Avancée avant le verrou : tables fermées
+  à la clé publique comme `ic_*` ; Phil passe d'abord ses codes BackOffice / maître à 6 chiffres.) **Fiches → 💶 Prix d'achat** : une colonne par
+  société, prix HT « comme sur la facture » (prix + quantité + unité kg / g / L / cl / pièce, poids d'une pièce), fournisseur, date d'effet ;
+  `ft_prix_achat` = **une ligne par prix, jamais écrasée** (prix en cours = date la plus récente, historique + 🗑) ; écart > 15 % signalé ;
+  **eau = 0, levain sans prix = sa farine ÷ (1 + eau), rendement % compté** (`FTC.coutMatieres`). Import Excel (feuille « Prix » ou la 1re :
+  Matière · Société · Prix HT · Quantité · Unité · Poids pièce · Fournisseur · Date, ou « Prix au kg » ; nom ou **code fournisseur** ; aperçu
+  avant / après, prix identiques ignorés, noms inconnus listés) ; « ⬇️ Fichier des prix (à remplir) ». **Fiches → 📊 Marges** (boutique de « Je
+  regarde ») : prix de vente TTC de la fiche (au kg / 100 g × poids net ou poids de la composition) → HT avec **`ft_tva`** (TVA par famille, défaut
+  5,5 %), coût matière d'une pièce (`FTC.produitCout`, version de la boutique), marge €, coût % (vert ≤ 30, orange ≤ 40, rouge) ; produit livré par une
+  **autre société** (supply `local` / `veigne` d'une société différente) = prix « entre nous » `ic_prix`, sinon prix de vente − remise `ic_familles`,
+  en HT ; états à compléter / sans composition / sans prix de vente ; détail d'un appui ; Excel. Coût aussi dans la fiche recette (`#edCout`) et dans
+  la composition d'un produit. Test : spec 74.
+- **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
 ## Workflow déploiement

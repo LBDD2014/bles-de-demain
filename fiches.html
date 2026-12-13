@@ -93,6 +93,8 @@ table.l select{padding:6px}
   <button data-t="mat" onclick="ftTab('mat')">🥕 Matières</button>
   <button data-t="rec" onclick="ftTab('rec')">📒 Recettes</button>
   <button data-t="pv" onclick="ftTab('pv')">🥐 Produits vendus</button>
+  <button data-t="pa" onclick="ftTab('pa')">💶 Prix d'achat</button>
+  <button data-t="mg" onclick="ftTab('mg')">📊 Marges</button>
   <button data-t="imp" onclick="ftTab('imp')">📥 Import / Export</button>
 </nav>
 <main id="main"><div class="muted" style="text-align:center;margin-top:40px">Chargement…</div></main>
@@ -177,10 +179,14 @@ async function ftLoad(){
     fabLignes={};fl.forEach(x=>{(fabLignes[x.recette_id]=fabLignes[x.recette_id]||[]).push(x);});
     fabRend={};fr.forEach(x=>{fabRend[x.id]=x.rendement_base;});
     // v20.375 — produits vendus (fiches de l'app) et leur composition ; tables absentes = SQL v20.375 pas lancé
-    const [pr,co,fp]=await Promise.all([ftAll('products','id,name,category,usage,supply_by_boutique,actif'),
+    const [pr,co,fp]=await Promise.all([ftAll('products','id,name,category,usage,supply_by_boutique,actif,prix_vente,prix_vente_unite'),
       ftAll('ft_compositions','*').catch(()=>null),ftAll('ft_produits','*').catch(()=>null)]);
     prods=pr.filter(x=>x.actif!==false&&(x.usage==='ventes'||x.usage==='both'));
     pvManque=co===null||fp===null;compos=co||[];ftProd={};(fp||[]).forEach(x=>{ftProd[x.product_id]=x;});
+    // v20.377 — prix d'achat, TVA, sociétés, relevé 🤝 (tables absentes = SQL v20.377 pas lancé)
+    const [st,pr2,tv,icc,icf,icp]=await Promise.all([ftAll('ft_sites','*').catch(()=>[]),ftAll('ft_prix_achat','*').catch(()=>null),ftAll('ft_tva','*').catch(()=>null),
+      ftAll('ic_clients','*').catch(()=>[]),ftAll('ic_familles','*').catch(()=>[]),ftAll('ic_prix','*').catch(()=>[])]);
+    ftSitesT=st||[];paManque=pr2===null||tv===null;pa=pr2||[];tvaF={};(tv||[]).forEach(x=>{tvaF[x.famille]=+x.tva_pct;});icCli=icc;icFamT=icf;icPrixT=icp;
   }catch(e){
     document.getElementById('main').innerHTML='<div class="card banner warn">Lecture impossible : '+esc(e.message||e)
       +'<br>Si c\'est « permission denied » ou « does not exist », le fichier SQL v20.374 n\'est pas encore lancé.</div>';
@@ -232,7 +238,7 @@ function ecartFab(ref){
 // ---------- Navigation ----------
 function ftSetSite(s){ftSite=s||'';try{localStorage.setItem('lbdd_ft_site',ftSite);}catch(e){}ftTab(ftTabCur);}
 function ftTab(t){ftTabCur=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  if(t==='mat')renderMats();else if(t==='rec')renderRecs();else if(t==='pv')renderPv();else renderImp();}
+  if(t==='mat')renderMats();else if(t==='rec')renderRecs();else if(t==='pv')renderPv();else if(t==='pa')renderPa();else if(t==='mg')renderMg();else renderImp();}
 function ftOpen(h){document.getElementById('ovb').innerHTML=h;document.getElementById('ov').classList.add('show');}
 function ftClose(){document.getElementById('ov').classList.remove('show');ed=null;}
 
@@ -399,6 +405,7 @@ function renderEd(){
     +'<div id="edLines"></div>'+(edit?'<button class="b sm" style="margin-top:6px" onclick="edAddLine()">+ Ajouter une ligne</button>':'')+'</div>';
   h+='<div><label class="muted">Allergènes de la recette (calculés)</label><div>'+alChips([...al],unk.length)+'</div>'
     +(unk.length?'<div class="muted" style="margin-top:4px">À renseigner dans Matières : '+[...new Set(unk)].map(esc).join(', ')+'</div>':'')+'</div>';
+  h+='<div id="edCout" style="margin-top:10px"></div>';
   h+='<div class="f" style="margin-top:12px"><label>Procédé</label><textarea rows="4"'+ro+' oninput="ed.r.procede=this.value">'+esc(r.procede||'')+'</textarea></div>';
   h+='<div class="bar" style="margin-top:14px;justify-content:flex-end">';
   if(!ed.neuve&&!r.site)h+='<button class="b sm" onclick="recDupliquer()">📑 Dupliquer</button>'
@@ -415,16 +422,16 @@ function renderEdLines(){
     const nom=m?m.nom:sr?'📒 '+sr.nom:(l.ingredient_id||'— choisir —');
     h+='<tr><td>'+(edit?'<button class="pick'+(sr?' sr':'')+'" onclick="edPick('+i+')">'+esc(nom)+'</button>':esc(nom))+'</td>'
       +'<td class="num">'+(edit?'<input class="qte" inputmode="decimal" value="'+esc(fq(l.quantite))+'" oninput="ed.l['+i+'].quantite=num(this.value);edScaleRefresh()">':fq(l.quantite))+'</td>'
-      +'<td>'+(edit?'<select onchange="ed.l['+i+'].unite=this.value">'+FT_UNITES_LIG.concat(FT_UNITES_LIG.indexOf(l.unite)===-1&&l.unite?[l.unite]:[]).map(u=>'<option'+(u===(l.unite||'kg')?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select>':esc(l.unite||'kg'))+'</td>'
+      +'<td>'+(edit?'<select onchange="ed.l['+i+'].unite=this.value;edCoutMaj()">'+FT_UNITES_LIG.concat(FT_UNITES_LIG.indexOf(l.unite)===-1&&l.unite?[l.unite]:[]).map(u=>'<option'+(u===(l.unite||'kg')?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select>':esc(l.unite||'kg'))+'</td>'
       +(f!=null?'<td class="num sc" style="font-weight:700">'+fq((+l.quantite||0)*f)+' '+esc(l.unite||'kg')+'</td>':'')
       +'<td>'+(edit?'<input style="width:100%" value="'+esc(l.note||'')+'" oninput="ed.l['+i+'].note=this.value">':esc(l.note||''))+'</td>'
       +(edit?'<td><button class="b sm" onclick="ed.l.splice('+i+',1);renderEd()">✕</button></td>':'')+'</tr>';
   });
   const tot={};ed.l.forEach(l=>{const u=l.unite||'kg';tot[u]=(tot[u]||0)+(+l.quantite||0)*(f!=null?f:1);});
   h+='<tr><td class="muted">Total</td><td colspan="'+(f!=null?4:3)+'" class="muted">'+Object.keys(tot).map(u=>fq(tot[u])+' '+u).join(' + ')+'</td></tr></table>';
-  el.innerHTML=h;
+  el.innerHTML=h;edCoutMaj();
 }
-function edScaleRefresh(){if(ftScale!=null)renderEdLines();}
+function edScaleRefresh(){if(ftScale!=null)renderEdLines();else edCoutMaj();}
 function edAddLine(){ed.l.push({id:nid('fl'),recette_id:ed.r.id,ingredient_id:null,sous_recette_id:null,quantite:null,unite:'kg',note:''});renderEd();edPick(ed.l.length-1);}
 // Choisir une matière ou une sous-recette (fenêtre de recherche)
 let pickIdx=null,pickCb=null,pickExclu=null;
@@ -579,7 +586,10 @@ function renderPvApercu(){
   if(res.vide.length)w.push('Recette sans ingrédients : '+res.vide.map(esc).join(', '));
   if(e.c.some(c=>(c.recette_id||c.ingredient_id)&&!c.grammes))w.push('Un composant n\'a pas de poids.');
   if(ftSite)w.push('Calculé avec les recettes de '+esc(siteNom(ftSite))+' (sa version quand elle en a une).');
-  document.getElementById('pvAlerte').innerHTML=w.length?'<div class="banner warn">'+w.join('<br>')+'</div>':'<div class="banner ref">✓ Étiquette complète.</div>';
+  let cout='';
+  if(!paManque&&e.c.length){const c=FTC.produitCout(Object.assign(coutCtx(ftSite),{compos:e.c}));
+    cout='<div class="banner ref" id="pvCout">💶 Coût matière d\'une pièce ('+esc(socLbl(socDe(ftSite),true))+') : <b>'+(c.sansPrix.length?'≥ ':'')+fe(c.cout,3)+' € HT</b>'+(c.sansPrix.length?'<br>Prix d\'achat manquant : '+c.sansPrix.map(esc).join(', '):'')+'</div>';}
+  document.getElementById('pvAlerte').innerHTML=(w.length?'<div class="banner warn">'+w.join('<br>')+'</div>':'<div class="banner ref">✓ Étiquette complète.</div>')+cout;
 }
 function pvPick(i){pickIdx=i;pickExclu=null;pickCb=function(t,id){const c=pvEd.c[pickIdx];if(t==='m'){c.ingredient_id=id;c.recette_id=null;}else{c.recette_id=id;c.ingredient_id=null;}renderPvEd();};pickOuvrir();}
 async function pvSave(){
@@ -592,6 +602,319 @@ async function pvSave(){
   if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}
   compos=compos.filter(c=>c.product_id!==pid).concat(rows);ftProd[pid]=fp;
   toast('Enregistré');ftClose();renderPv();
+}
+
+// ---------- v20.377 — 💶 Prix d'achat par société + 📊 Marges (coût matière seule) ----------
+// Phil (13/12/2026) : prix PAR SOCIÉTÉ, import Excel + saisie, coût = matières seules (frais plus tard),
+// Tours : un produit livré par la société 1 coûte le prix du relevé 🤝. Tables ft_prix_achat / ft_tva réservées BackOffice / maître.
+const PA_UNITES=['kg','g','L','cl','pièce'];
+const PA_HEAD=['Matière','Société','Prix HT','Quantité','Unité','Poids pièce (g)','Fournisseur','Date'];
+const CAT_LBL={pains:'🥖 Pains',viennoiserie:'🥐 Viennoiserie',brioches_special:'🍞 Brioches',patisserie_petits:'🍰 Petits gâteaux',patisserie_gros:'🎂 Gros gâteaux',gateaux_secs:'🍪 Gâteaux secs',traiteur:'🥪 Traiteur',sec_traiteur:'🥨 Sec traiteur'};
+let pa=[], paManque=false, ftSitesT=[], tvaF={}, icCli=[], icFamT=[], icPrixT=[];
+let paQ='', paFiltre='', paSoc='', paCur=null, paImp=null, mgQ='', mgFiltre='', mgTri='pct';
+function catLbl(c){return CAT_LBL[c]||String(c||'Autres').replace(/_/g,' ');}
+function fe(n,d){if(n==null||!isFinite(n))return '—';n=+n;return (n+(n<0?-1e-9:1e-9)).toFixed(d==null?2:d).replace('.',',');} // 2,525 → 2,53
+function socs(){const s=[...new Set(ftSitesT.map(x=>x.societe).filter(Boolean))].sort();return s.length?s:['societe_1','societe_2'];}
+function socDe(site){const x=ftSitesT.find(s=>s.site===site);return x&&x.societe?x.societe:'societe_1';}
+function socNum(s){const m=String(s||'').match(/(\d+)/);return m?m[1]:'?';}
+function socLbl(s,court){const n=ftSitesT.filter(x=>x.societe===s&&x.site!=='livreur').map(x=>x.nom);
+  return 'Société '+socNum(s)+(n.length?(court?' · '+n[0]+(n.length>1?'…':''):' · '+n.join(', ')):'');}
+function coutCtx(site,extraLignes,sansRec){return {mats:mats,prix:pa,societe:socDe(site),recs:recs,lignes:extraLignes?lignes.filter(l=>l.recette_id!==sansRec).concat(extraLignes):lignes,site:site||''};}
+function dateCourte(d){if(!d)return '';const p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):d;}
+function aujourdhui(){const d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function paUnitTxt(m){return m&&String(m.unite||'').toLowerCase()==='l'?'L':'kg';}
+async function paRecharger(){pa=await ftAll('ft_prix_achat','*');}
+
+// ----- 💶 Prix d'achat -----
+function renderPa(){
+  if(paManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.377 (prix d\'achat) n\'est pas encore lancé.</div>';return;}
+  if(!paSoc||socs().indexOf(paSoc)===-1)paSoc=socDe(ftSite);
+  const actives=mats.filter(m=>m.actif!==false);
+  const cm=FTC.coutMatieres({mats:mats,prix:pa,societe:paSoc});
+  const manquent=actives.filter(m=>cm.kg(m.id)==null&&cm.piece(m.id)==null).length;
+  let h='<div class="bar"><input class="q" placeholder="🔍 Chercher une matière" value="'+esc(paQ)+'" oninput="paQ=this.value;renderPaList()">'
+    +'<label class="b sm" style="cursor:pointer">📥 Importer des prix (Excel)<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="paImpFichier(this)"></label>'
+    +'<button class="b sm" onclick="paExport()">⬇️ Fichier des prix (à remplir)</button></div>'
+    +'<div class="bar">'+socs().map(s=>'<span class="chip'+(s===paSoc?' on':'')+'" onclick="paSoc=\''+s+'\';renderPa()">'+esc(socLbl(s,true))+'</span>').join('')
+    +'<span style="width:12px"></span><span class="chip'+(paFiltre===''?' on':'')+'" onclick="paFiltre=\'\';renderPa()">Toutes ('+actives.length+')</span>'
+    +'<span class="chip'+(paFiltre==='sans'?' on':'')+'" onclick="paFiltre=\'sans\';renderPa()">Sans prix ('+manquent+')</span></div>'
+    +'<div class="muted" style="margin-bottom:8px">Prix <b>HT</b> payés au fournisseur, comme sur la facture (« 42 € le sac de 25 kg ») : l\'app calcule le prix au kg. '
+    +'Un nouveau prix ne remplace pas l\'ancien, il prend la suite à sa date. <b>Eau</b> = 0 et <b>levains</b> = leur farine, tout seuls. Le rendement % de la matière est compté (pommes à 80 % = prix ÷ 0,8).</div>'
+    +'<div id="paImpRes"></div><div id="paList"></div>';
+  document.getElementById('main').innerHTML=h;renderPaList();if(paImp)renderPaImp();
+}
+function paCell(m,soc,cm){
+  const cur=FTC.prixCourant(pa,soc,m.id);
+  if(cur){const u=FTC.prixUnitaire(cur);
+    return '<b>'+fe(cur.prix)+' €</b> <span class="muted">/ '+fq(cur.qte)+' '+esc(cur.unite)+'</span><div class="s">'
+      +(u&&u.parKg!=null?fe(cm.kg(m.id))+' €/'+paUnitTxt(m):'')+(u&&u.parPiece!=null?(u.parKg!=null?' · ':'')+fe(u.parPiece,3)+' €/pièce':'')
+      +' · '+dateCourte(cur.date_effet)+(cur.fournisseur?' · '+esc(cur.fournisseur):'')+'</div>';}
+  const k=cm.kg(m.id);
+  if(k!=null)return '<i class="muted">auto · '+fe(k)+' €/'+paUnitTxt(m)+'</i>';
+  return '<span style="color:var(--orange)">à saisir</span>';
+}
+function renderPaList(){
+  const el=document.getElementById('paList');if(!el)return;
+  const q=norm(paQ),S=socs(),cms={};S.forEach(s=>{cms[s]=FTC.coutMatieres({mats:mats,prix:pa,societe:s});});
+  let list=mats.filter(m=>m.actif!==false&&(!q||norm(m.nom).indexOf(q)!==-1||norm(m.code_fournisseur).indexOf(q)!==-1));
+  if(paFiltre==='sans')list=list.filter(m=>cms[paSoc].kg(m.id)==null&&cms[paSoc].piece(m.id)==null);
+  let h='<table class="l"><tr><th>Matière</th>'+S.map(s=>'<th>'+esc(socLbl(s,true))+'</th>').join('')+'</tr>';
+  list.forEach(m=>{h+='<tr><td>'+esc(m.nom)+'<div class="s muted">'+esc(m.categorie||'')+(m.rendement_pct!=null&&+m.rendement_pct<100?' · rendement '+fq(m.rendement_pct)+' %':'')+'</div></td>'
+    +S.map(s=>'<td style="cursor:pointer" onclick="paOpen(\''+esc(m.id)+'\',\''+s+'\')">'+paCell(m,s,cms[s])+'</td>').join('')+'</tr>';});
+  el.innerHTML=list.length?h+'</table>':'<div class="muted">Aucune matière.</div>';
+}
+function paOpen(id,soc){
+  const cur=FTC.prixCourant(pa,soc,id),m=matById(id);
+  paCur={id:id,soc:soc,prix:cur?+cur.prix:null,qte:cur?+cur.qte:1,unite:cur?cur.unite:(String(m.unite||'kg').toLowerCase()==='l'?'L':'kg'),
+    poids:cur&&cur.poids_piece_g!=null?+cur.poids_piece_g:null,fournisseur:cur?cur.fournisseur||'':'',date:aujourdhui()};
+  renderPaEd();
+}
+function renderPaEd(){
+  const c=paCur,m=matById(c.id),hist=pa.filter(r=>r.societe===c.soc&&r.ingredient_id===c.id).sort((a,b)=>String(b.date_effet).localeCompare(String(a.date_effet))||(+b.id||0)-(+a.id||0));
+  let h='<div class="bar" style="margin-bottom:6px"><h3 style="margin:0;flex:1">💶 '+esc(m.nom)+'</h3><button class="b" onclick="ftClose()">✕</button></div>'
+    +'<div class="banner ref">'+esc(socLbl(c.soc))+'</div>'
+    +'<div class="grid2"><div><label>Prix HT payé (€)</label><input id="paPrix" inputmode="decimal" value="'+esc(fq(c.prix))+'" oninput="paCur.prix=num(this.value);paApercu()"></div>'
+    +'<div><label>Pour</label><div style="display:flex;gap:6px"><input inputmode="decimal" style="width:45%" value="'+esc(fq(c.qte))+'" oninput="paCur.qte=num(this.value);paApercu()">'
+    +'<select style="flex:1" onchange="paCur.unite=this.value;renderPaEd()">'+PA_UNITES.map(u=>'<option'+(u===c.unite?' selected':'')+'>'+u+'</option>').join('')+'</select></div></div>'
+    +(c.unite==='pièce'?'<div><label>Poids d\'une pièce (g) — pour le prix au kg</label><input inputmode="decimal" value="'+esc(fq(c.poids))+'" oninput="paCur.poids=num(this.value);paApercu()"></div>':'')
+    +'<div><label>Fournisseur</label><input value="'+esc(c.fournisseur)+'" oninput="paCur.fournisseur=this.value"></div>'
+    +'<div><label>À partir du</label><input type="date" value="'+esc(c.date)+'" onchange="paCur.date=this.value"></div></div>'
+    +'<div id="paAp" style="margin-top:10px"></div>'
+    +'<div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="b" onclick="ftClose()">Fermer</button><button class="b gold" onclick="paSave()">Enregistrer ce prix</button></div>';
+  if(hist.length){h+='<div class="card" style="margin-top:12px;padding:10px"><b>Historique</b><table class="l" style="margin-top:6px"><tr><th>Date</th><th>Prix HT</th><th>€/'+paUnitTxt(m)+'</th><th>Fournisseur</th><th>Saisi par</th><th></th></tr>';
+    hist.forEach((r,i)=>{const u=FTC.prixUnitaire(r);h+='<tr><td>'+dateCourte(r.date_effet)+(i===0?' <span class="badge f">en cours</span>':'')+'</td><td>'+fe(r.prix)+' € / '+fq(r.qte)+' '+esc(r.unite)+'</td>'
+      +'<td>'+(u&&u.parKg!=null?fe(u.parKg):'—')+'</td><td>'+esc(r.fournisseur||'')+'</td><td class="muted">'+esc(r.saisi_par||'')+'</td>'
+      +'<td><button class="b sm red" onclick="paSuppr(\''+esc(String(r.id))+'\')">🗑</button></td></tr>';});
+    h+='</table></div>';}
+  ftOpen(h);paApercu();
+}
+function paApercu(){
+  const c=paCur,el=document.getElementById('paAp');if(!el)return;const m=matById(c.id);
+  if(c.prix==null||!(c.qte>0)){el.innerHTML='<div class="muted">Tape le prix et la quantité.</div>';return;}
+  const u=FTC.prixUnitaire({prix:c.prix,qte:c.qte,unite:c.unite,poids_piece_g:c.poids});
+  const cur=FTC.prixCourant(pa,c.soc,c.id),uc=cur?FTC.prixUnitaire(cur):null;
+  let t='= <b>'+(u.parKg!=null?fe(u.parKg)+' € HT / '+paUnitTxt(m):fe(u.parPiece,3)+' € HT / pièce')+'</b>';
+  if(m.rendement_pct!=null&&+m.rendement_pct>0&&+m.rendement_pct<100&&u.parKg!=null)t+=' · avec le rendement de '+fq(m.rendement_pct)+' % : '+fe(u.parKg/(+m.rendement_pct/100))+' € / kg utilisable';
+  if(uc){const a=uc.parKg!=null&&u.parKg!=null?[uc.parKg,u.parKg]:uc.parPiece!=null&&u.parPiece!=null?[uc.parPiece,u.parPiece]:null;
+    if(a&&a[0]>0){const p=(a[1]-a[0])/a[0]*100;if(Math.abs(p)>=0.5)t+='<div style="margin-top:4px;color:'+(Math.abs(p)>15?'var(--red)':'var(--grey-light)')+'">'+(p>0?'+':'')+fe(p,0)+' % par rapport au prix en cours'+(Math.abs(p)>15?' : vérifie la quantité et l\'unité':'')+'</div>';}}
+  el.innerHTML='<div class="banner ref">'+t+'</div>';
+}
+async function paSave(){
+  const c=paCur;
+  if(c.prix==null||c.prix<0){toast('Prix manquant');return;}if(!(c.qte>0)){toast('Quantité manquante');return;}
+  const row={societe:c.soc,ingredient_id:c.id,prix:c.prix,qte:c.qte,unite:c.unite,poids_piece_g:c.unite==='pièce'?c.poids:null,
+    fournisseur:String(c.fournisseur||'').trim()||null,date_effet:c.date||aujourdhui(),saisi_par:compte};
+  const r=await supa.from('ft_prix_achat').insert(row);
+  if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}
+  await paRecharger();toast('Prix enregistré');ftClose();ftTab(ftTabCur);
+}
+async function paSuppr(id){
+  if(!confirm('Supprimer ce prix de l\'historique ?'))return;
+  const r=await supa.from('ft_prix_achat').delete().eq('id',id);
+  if(r.error){toast('Pas supprimé : '+(r.error.message||''));return;}
+  await paRecharger();renderPaEd();renderPaList();
+}
+// import Excel : Matière · Société · Prix HT · Quantité · Unité · Poids pièce · Fournisseur · Date (ou une colonne « Prix au kg »)
+function paSocDe(v){
+  const n=norm(v);if(!n)return paSoc||socDe(ftSite);
+  const st=ftSitesT.find(s=>n===norm(s.site)||n===norm(s.nom)||norm(s.nom).indexOf(n)===0||n.indexOf(norm(s.nom))===0);if(st)return st.societe;
+  const d=n.match(/(\d+)/);if(d)return 'societe_'+d[1];
+  if(n.indexOf('tours')!==-1)return socDe('tours');
+  return null;
+}
+function paDateDe(v){
+  if(v==null||v==='')return aujourdhui();
+  if(typeof v==='number'){const d=new Date(Math.round((v-25569)*86400000));return d.toISOString().slice(0,10);}
+  const s=String(v).trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m)return (m[3].length===2?'20'+m[3]:m[3])+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:null;
+}
+function paUniteDe(v){const n=norm(v).replace(/s$/,'');if(!n)return 'kg';if(n==='kg'||n.indexOf('kilo')===0)return 'kg';if(n==='g'||n.indexOf('gramme')===0)return 'g';
+  if(n==='l'||n.indexOf('litre')===0)return 'L';if(n==='cl')return 'cl';if(n.indexOf('piece')===0||n==='pc'||n==='u'||n.indexOf('unite')===0)return 'pièce';return null;}
+async function paImpFichier(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    const k=wb.SheetNames.find(s=>norm(s).indexOf('prix')===0)||wb.SheetNames[0];
+    paImp=paAnalyse(XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,defval:''}));renderPaImp();
+  }catch(e){toast('Fichier illisible : '+(e.message||e));}
+  inp.value='';
+}
+function paAnalyse(rows){
+  const H=(rows[0]||[]).map(norm),col=c=>H.findIndex(x=>c.some(w=>x===w||x.indexOf(w)===0));
+  const cPk=H.findIndex(x=>/^prix.*(kg|\/\s*kg|au kilo)/.test(x)||x==='€/kg');
+  const cPx=H.findIndex((x,i)=>i!==cPk&&x.indexOf('prix')===0);
+  const c={m:col(['matiere','nom','article','designation','ingredient','produit','libelle']),s:col(['societe','boutique','site']),q:col(['quantite','qte','conditionnement','contenance']),
+    u:col(['unite']),p:col(['poids']),f:col(['fournisseur']),d:col(['date']),code:col(['code'])};
+  const plan={lignes:[],inchanges:0,inconnues:[],erreurs:[]};
+  if(c.m===-1||(cPx===-1&&cPk===-1)){plan.erreurs.push('Il faut au moins une colonne « Matière » et une colonne « Prix HT » (ou « Prix au kg »).');return plan;}
+  rows.slice(1).forEach((r,i)=>{
+    const nom=String(r[c.m]||'').trim();if(!nom)return;
+    const px=cPx!==-1?num(r[cPx]):null,pk=cPk!==-1?num(r[cPk]):null;if(px==null&&pk==null)return; // ligne sans prix = à remplir plus tard
+    const n=norm(nom),code=c.code!==-1?norm(r[c.code]):'';
+    const m=mats.find(x=>x.actif!==false&&norm(x.nom)===n)||(code?mats.find(x=>x.actif!==false&&norm(x.code_fournisseur)===code):null);
+    if(!m){if(plan.inconnues.indexOf(nom)===-1)plan.inconnues.push(nom);return;}
+    const soc=paSocDe(c.s!==-1?r[c.s]:'');if(!soc){plan.erreurs.push('Ligne '+(i+2)+' : société « '+r[c.s]+' » inconnue');return;}
+    let row;
+    if(px!=null){const u=paUniteDe(c.u!==-1?r[c.u]:'');if(!u){plan.erreurs.push('Ligne '+(i+2)+' : unité « '+r[c.u]+' » inconnue (kg, g, L, cl, pièce)');return;}
+      row={prix:px,qte:(c.q!==-1?num(r[c.q]):null)||1,unite:u,poids_piece_g:c.p!==-1?num(r[c.p]):null};}
+    else row={prix:pk,qte:1,unite:paUnitTxt(m),poids_piece_g:null};
+    const date=paDateDe(c.d!==-1?r[c.d]:'');if(!date){plan.erreurs.push('Ligne '+(i+2)+' : date illisible');return;}
+    Object.assign(row,{societe:soc,ingredient_id:m.id,fournisseur:c.f!==-1?String(r[c.f]||'').trim()||null:null,date_effet:date,saisi_par:compte});
+    const cur=FTC.prixCourant(pa,soc,m.id);
+    if(cur&&+cur.prix===+row.prix&&+cur.qte===+row.qte&&cur.unite===row.unite){plan.inchanges++;return;}
+    const a=cur?FTC.prixUnitaire(cur):null,b=FTC.prixUnitaire(row);
+    const v=a&&b&&a.parKg!=null&&b.parKg!=null&&a.parKg>0?(b.parKg-a.parKg)/a.parKg*100:null;
+    plan.lignes.push({row:row,m:m,avant:a&&a.parKg,apres:b&&b.parKg,v:v});
+  });
+  return plan;
+}
+function renderPaImp(){
+  const p=paImp,el=document.getElementById('paImpRes');if(!el||!p)return;
+  let h='<div class="card"><h3 style="margin-top:0">Aperçu — rien n\'est encore enregistré</h3>';
+  if(p.lignes.length){h+='<table class="l"><tr><th>Matière</th><th>Société</th><th>Prix</th><th>Avant</th><th>Après</th><th></th></tr>';
+    p.lignes.forEach(l=>{const r=l.row;h+='<tr><td>'+esc(l.m.nom)+'</td><td>'+esc(socLbl(r.societe,true))+'</td><td>'+fe(r.prix)+' € / '+fq(r.qte)+' '+esc(r.unite)+'</td>'
+      +'<td>'+(l.avant!=null?fe(l.avant)+' €/kg':'<span class="muted">nouveau</span>')+'</td><td>'+(l.apres!=null?fe(l.apres)+' €/kg':'—')+'</td>'
+      +'<td'+(l.v!=null&&Math.abs(l.v)>15?' style="color:var(--red);font-weight:700"':'')+'>'+(l.v!=null?(l.v>0?'+':'')+fe(l.v,0)+' %':'')+'</td></tr>';});
+    h+='</table>';}
+  if(p.inchanges)h+='<div class="muted" style="margin-top:6px">'+p.inchanges+' prix identiques au prix en cours : ignorés.</div>';
+  if(p.lignes.some(l=>l.v!=null&&Math.abs(l.v)>15))h+='<div class="banner warn" style="margin-top:8px">En rouge : plus de 15 % d\'écart. Vérifie la quantité et l\'unité (sac de 25 kg, carton de 10 L…).</div>';
+  if(p.inconnues.length)h+='<div class="banner warn" style="margin-top:8px"><b>'+p.inconnues.length+' nom(s) pas trouvé(s) dans les matières</b> (ignorés) : '+p.inconnues.map(esc).join(', ')+'<br>Corrige le nom dans le fichier, ou crée la matière dans 🥕 Matières.</div>';
+  if(p.erreurs.length)h+='<div class="banner warn" style="margin-top:8px">'+p.erreurs.map(esc).join('<br>')+'</div>';
+  h+='<div class="bar" style="justify-content:flex-end;margin-top:8px"><button class="b" onclick="paImp=null;renderPa()">Annuler</button>'
+    +(p.lignes.length?'<button class="b gold" onclick="paImpAppliquer()">Importer '+p.lignes.length+' prix</button>':'<span class="muted">Rien à importer.</span>')+'</div></div>';
+  el.innerHTML=h;
+}
+async function paImpAppliquer(){
+  const rows=paImp.lignes.map(l=>l.row);
+  for(let i=0;i<rows.length;i+=200){const r=await supa.from('ft_prix_achat').insert(rows.slice(i,i+200));
+    if(r.error){toast('Import arrêté : '+(r.error.message||''));await paRecharger();renderPa();return;}}
+  await paRecharger();toast(rows.length+' prix importés');paImp=null;renderPa();
+}
+function paExport(){
+  const out=[PA_HEAD];
+  socs().forEach(s=>mats.filter(m=>m.actif!==false).forEach(m=>{const c=FTC.prixCourant(pa,s,m.id);
+    out.push([m.nom,'Société '+socNum(s),c?+c.prix:'',c?+c.qte:'',c?c.unite:(paUnitTxt(m)==='L'?'L':'kg'),c&&c.poids_piece_g!=null?+c.poids_piece_g:'',c?c.fournisseur||'':'',c?c.date_effet:'']);}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'Prix');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Société','Boutiques']].concat(socs().map(s=>['Société '+socNum(s),ftSitesT.filter(x=>x.societe===s).map(x=>x.nom).join(', ')]))
+    .concat([[],['Prix HT = ce qui est payé pour la quantité (ex. 42 pour 25 kg). Unité : kg, g, L, cl ou pièce. Date vide = aujourd\'hui. Ligne sans prix = ignorée.']])),'Lisez-moi');
+  XLSX.writeFile(wb,'prix-achat-'+aujourdhui()+'.xlsx');
+}
+
+// ----- 📊 Marges -----
+function pvPiece(p){ // prix de vente TTC d'une pièce
+  if(p.prix_vente==null)return null;const u=p.prix_vente_unite||'piece';if(u==='piece')return +p.prix_vente;
+  const fp=ftProd[p.id];let g=fp&&fp.poids_net_g?+fp.poids_net_g:null;
+  if(!g){const cs=composDe(p.id);if(cs.length)g=FTC.produit({compos:cs,recs:recs,lignes:lignes,mats:mats,site:ftSite}).poids||null;}
+  if(!g)return null;return u==='kg'?+p.prix_vente*g/1000:+p.prix_vente*g/100;
+}
+function mgCalc(p,site){
+  const tva=tvaF[p.category]!=null?+tvaF[p.category]:5.5, ttc=pvPiece(p), ht=ttc!=null?ttc/(1+tva/100):null;
+  const o={p:p,tva:tva,ttc:ttc,ht:ht,cout:null,etat:'ok',source:'matiere',detail:null};
+  const sup=site?(p.supply_by_boutique||{})[site]:null;
+  if(site&&(sup==='local'||sup==='veigne')&&socDe(sup)!==socDe(site)){ // acheté à une autre société : prix du relevé 🤝
+    o.source='releve';const cli=icCli.find(c=>c.site===site&&c.actif!==false);
+    if(!cli){o.etat='incomplet';o.note='Pas de client 🤝 pour cette boutique';}
+    else{const main=icPrixT.find(x=>x.client_id===cli.id&&x.product_id===p.id),fam=icFamT.find(x=>x.client_id===cli.id&&x.famille===p.category);
+      const tvaR=fam?+fam.tva_pct:5.5,rem=fam?+fam.remise_pct:0;
+      const pttc=main?+main.prix:(p.prix_vente!=null&&(p.prix_vente_unite||'piece')==='piece'?+p.prix_vente*(1-rem/100):null);
+      if(pttc==null){o.etat='incomplet';o.note='Pas de prix de relevé (ni prix « entre nous », ni prix de vente à la pièce)';}
+      else{o.cout=pttc/(1+tvaR/100);o.note=main?'Prix « entre nous » du relevé : '+fe(pttc)+' € TTC':'Prix de vente '+fe(p.prix_vente)+' € − remise '+fe(rem,0)+' % = '+fe(pttc)+' € TTC';}}
+  }else{
+    const cs=composDe(p.id);
+    if(!cs.length){o.etat='sanscompo';}
+    else{const r=FTC.produitCout(Object.assign(coutCtx(site),{compos:cs}));o.detail=r;o.cout=r.cout;if(r.sansPrix.length)o.etat='incomplet';}
+  }
+  if(ttc==null&&o.etat==='ok')o.etat='sanspv';
+  o.marge=o.ht!=null&&o.cout!=null?o.ht-o.cout:null;
+  o.pct=o.ht&&o.cout!=null?o.cout/o.ht*100:null;
+  return o;
+}
+function mgCouleur(o){if(o.etat!=='ok'||o.pct==null)return 'var(--grey-light)';return o.pct<=30?'var(--green)':o.pct<=40?'var(--orange)':'var(--red)';}
+function mgRows(){return prods.filter(p=>prodVenduPar(p,ftSite)).map(p=>mgCalc(p,ftSite));}
+function renderMg(){
+  if(paManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.377 (prix d\'achat) n\'est pas encore lancé.</div>';return;}
+  const rows=mgRows(),ok=rows.filter(o=>o.etat==='ok'&&o.pct!=null);
+  const moy=ok.length?ok.reduce((s,o)=>s+o.pct,0)/ok.length:null;
+  const n=e=>rows.filter(o=>o.etat===e).length;
+  const cats=[...new Set(rows.map(o=>o.p.category).filter(Boolean))].sort();
+  let h='<div class="banner ref">'+(ftSite?'Marges de <b>'+esc(siteNom(ftSite))+'</b> · prix d\'achat de la <b>'+esc(socLbl(socDe(ftSite)))+'</b>.'
+      :'<b>Référence</b> : tous les produits, prix d\'achat de la société 1. Choisis une boutique en haut pour SES recettes et SES produits.')
+    +'<br>Coût = <b>matières seules</b> (sans main d\'œuvre, énergie, emballage). Prix de vente = fiche produit, ramené en HT avec la TVA de la famille.</div>'
+    +'<div class="bar"><div class="card" style="margin:0;padding:10px 14px"><div class="muted">Coût matière moyen</div><b style="font-size:20px;color:'+(moy==null?'inherit':moy<=30?'var(--green)':moy<=40?'var(--orange)':'var(--red)')+'">'+(moy==null?'—':fe(moy,0)+' %')+'</b> <span class="muted">sur '+ok.length+' produit'+(ok.length>1?'s':'')+'</span></div>'
+    +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">À compléter</div><b style="font-size:20px">'+n('incomplet')+'</b> <span class="muted">prix d\'achat manquants</span></div>'
+    +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">Sans composition</div><b style="font-size:20px">'+n('sanscompo')+'</b></div>'
+    +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">Sans prix de vente</div><b style="font-size:20px">'+n('sanspv')+'</b></div></div>'
+    +'<div class="bar"><input class="q" placeholder="🔍 Chercher un produit" value="'+esc(mgQ)+'" oninput="mgQ=this.value;renderMgList()">'
+    +'<select onchange="mgTri=this.value;renderMgList()">'+[['pct','Coût % (le plus cher d\'abord)'],['marge','Marge € (la plus faible d\'abord)'],['nom','Nom']].map(t=>'<option value="'+t[0]+'"'+(t[0]===mgTri?' selected':'')+'>'+t[1]+'</option>').join('')+'</select>'
+    +'<button class="b sm" onclick="mgExcel()">⬇️ Excel</button></div>'
+    +'<div class="bar">'+[['','Tous ('+rows.length+')'],['ok','Calculés ('+n('ok')+')'],['incomplet','À compléter ('+n('incomplet')+')'],['sanscompo','Sans composition ('+n('sanscompo')+')'],['sanspv','Sans prix de vente ('+n('sanspv')+')']]
+      .map(f=>'<span class="chip'+(mgFiltre===f[0]?' on':'')+'" onclick="mgFiltre=\''+f[0]+'\';renderMg()">'+f[1]+'</span>').join('')+'</div>'
+    +'<details class="card" style="padding:10px"><summary><b>% TVA de vente par famille</b> <span class="muted">(pour passer le prix TTC en HT)</span></summary><div class="grid2" style="margin-top:8px">'
+    +cats.map(c=>'<div><label>'+esc(catLbl(c))+'</label><input inputmode="decimal" value="'+esc(fq(tvaF[c]!=null?tvaF[c]:5.5))+'" onchange="tvaSet(\''+esc(c)+'\',this.value)"></div>').join('')+'</div></details>'
+    +'<div class="muted" style="margin:6px 0">Vert ≤ 30 % · orange ≤ 40 % · rouge au-delà. Un appui = le détail du calcul.</div><div id="mgList"></div>';
+  document.getElementById('main').innerHTML=h;renderMgList();
+}
+function renderMgList(){
+  const el=document.getElementById('mgList');if(!el)return;const q=norm(mgQ);
+  let rows=mgRows().filter(o=>(!mgFiltre||o.etat===mgFiltre)&&(!q||norm(o.p.name).indexOf(q)!==-1));
+  const v=x=>x==null?-1e9:x;
+  rows.sort(mgTri==='nom'?(a,b)=>norm(a.p.name).localeCompare(norm(b.p.name)):mgTri==='marge'?(a,b)=>v(a.marge==null?1e9:a.marge)-v(b.marge==null?1e9:b.marge):(a,b)=>v(b.pct)-v(a.pct));
+  const g={};rows.forEach(o=>{(g[o.p.category||'']=g[o.p.category||'']||[]).push(o);});
+  let h='<table class="l"><tr><th>Produit</th><th style="text-align:right">Prix TTC</th><th style="text-align:right">HT</th><th style="text-align:right">Coût</th><th style="text-align:right">Marge</th><th style="text-align:right">Coût %</th></tr>';
+  Object.keys(g).sort().forEach(c=>{h+='<tr><td colspan="6" class="grp" style="padding-top:12px">'+esc(catLbl(c))+'</td></tr>';
+    g[c].forEach(o=>{const col=mgCouleur(o);
+      const etat=o.etat==='sanscompo'?'<span style="color:var(--orange)">pas de composition</span>':o.etat==='sanspv'?'<span style="color:var(--orange)">pas de prix de vente</span>'
+        :o.etat==='incomplet'?'<span style="color:var(--orange)">⚠️ '+(o.detail?o.detail.sansPrix.length+' prix manquant'+(o.detail.sansPrix.length>1?'s':''):esc(o.note||''))+'</span>':'';
+      h+='<tr style="cursor:pointer" onclick="mgDetail(\''+esc(o.p.id)+'\')"><td>'+esc(o.p.name)+(o.source==='releve'?' <span class="badge f">🤝 relevé</span>':'')+(etat?'<div class="s">'+etat+'</div>':'')+'</td>'
+        +'<td class="num">'+(o.ttc!=null?fe(o.ttc)+' €':'—')+'</td><td class="num muted">'+(o.ht!=null?fe(o.ht):'—')+'</td>'
+        +'<td class="num">'+(o.cout!=null?(o.etat==='incomplet'?'≥ ':'')+fe(o.cout)+' €':'—')+'</td>'
+        +'<td class="num">'+(o.marge!=null&&o.etat==='ok'?fe(o.marge)+' €':'—')+'</td>'
+        +'<td class="num" style="font-weight:700;color:'+col+'">'+(o.pct!=null&&o.etat==='ok'?fe(o.pct,0)+' %':'—')+'</td></tr>';});});
+  el.innerHTML=rows.length?h+'</table>':'<div class="muted">Aucun produit.</div>';
+}
+function mgDetail(pid){
+  const p=prods.find(x=>x.id===pid),o=mgCalc(p,ftSite);
+  let h='<div class="bar" style="margin-bottom:6px"><h3 style="margin:0;flex:1">📊 '+esc(p.name)+'</h3><button class="b" onclick="ftClose()">✕</button></div>';
+  h+='<div class="banner ref">Prix de vente : <b>'+(o.ttc!=null?fe(o.ttc)+' € TTC':'pas de prix')+'</b>'+(p.prix_vente_unite&&p.prix_vente_unite!=='piece'&&o.ttc!=null?' (au poids : '+fe(p.prix_vente)+' € / '+esc(p.prix_vente_unite)+')':'')
+    +(o.ht!=null?' → '+fe(o.ht)+' € HT (TVA '+fe(o.tva,1)+' %)':'')+'</div>';
+  if(o.source==='releve')h+='<div class="card">🤝 '+esc(siteNom(ftSite))+' achète ce produit à la société '+socNum(socDe((p.supply_by_boutique||{})[ftSite]))+' : son coût est le prix du relevé, en HT.<br>'+esc(o.note||'')
+    +(o.cout!=null?'<br>Coût : <b>'+fe(o.cout)+' € HT</b>':'')+'<div class="muted" style="margin-top:6px">À régler dans BackOffice → 🤝 Clients (remise par famille, prix « entre nous »).</div></div>';
+  else if(o.etat==='sanscompo')h+='<div class="banner warn">Pas encore de composition : à faire dans 🥐 Produits vendus.</div>';
+  else if(o.detail){h+='<table class="l"><tr><th>Composant</th><th style="text-align:right">Grammes</th><th style="text-align:right">Coût</th></tr>';
+    o.detail.lignes.forEach(l=>{h+='<tr><td>'+esc(l.nom)+'</td><td class="num">'+fq(l.g)+' g</td><td class="num">'+(l.eur!=null?fe(l.eur,3)+' €':'<span style="color:var(--orange)">?</span>')+'</td></tr>';});
+    h+='<tr><td><b>Coût matière</b></td><td></td><td class="num"><b>'+(o.etat==='incomplet'?'≥ ':'')+fe(o.cout,3)+' €</b></td></tr></table>';
+    if(o.detail.sansPrix.length)h+='<div class="banner warn" style="margin-top:8px">Prix d\'achat manquant : '+o.detail.sansPrix.map(esc).join(', ')+' → onglet 💶 Prix d\'achat ('+esc(socLbl(socDe(ftSite),true))+').</div>';}
+  if(o.etat==='ok'&&o.pct!=null)h+='<div class="card" style="margin-top:10px;font-size:16px">Marge : <b>'+fe(o.marge)+' € HT</b> par pièce · coût matière <b style="color:'+mgCouleur(o)+'">'+fe(o.pct,0)+' %</b> du prix HT</div>';
+  h+='<div class="bar" style="justify-content:flex-end;margin-top:10px">'+(o.source!=='releve'?'<button class="b sm" onclick="ftClose();pvOpen(\''+esc(pid)+'\')">✏️ Composition</button>':'')+'<button class="b" onclick="ftClose()">Fermer</button></div>';
+  ftOpen(h);
+}
+async function tvaSet(cat,v){
+  const t=num(v);if(t==null||t<0||t>30){toast('TVA entre 0 et 30 %');renderMg();return;}
+  const r=await supa.from('ft_tva').upsert({famille:cat,tva_pct:t},{onConflict:'famille'});
+  if(r.error){toast('Pas enregistré : '+(r.error.message||''));return;}
+  tvaF[cat]=t;toast('TVA '+catLbl(cat)+' : '+fq(t)+' %');renderMg();
+}
+function mgExcel(){
+  const out=[['Catégorie','Produit','Prix TTC','TVA %','Prix HT','Coût matière HT','Marge HT','Coût %','État']];
+  mgRows().sort((a,b)=>String(a.p.category).localeCompare(String(b.p.category))||norm(a.p.name).localeCompare(norm(b.p.name))).forEach(o=>{
+    const r2=x=>x==null?'':Math.round(x*100)/100;
+    out.push([catLbl(o.p.category).replace(/^\S+\s/,''),o.p.name,r2(o.ttc),o.tva,r2(o.ht),r2(o.cout),o.etat==='ok'?r2(o.marge):'',o.etat==='ok'&&o.pct!=null?Math.round(o.pct):'',
+      {ok:o.source==='releve'?'prix du relevé':'calculé',incomplet:'à compléter',sanscompo:'pas de composition',sanspv:'pas de prix de vente'}[o.etat]]);});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'Marges');
+  XLSX.writeFile(wb,'marges-'+(ftSite||'reference')+'-'+aujourdhui()+'.xlsx');
+}
+// coût dans la fiche recette (lignes à l'écran)
+function edCoutMaj(){
+  const el=document.getElementById('edCout');if(!el||!ed)return;
+  if(paManque){el.innerHTML='';return;}
+  const tmp=ed.l.map(l=>Object.assign({},l,{recette_id:ed.r.id}));
+  const r=FTC.recetteCout(coutCtx(ftSite,tmp,ed.r.id),Object.assign({},ed.r,{site:ed.r.site||null}));
+  const u=norm(ed.r.unite);
+  el.innerHTML='<label class="muted">💶 Coût matière · '+esc(socLbl(socDe(ftSite),true))+'</label><div><b>'+(r.sansPrix.length?'≥ ':'')+fe(r.total)+' € HT</b> la recette'
+    +(r.parKg!=null?' · '+fe(r.parKg)+' € / kg de pâte':'')+(+ed.r.rendement>0&&u.indexOf('piece')===0?' · '+fe(r.total/ +ed.r.rendement)+' € / pièce':'')
+    +(r.sansPrix.length?'<div class="muted" style="color:var(--orange)">Prix d\'achat manquant : '+r.sansPrix.map(esc).join(', ')+'</div>':'')+'</div>';
 }
 
 // ---------- Import / Export Excel ----------
