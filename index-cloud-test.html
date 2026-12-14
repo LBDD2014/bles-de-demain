@@ -2881,6 +2881,7 @@ body.mf-open{overflow:hidden}
 .mf-dest{min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid #e2d6bb;background:#fff;font-weight:600;font-size:13px;cursor:pointer}
 .mf-dest.on{background:var(--grey-dark);border-color:var(--grey-dark);color:#fff}
 .mf-warn{color:var(--red);font-size:12px;font-weight:700}
+.mf-veigne-grp{font-weight:700;color:var(--orange);font-size:13px;padding:8px 10px 2px}
 .mf-rappel{display:block;margin-top:3px;font-size:12px;background:#FFF6D8;border-radius:6px;padding:2px 6px;color:var(--brown);font-weight:500}
 .pn-print{float:right;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--gold);background:#fff;color:var(--grey-dark);font-weight:700;font-size:14px;cursor:pointer}
 .pn-sub{display:block;color:#6b6d78;font-size:14px;margin-bottom:10px}
@@ -3091,7 +3092,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.397';
+const APP_VERSION  = 'v20.398';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3415,7 +3416,7 @@ let productionSpecialNotesByProduct = {}; // v20.277 — { product_id: true } si
 // une rangée de boutons (⭐ Spéciales du jour, ✏️ Plaquettes, 🍕 Ardoise, 🎄 Noël à produire), un seul ouvert à la fois,
 // pastille rouge « à lire » sur un tiroir fermé qui contient une note / un texte libre / une plaquette. La grille arrive
 // tout de suite. Remplace l'ouverture automatique des Spéciales du jour (v20.277).
-let productionTiroir = '';   // '' | 'spe' | 'plq' | 'ard' | 'noel'
+let productionTiroir = '';   // '' | 'spe' | 'plq' | 'ard' | 'noel' | 'mar' (v20.398)
 // v20.8 — bloc Réassorts magasins (consultation, replié par défaut) pour Veigné Pâtissier
 let productionReassortsExpanded = false;
 // v20.9 — Matin Veigné depuis sales (besoin saisi par la vendeuse) pour Veigné Pâtissier
@@ -10934,7 +10935,7 @@ if (showSpe && productionSpecialOrders && productionSpecialOrders.length) {
 
 const tirSpe = html; html = _avantTiroirs;
 // v20.201 — Veigné fabrique les plaquettes, y compris pour des gâteaux produits ailleurs
-const tiroirs = [tirSpe, isVeignePat ? plaquettesBlockHtml() : '', ardoiseTiroirHtml(), feteTiroirHtml()].filter(Boolean);
+const tiroirs = [tirSpe, isVeignePat ? plaquettesBlockHtml() : '', ardoiseTiroirHtml(), feteTiroirHtml(), marcheVeigneTiroirHtml()].filter(Boolean);
 if (tiroirs.length) html += '<div class="prod-tiroirs">' + tiroirs.join('') + '</div>';
 
 // v20.262 — combien de lignes sont faites et parties
@@ -11606,13 +11607,51 @@ async function marcheRetoursBoutique(b, iso) {
   return out;
 }
 
+// v20.398 — Ce que Veigné fait pour les marchés (bûches, bûchettes, Mont-Blanc, cakes) : tiroir en lecture seule
+// à Veigné (« À produire ») pour ne pas oublier de les faire et de les envoyer, et au Local (Boulangers / Touriers) pour les charger.
+function marcheVeigneLignes() {
+  const out = [];
+  MARKET_IDS.forEach(function(mid) {
+    const m = marketUpcomingData[mid]; if (!m || !m._products) return;
+    Object.keys(m._products).forEach(function(pid) {
+      const q = m._products[pid]; if (!(q > 0)) return;
+      const p = (products || []).find(function(x) { return x.id === pid; });
+      if (!p || marcheFamille(p, pid) !== 'p') return;
+      const inf = (m._info && m._info[pid]) || {};
+      out.push({ mid: mid, date: m._date, n: p.name, q: q, note: inf.notes || '' });
+    });
+  });
+  return out.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.n.localeCompare(b.n, 'fr'); });
+}
+function marcheVeigneTiroirHtml() {
+  const ici = currentBoutique === 'veigne' || (currentBoutique === 'local' && (currentVue === 'prod_boul' || currentVue === 'prod_tour'));
+  if (!ici) return '';
+  const L = marcheVeigneLignes(); if (!L.length) return '';
+  const total = L.reduce(function(a, r) { return a + r.q; }, 0);
+  const ouvert = productionTiroir === 'mar';
+  const titre = currentBoutique === 'veigne' ? '🧺 <strong>Marchés</strong> — à faire et à envoyer' : '🧺 <strong>Marchés</strong> — vient de Veigné, à charger';
+  let h = '<div class="prod-specials-box prod-tiroir' + (ouvert ? ' open' : '') + '">'
+    + '<div class="prod-specials-header" onclick="toggleProductionTiroir(\'mar\')"><span>' + titre + ' · ' + formatQty(total) + ' pièce' + (total > 1 ? 's' : '') + '</span>'
+    + '<span class="prod-specials-toggle">' + (ouvert ? '▲' : '▼') + '</span></div>';
+  if (!ouvert) return h + '</div>';
+  h += '<div class="prod-specials-body">';
+  let cle = null;
+  L.forEach(function(r) {
+    const k = r.mid + r.date;
+    if (k !== cle) { cle = k; h += '<div class="mf-veigne-grp">' + escapeHtml(BOUTIQUE_NAMES[r.mid] || r.mid) + ' · ' + escapeHtml(formatMarketDayLabel(r.date)) + '</div>'; }
+    h += '<div class="produit-row" style="grid-template-columns:1fr 70px"><div class="produit-name">' + escapeHtml(r.n)
+      + (r.note ? '<span class="mf-red">' + escapeHtml(r.note) + '</span>' : '') + '</div><div class="traiteur-total"><strong>' + formatQty(r.q) + '</strong></div></div>';
+  });
+  return h + '</div></div>';
+}
+
 // --- La feuille ---
 let marcheFeuille = null;
 const MF_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
 function marcheFamille(p, pid) {
   if (!p) return /b[ûu]che/i.test(pid || '') ? 'p' : 'pains';
   if (p.category === 'pains') return 'pains';
-  if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc : Veigné
+  if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc|\bcake/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc, cakes : Veigné
   return 't';   // tout le reste du marché (viennoiserie, tartes, flans, cookies, focaccia…) : Local
 }
 async function openMarcheFeuille(mid, date) {

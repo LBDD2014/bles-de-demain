@@ -89,4 +89,33 @@ export const tests = [
       await page.close();
     }
   }
+,
+  {
+    name: 'v20.398 — Cakes / bûchettes du marché : tiroir « 🧺 Marchés » à Veigné (à faire et à envoyer) et au Local (à charger), rien à Tours',
+    fn: async (ctx) => {
+      const d = makeDB();
+      const base = d.products.find((p) => p.id === 'pat_eclair');
+      d.products.push(Object.assign({}, base, { id: 'cake_citron', name: 'Cake citron', category: 'gateaux_secs', marches: ['amboise'] }));
+      d.market_entries = [
+        me('amboise', AMB, 'cake_citron', { marche: 6, product_notes: 'bien emballés' }),
+        me('amboise', AMB, 'vt_trad', { marche: 60 }),
+      ];
+      const page = await preparePage(ctx, { db: d });
+      await gotoApp(page); await enterBoutique(page, 'veigne');
+      const voir = async (site, vue) => page.evaluate(async ({ site, vue }) => {
+        currentBoutique = site; currentReapproDate = '2026-07-22';
+        if (vue) currentVue = vue;
+        await loadMarketUpcoming('2026-07-22');
+        productionTiroir = 'mar';
+        return marcheVeigneTiroirHtml();
+      }, { site, vue });
+      const v = await voir('veigne', 'production');
+      assert(/à faire et à envoyer/.test(v) && /Cake citron/.test(v) && /bien emballés/.test(v) && !/Tradition/.test(v), 'Veigné : ' + v);
+      const l = await voir('local', 'prod_tour');
+      assert(/vient de Veigné, à charger/.test(l) && /Cake citron/.test(l), 'Local : ' + l);
+      assertEq(await voir('tours', 'production'), '', 'Tours : rien');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
+  }
 ];

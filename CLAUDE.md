@@ -324,6 +324,11 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
   tout le reste (viennoiserie, tartes rustiques = gourmandes, tartelettes, basques, flans, cookies, chouquettes) → **fait au Local**, choix de Phil),
   note du marché, consignes en rouge, puces BC / PTC / doré. **🖨 Imprimer A4** (portrait, colonne ✓ = « X ou rectifié » au chargement).
 - **Production du Local** : sous le nom, « 🧺 Amb. 60 : 6 BC · 40 PTC · 14 dorés · note » (`marcheRappelHtml`).
+- **v20.398 — ce que Veigné fait pour les marchés** (Phil, 14/12 : cake citron et cake marbré « doivent apparaître à Veigné et au Local en consultation,
+  pour pas qu'ils oublient et pour que Veigné puisse l'envoyer ») : **bûches, bûchettes, Mont-Blanc et cakes** (`marcheFamille`, nom « cake ») = fait à Veigné.
+  Tiroir **« 🧺 Marchés »** (`marcheVeigneTiroirHtml`, lecture seule, marchés des 3 prochains jours) : à Veigné (« À produire » : « à faire et à envoyer ») et
+  au Local (Prod. Boulangers / Touriers : « vient de Veigné, à charger »). « Cake chocolat » renommé « Cake marbré chocolat » ; les deux cakes cochés sur les marchés.
+  **Ajouter une case au marché** : ⚙️ Choisir les produits (Tableau marché, code maître) pour une fiche existante ; fiche nouvelle = BackOffice → Produits, cases « Marchés ». Test : spec 87.
 - **Une fiche par taille** (Phil) : créées le 14/12 « Intégral 600 g / 700 g / 800 g » et « Petit épeautre 1,5 kg » (gros, 1,5 kg cru), marchés seulement
   (aucune boutique), `data-backups/2026-12-14-fiches-marche-creees.json` ; **« Petit Épeautre » `vp_pep` = le petit (500 g cru)**. Figues = poids unique ;
   grand / petit pain d'épices = consigne (« grand = un cadre entier »).
