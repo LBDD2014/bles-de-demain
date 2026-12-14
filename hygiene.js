@@ -119,7 +119,9 @@ async function hyCharger(site) {
     hyTout(supa.from('hy_produits').select('*').eq('actif', true).order('ordre')),
     hyTout(supa.from('hy_ouverts').select('*').eq('site', site).is('clos_le', null).order('limite')),
   ]);
-  return { app: ap, rel: rel, taches: ta, faits: fa, prods: pr.filter(function (p) { return !p.site || p.site === site; }), ouv: ou };
+  let so = [];   // v20.385 — dernières mesures des sondes (sans la migration : aucune)
+  if (ap.some(function (a) { return a.sonde_boitier; })) { try { so = await hyTout(supa.from('hy_sondes').select('*').eq('site', site)); } catch (e) {} }
+  return { app: ap, rel: rel, taches: ta, faits: fa, prods: pr.filter(function (p) { return !p.site || p.site === site; }), ouv: ou, sondes: so };
 }
 // état d'un appareil aujourd'hui : relevé du créneau en cours, dernier relevé, hors norme sans réponse
 function hyEtatAppareil(a, rel, now) {
@@ -129,7 +131,18 @@ function hyEtatAppareil(a, rel, now) {
   const duJour = siens.filter(function (r) { return hyISO(new Date(r.pris_le)) === auj; });
   const creneau = duJour.find(function (r) { return hyCreneau(r.pris_le) === cr; }) || null;
   const sansReponse = duJour.find(function (r) { return r.hors_norme && !r.action; }) || null;
-  return { dernier: dernier, creneau: creneau, cr: cr, sansReponse: sansReponse, aNoter: !creneau && a.mode !== 'sonde' };
+  return { dernier: dernier, creneau: creneau, cr: cr, sansReponse: sansReponse, aNoter: !creneau && a.mode !== 'sonde' && !a.sonde_boitier };
+}
+// v20.385 — la sonde d'un appareil : { temp, hors, muette, txt } (muette = pas de mesure depuis 30 min)
+const HY_MUETTE_MIN = 30;
+function hySondeDe(a, sondes) {
+  if (!a.sonde_boitier) return null;
+  const x = (sondes || []).find(function (y) { return y.boitier === a.sonde_boitier && +y.capteur === +a.sonde_capteur; });
+  if (!x || !x.vu_le) return { muette: true, txt: '📡 sonde pas encore vue' };
+  const min = Math.round((Date.now() - new Date(x.vu_le)) / 6e4);
+  if (min > HY_MUETTE_MIN) return { muette: true, temp: x.temp, txt: '📡 muette depuis ' + hyHm(x.vu_le) + ' (' + hyJM(new Date(x.vu_le)) + ')' };
+  const h = x.temp != null && hyHors(a, +x.temp);
+  return { temp: x.temp, hors: h, txt: '📡 ' + (min <= 1 ? 'à l\'instant' : 'il y a ' + min + ' min') + (h ? ' · hors norme depuis ' + hyHm(x.hors_depuis || x.vu_le) : '') };
 }
 function hyEtatTache(t, faits, now) {
   const fait = faits.find(function (f) { return f.tache_id === t.id && f.periode === hyCle(t, now); }) || null;
@@ -192,16 +205,19 @@ function hyQui() { const p = hyPrenom(); if (!p) showToast('Choisis d\'abord ton
 
 function hyVueTemperatures(now) {
   if (!hy.app.length) return '<div class="hy-row"><div class="tx"><b>Aucun appareil réglé pour ce site.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
-  return '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Chaque appareil se note le matin (avant ' + HY_SOIR + 'h) et le soir. Ce que je dois noter maintenant est en orange.</p><div class="hy-grid">'
+  return '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Chaque appareil se note le matin (avant ' + HY_SOIR + 'h) et le soir. Ce que je dois noter maintenant est en orange.' + (hy.app.some(function (a) { return a.sonde_boitier; }) ? ' 📡 = mesuré tout seul par une sonde, rien à noter.' : '') + '</p><div class="hy-grid">'
     + hy.app.map(function (a) {
       const e = hyEtatAppareil(a, hy.rel, now), r = e.creneau || null;
-      const cls = e.sansReponse ? 'ko' : e.aNoter ? 'att' : r && r.hors_norme ? 'ko' : 'ok';
+      const so = hySondeDe(a, hy.sondes);
+      const cls = e.sansReponse || (so && (so.hors || so.muette)) ? 'ko' : e.aNoter ? 'att' : r && r.hors_norme && !so ? 'ko' : 'ok';
       let s = '<div class="hy-ap ' + cls + '"><div class="n">' + escapeHtml(a.nom) + '</div><div class="l">' + escapeHtml(hyLimites(a)) + '</div>';
-      s += '<div class="t">' + (e.aNoter ? 'À noter ce ' + e.cr : hyTemp(r.temp)) + '</div>';
-      s += '<div class="s">' + (r ? '✍️ ' + escapeHtml(r.par || '') + ' à ' + hyHm(r.pris_le) : e.dernier ? 'Dernier : ' + hyTemp(e.dernier.temp) + ' le ' + hyJM(new Date(e.dernier.pris_le)) + ' à ' + hyHm(e.dernier.pris_le) : 'Jamais noté') + '</div>';
+      if (so) s += '<div class="t">' + (so.muette ? '📡 —' : hyTemp(so.temp)) + '</div><div class="s" style="font-weight:700;color:' + (so.muette ? 'var(--red)' : so.hors ? 'var(--red)' : 'var(--green)') + '">' + escapeHtml(so.txt) + '</div>';
+      else s += '<div class="t">' + (e.aNoter ? 'À noter ce ' + e.cr : r ? hyTemp(r.temp) : '—') + '</div>';
+      if (!so) s += '<div class="s">' + (r ? '✍️ ' + escapeHtml(r.par || '') + ' à ' + hyHm(r.pris_le) : e.dernier ? 'Dernier : ' + hyTemp(e.dernier.temp) + ' le ' + hyJM(new Date(e.dernier.pris_le)) + ' à ' + hyHm(e.dernier.pris_le) : 'Jamais noté') + '</div>';
       if (e.sansReponse) s += '<div class="hy-act">Hors norme à ' + hyHm(e.sansReponse.pris_le) + '</div><button class="hy-btn p" onclick="hyOuvrirAction(\'' + e.sansReponse.id + '\')">Dire ce qu\'on a fait</button>';
       else if (r && r.hors_norme && r.action) s += '<div class="hy-act ok">✓ ' + escapeHtml(r.action) + ' · ' + escapeHtml(r.action_par || '') + '</div>';
-      s += '<button class="hy-btn' + (e.aNoter ? ' p' : '') + '" onclick="hyOuvrirReleve(\'' + escapeHtml(a.id) + '\')">✍️ ' + (e.aNoter ? 'Noter la température' : 'Noter à nouveau') + '</button></div>';
+      if (!a.sonde_boitier) s += '<button class="hy-btn' + (e.aNoter ? ' p' : '') + '" onclick="hyOuvrirReleve(\'' + escapeHtml(a.id) + '\')">✍️ ' + (e.aNoter ? 'Noter la température' : 'Noter à nouveau') + '</button>';
+      s += '</div>';
       return s;
     }).join('') + '</div>';
 }
@@ -374,7 +390,20 @@ async function hyAdminCharger() {
       .filter(function (b) { return b.recep_type; });
     if (bons.length) lb = await hyTout(supa.from('ach_lignes').select('*').in('document_id', bons.map(function (b) { return b.id; })));
   } catch (e) {}
-  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou, four: four, bons: bons, bl: lb };
+  // v20.385 — sondes connectées (sans la migration : rien)
+  let so = [], al = [], cfg = {};
+  try {
+    so = await hyTout(supa.from('hy_sondes').select('*'));
+    al = await hyTout(supa.from('hy_alertes').select('*').gte('debut', hyAdd(lun, -1).toISOString()).lt('debut', dim.toISOString()).order('debut'));
+    (await hyTout(supa.from('hy_config').select('*'))).forEach(function (x) { cfg[x.cle] = x.valeur; });
+  } catch (e) {}
+  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou, four: four, bons: bons, bl: lb, sondes: so, alertes: al, cfg: cfg };
+}
+function hyAppNom(D, id) { const a = (D.app || []).find(function (x) { return x.id === id; }); return a ? a.nom : 'Appareil ?'; }
+function hyAlerteTxt(x) {
+  const q = function (iso) { return hyJour(new Date(iso)) + ' ' + hyHm(iso); };
+  return (x.type === 'muette' ? 'Sonde muette (plus de mesure)' : 'Hors norme à ' + hyTemp(x.temp) + (x.temp_extreme != null && +x.temp_extreme !== +x.temp ? ', pire ' + hyTemp(x.temp_extreme) : ''))
+    + ' · du ' + q(x.debut) + (x.fin ? ' au ' + q(x.fin) : ', toujours en cours');
 }
 function hyFourNom(D, b) { const f = (D.four || []).find(function (x) { return x.id === b.fournisseur_id; }); return (f && f.nom) || b.fournisseur_nom || 'Fournisseur ?'; }
 function hyRecepTxt(D, b) {
@@ -456,6 +485,12 @@ function hyAdminRegistre() {
     const a = D.app.find(function (x) { return x.id === r.appareil_id; }) || { nom: '?' };
     return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(r.site)) + ' · ' + escapeHtml(a.nom) + ' à ' + hyTemp(r.temp) + ', ' + hyJour(new Date(r.pris_le)) + ' ' + hyHm(r.pris_le) + '</b><span>' + (r.action ? escapeHtml(r.action) + ' · ' + escapeHtml(r.action_par || '') : 'Pas de réponse') + '</span></div><span class="hy-tag ' + (r.action ? 'o' : 'r') + '">' + (r.action ? 'réglé' : 'sans réponse') + '</span></div>';
   }).join('') : '<div style="color:var(--grey-light)">Aucun.</div>';
+  const als = (D.alertes || []).filter(function (x) { return new Date(x.debut) >= lun; });
+  if (als.length || (D.sondes || []).length) {
+    h += '<div class="hy-grp">📡 Alertes des sondes (' + als.length + ')</div>';
+    h += als.length ? als.map(function (x) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(x.site)) + ' · ' + escapeHtml(hyAppNom(D, x.appareil_id)) + '</b><span>' + escapeHtml(hyAlerteTxt(x)) + '</span></div><span class="hy-tag ' + (x.fin ? 'o' : 'r') + '">' + (x.fin ? 'terminée' : 'en cours') + '</span></div>'; }).join('')
+      : '<div style="color:var(--grey-light)">Aucune cette semaine.</div>';
+  }
   const bons = D.bons || [];
   h += '<div class="hy-grp">📦 Réceptions contrôlées (frais / surgelé) · ' + bons.length + (bons.filter(function (b) { return b.recep_hors; }).length ? ', dont ' + bons.filter(function (b) { return b.recep_hors; }).length + ' hors norme' : '') + '</div>';
   h += bons.length ? bons.map(function (b) {
@@ -499,6 +534,9 @@ function hyAdminRegistreHtml() {
       });
       h += '</tbody></table>';
     }
+    const sa = (D.alertes || []).filter(function (x) { return x.site === s && new Date(x.debut) >= lun; });
+    if (sa.length) h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Alertes des sondes</h2><table><thead><tr><th>Appareil</th><th>Alerte</th></tr></thead><tbody>'
+      + sa.map(function (x) { return '<tr><td>' + escapeHtml(hyAppNom(D, x.appareil_id)) + '</td><td>' + escapeHtml(hyAlerteTxt(x)) + '</td></tr>'; }).join('') + '</tbody></table>';
     const rb = (D.bons || []).filter(function (b) { return b.site === s; });
     if (rb.length) {
       h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Contrôle à réception</h2><table><thead><tr><th>Jour</th><th>Fournisseur</th><th>Bon</th><th>Type</th><th>Temp.</th><th>Camion</th><th>Emballages</th><th>Lots / DLC</th><th>Par</th><th>Décision</th></tr></thead><tbody>'
@@ -554,6 +592,7 @@ function hyAdminReglages() {
       + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_produits\',\'' + id + '\')">Retirer</button></div>';
   }).join('');
   h += '<button class="hy-btn" onclick="hyAdminAjouterProduit()">+ Produit</button>';
+  h += hyAdminSondesHtml(D, s, apps);
   // v20.384 — fournisseurs dont la livraison se contrôle à réception (tous les sites)
   const four = (D.four || []).filter(function (f) { return f.actif !== false; });
   h += '<div class="hy-grp">📦 Contrôle à réception · fournisseurs (tous les sites)</div>';
@@ -564,6 +603,74 @@ function hyAdminReglages() {
       + [['', 'Pas de contrôle'], ['frais', 'Frais (+4 °C max)'], ['surgele', 'Surgelé (−18 °C)'], ['mixte', 'Les deux']].map(function (o) { return '<option value="' + o[0] + '"' + ((f.controle_froid || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
   }).join('') : '<div style="color:var(--grey-light)">Aucun fournisseur (ils se créent dans Fiches → 🧾 Factures).</div>';
   return h;
+}
+// ---------------------------------------------------------------- v20.385 — sondes connectées (Shelly)
+const HY_FN_SONDE = 'https://utavpdhphdztvrmzyeeo.supabase.co/functions/v1/sonde-releve';
+function hyAdminSondesHtml(D, s, apps) {
+  const cfg = D.cfg || {}, cle = cfg['sonde_cle_' + s];
+  let h = '<div class="hy-grp">📡 Sondes connectées · ' + escapeHtml(hySiteNom(s)) + '</div>';
+  if (!cle) return h + '<div style="color:var(--grey-light)">Pas encore installé (migration v20.385 à lancer).</div>';
+  h += '<p style="margin:0 0 8px;color:var(--grey-light);font-size:14px">Chaque boîtier Shelly envoie ses sondes toutes les 5 minutes. 1) Brancher le boîtier et le relier au Wi-Fi (appli Shelly). 2) Dans la page du boîtier → Scripts → nouveau script : coller le programme, enregistrer, démarrer, cocher « au démarrage ». 3) Les sondes apparaissent ci-dessous : choisir l\'appareil de chacune. Un appareil relié n\'est plus noté à la main.</p>'
+    + '<button class="hy-btn p" onclick="hyAdminCopierProgramme(\'' + s + '\')">📋 Copier le programme du boîtier (' + escapeHtml(hySiteNom(s)) + ')</button>';
+  const so = (D.sondes || []).filter(function (x) { return x.site === s; }).sort(function (a, b) { return (a.boitier + a.capteur).localeCompare(b.boitier + b.capteur); });
+  h += so.length ? so.map(function (x) {
+    const lie = apps.find(function (a) { return a.sonde_boitier === x.boitier && +a.sonde_capteur === +x.capteur; });
+    const min = x.vu_le ? Math.round((Date.now() - new Date(x.vu_le)) / 6e4) : null;
+    return '<div class="hy-row"><div class="tx"><b>' + hyTemp(x.temp) + ' · sonde ' + x.capteur + '</b><span>boîtier ' + escapeHtml(x.boitier) + ' · ' + (min == null ? 'jamais vue' : min > HY_MUETTE_MIN ? '<b style="color:var(--red)">muette depuis ' + hyHm(x.vu_le) + '</b>' : 'vue il y a ' + min + ' min') + '</span></div>'
+      + '<select class="hy-in" onchange="hyAdminLierSonde(\'' + escapeHtml(x.boitier) + '\',' + (+x.capteur) + ',this.value)"><option value="">— pas reliée —</option>'
+      + apps.map(function (a) { return '<option value="' + escapeHtml(a.id) + '"' + (lie && lie.id === a.id ? ' selected' : '') + '>' + escapeHtml(a.nom) + (a.sonde_boitier && !(lie && lie.id === a.id) ? ' (a déjà une sonde)' : '') + '</option>'; }).join('') + '</select></div>';
+  }).join('') : '<div style="color:var(--grey-light);margin-top:6px">Aucune sonde vue pour ce site. Elles apparaissent 5 minutes après le démarrage du programme.</div>';
+  // alertes sur le téléphone (une fois pour tous les sites)
+  h += '<div class="hy-grp">🔔 Alertes sur le téléphone (tous les sites)</div><p style="margin:0 0 8px;color:var(--grey-light);font-size:14px">Installer l\'appli gratuite <b>ntfy</b> (App Store / Play Store) → « + » → s\'abonner au sujet ci-dessous (serveur ntfy.sh). Toutes les personnes abonnées reçoivent les alertes : hors norme plus de '
+    + escapeHtml(cfg.alerte_delai_min || '30') + ' min, sonde muette (coupure de courant ou d\'internet), retour à la normale. Ne donnez le sujet qu\'aux responsables.</p>'
+    + '<div class="hy-row"><div class="tx"><b style="font-family:monospace;font-size:16px;user-select:all">' + escapeHtml(cfg.ntfy_topic || '') + '</b><span>sujet ntfy</span></div><button class="hy-btn" onclick="hyAdminCopier(hyA.data.cfg.ntfy_topic)">📋 Copier</button><button class="hy-btn p" onclick="hyAdminEssaiNtfy()">🔔 Alerte d\'essai</button></div>'
+    + '<div class="hy-row"><label style="font-size:14px">Alerter après <input class="hy-in" style="width:60px" inputmode="numeric" value="' + escapeHtml(cfg.alerte_delai_min || '30') + '" onchange="hyAdminCfg(\'alerte_delai_min\',this.value)"> min hors norme</label>'
+    + '<label style="font-size:14px">Sonde muette après <input class="hy-in" style="width:60px" inputmode="numeric" value="' + escapeHtml(cfg.muette_delai_min || '30') + '" onchange="hyAdminCfg(\'muette_delai_min\',this.value)"> min</label></div>';
+  return h;
+}
+function hySondeProgramme(site, cle) {   // programme Shelly (scripts des boîtiers Gen2 et plus, sondes DS18B20 du module Add-on : 100 à 104)
+  return '// Les Blés de Demain · ' + hySiteNom(site) + ' · envoie les sondes toutes les 5 minutes (v20.385)\n'
+    + 'let URL = "' + HY_FN_SONDE + '";\nlet SITE = "' + site + '";\nlet CLE = "' + cle + '";\n'
+    + 'function envoyer() {\n  let m = [];\n  for (let id = 100; id <= 104; id++) {\n    let s = Shelly.getComponentStatus("temperature", id);\n'
+    + '    if (s && typeof s.tC === "number") m.push({ id: id, t: s.tC });\n  }\n  if (m.length === 0) return;\n'
+    + '  let corps = JSON.stringify({ site: SITE, cle: CLE, boitier: Shelly.getDeviceInfo().id, mesures: m });\n'
+    + '  Shelly.call("HTTP.POST", { url: URL, body: corps, content_type: "application/json", timeout: 20 }, function (r, err) {});\n}\n'
+    + 'Timer.set(300000, true, envoyer);\nenvoyer();\n';
+}
+function hyAdminCopier(txt) {
+  try { navigator.clipboard.writeText(txt).then(function () { showToast('Copié'); }, function () { prompt('Copier :', txt); }); } catch (e) { prompt('Copier :', txt); }
+}
+function hyAdminCopierProgramme(site) {
+  const cle = (hyA.data.cfg || {})['sonde_cle_' + site]; if (!cle) return;
+  hyAdminCopier(hySondeProgramme(site, cle));
+}
+async function hyAdminLierSonde(boitier, capteur, appId) {
+  try {
+    const avant = hyA.data.app.filter(function (a) { return a.sonde_boitier === boitier && +a.sonde_capteur === +capteur && a.id !== appId; });
+    for (let i = 0; i < avant.length; i++) {
+      const r = await supa.from('hy_appareils').update({ sonde_boitier: null, sonde_capteur: null }).eq('id', avant[i].id); if (r.error) throw r.error;
+      avant[i].sonde_boitier = null; avant[i].sonde_capteur = null;
+    }
+    if (appId) {
+      const r = await supa.from('hy_appareils').update({ sonde_boitier: boitier, sonde_capteur: +capteur }).eq('id', appId); if (r.error) throw r.error;
+      const a = hyA.data.app.find(function (x) { return x.id === appId; }); if (a) { a.sonde_boitier = boitier; a.sonde_capteur = +capteur; }
+    }
+    showToast(appId ? 'Sonde reliée : plus de relevé à la main pour cet appareil' : 'Sonde déliée');
+    renderHygieneAdmin();
+  } catch (e) { showToast('Pas enregistré : ' + hyErr(e), 'error'); }
+}
+async function hyAdminCfg(cle, v) {
+  const n = Math.max(5, Math.min(240, parseInt(v, 10) || 30));
+  const r = await supa.from('hy_config').update({ valeur: String(n), maj_le: new Date().toISOString() }).eq('cle', cle);
+  if (r.error) { showToast('Pas enregistré : ' + hyErr(r.error), 'error'); return; }
+  hyA.data.cfg[cle] = String(n); showToast('Enregistré : ' + n + ' min');
+}
+async function hyAdminEssaiNtfy() {
+  const t = (hyA.data.cfg || {}).ntfy_topic; if (!t) return;
+  try {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: t, title: 'Les Blés de Demain · alerte d\'essai', message: 'Si vous lisez ceci, les alertes des sondes arriveront sur ce téléphone.', priority: 4, tags: ['white_check_mark'] }) });
+    showToast(r.ok ? 'Alerte d\'essai envoyée : regardez le téléphone' : 'Envoi refusé (' + r.status + ')', r.ok ? '' : 'error');
+  } catch (e) { showToast('Envoi impossible : ' + (e.message || e), 'error'); }
 }
 async function hyAdminFroid(id, v) {
   const r = await supa.from('ach_fournisseurs').update({ controle_froid: v || null }).eq('id', id);

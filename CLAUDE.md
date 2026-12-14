@@ -934,6 +934,19 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
   (schéma + texte : lot et DLC reportés sur l'article). Registre BackOffice : « 📦 Réceptions contrôlées », détail du jour, tableau sur la feuille A4.
   Sans la migration : le pointage passe, la température n'est pas gardée (message). Fonctions `blRecepInit`, `blRecepHtml`, `blRecepControle`,
   `blLotHtml`, `hyAdminFroid`. Test : spec 80.
+- **Étape 3 — v20.385 (14/12/2026, `migration-v20.385-sondes.sql` + fonction serveur `sonde-releve`)** : sondes connectées. Phil : « les acheter
+  une seule fois et qu'elles soient en temps réel sur mon téléphone lorsqu'il n'y a personne au labo » ; choix : **Shelly filaires** (boîtier
+  Shelly Plus Uni ou Plus 1 + Add-on, jusqu'à 5 sondes DS18B20 à fil, secteur + Wi-Fi, pas d'abonnement), **alertes par l'appli ntfy** (gratuite,
+  sujet secret `hy_config.ntfy_topic`), **un appareil sondé n'est plus noté à la main**, essai à **St-Avertin**. Chaque boîtier fait tourner un
+  programme (script Shelly généré par BackOffice → 🧼 Hygiène → Réglages, `hySondeProgramme`, clé du site `hy_config.sonde_cle_<site>`) qui
+  envoie ses sondes (composants `temperature:100` à `104`) toutes les 5 min à `sonde-releve` (Verify JWT OFF) → `hy_sondes` (dernière mesure,
+  `hors_depuis`), relevé « 📡 sonde » au registre `hy_releves` le matin (dès 7h) et le soir (dès 18h, heure de Paris). **Veille** pg_cron
+  `lbdd-sondes-veille` toutes les 5 min (`hy_veille()` → pg_net → fonction, secret `veille_secret`) : hors norme depuis plus de
+  `alerte_delai_min` (30) → alerte ntfy priorité max + `hy_alertes` ; **sonde muette** depuis `muette_delai_min` (30, coupure de courant /
+  internet) → une notification par site ; retour à la normale → notification. Relier une sonde = `hy_appareils.sonde_boitier / sonde_capteur`
+  (`hyAdminLierSonde`, une sonde = un appareil). Onglet boutique : carte « 📡 il y a N min », rouge si hors norme ou muette, pas de bouton noter,
+  hors pastille. Registre : « 📡 Alertes des sondes », feuille A4. « 🔔 Alerte d'essai » (navigateur → ntfy.sh). Tests : spec 81 ; logique de la
+  fonction vérifiée sous Node avec une fausse base (pas de Deno sur le Mac).
 
 ## Workflow déploiement
 
