@@ -1,6 +1,12 @@
 {
   "date": "2026-12-14",
   "raison": "v20.397 feuille de marché : une fiche par taille (Phil). Petit Épeautre vp_pep = le petit (500 g cru).",
-  "fiches_creees": ["integral_600g_marche", "integral_700g_marche", "integral_800g_marche", "petit_epeautre_1_5kg_marche"],
-  "retour_arriere": "update products set actif = false where id in ('integral_600g_marche','integral_700g_marche','integral_800g_marche','petit_epeautre_1_5kg_marche');"
+  "fiches_creees": [
+    "integral_600g_marche",
+    "integral_700g_marche",
+    "integral_800g_marche",
+    "petit_epeautre_1_5kg_marche",
+    "integral_1kg_marche"
+  ],
+  "retour_arriere": "update products set actif = false where id in ('integral_600g_marche','integral_700g_marche','integral_800g_marche','petit_epeautre_1_5kg_marche','integral_1kg_marche');"
 }
