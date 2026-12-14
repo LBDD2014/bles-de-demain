@@ -1,7 +1,13 @@
 {
   "date": "2026-12-14",
   "raison": "Feuille Excel « Quantités MARCHE BEAUJARDIN 19/12/2026 » reprise dans l'app (photos de Phil + ses explications). updated_by = 'claude-excel'.",
-  "fiches_creees": ["tarte_fine_tomate_marche", "tarte_fine_courgettes_marche", "focaccia_marche"],
-  "produits_coches_marches": "46 fiches passées à marches = {amboise, beaujardin} (vp_noi, vp_fig, vp_sci, brioches, viennoiserie, tartelettes, tartes, basques, flans, cookies, chouquette, kouign, bûches et bûchettes…)",
-  "retour_arriere": "delete from market_entries where market_id='beaujardin' and service_date='2026-12-19' and updated_by='claude-excel'; delete from market_day_notes where market_id='beaujardin' and service_date='2026-12-19' and updated_by='claude-excel'; update products set actif=false where id in ('tarte_fine_tomate_marche','tarte_fine_courgettes_marche','focaccia_marche');"
+  "fiches_creees": [
+    "tarte_fine_tomate_marche",
+    "tarte_fine_courgettes_marche",
+    "focaccia_marche",
+    "pain_comte_noix_marche",
+    "mont_blanc_marche"
+  ],
+  "produits_coches_marches": "46 fiches passées à marches = {amboise, beaujardin} (vp_noi, vp_fig, vp_sci, brioches, viennoiserie, tartelettes, tartes, basques, flans, cookies, chouquette, kouign, bûches et bûchettes…) ; + vp_moi (Pain du Mois)",
+  "retour_arriere": "delete from market_entries where market_id='beaujardin' and service_date='2026-12-19' and updated_by='claude-excel'; delete from market_day_notes where market_id='beaujardin' and service_date='2026-12-19' and updated_by='claude-excel'; update products set actif=false where id in ('tarte_fine_tomate_marche','tarte_fine_courgettes_marche','focaccia_marche','pain_comte_noix_marche','mont_blanc_marche');"
 }

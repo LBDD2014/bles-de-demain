@@ -333,7 +333,7 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
   épeautre) en bacs** (BC / PTC en baguettes → laissés en note), brioches Gabriel / Cannelle 1 cadre = 24 boules, cannelés 1 plaque = ½ caisse,
   **viennoiserie en plaques → pièces** (pain au chocolat × 12, croissant × 12, pain aux raisins × 8, amandes 1 = 6 + 6), chaussons a+b = cassonade + rayés,
   cookies choco + caramel noisette, flans = 4 pers. au marché, focaccia = 4 sortes, tartes gourmandes = Tarte rustique. Fiches créées : Tarte fine tomate,
-  Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes) ; 46 fiches cochées sur les deux marchés. Hors fiche : pain comté noix, Mont-Blanc.
+  Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes), Pain comté noix, Mont-Blanc (pâtisserie → Veigné) ; 47 fiches cochées sur les deux marchés (Pain du Mois `vp_moi` compris).
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge
