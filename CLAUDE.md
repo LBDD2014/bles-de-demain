@@ -344,7 +344,7 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
 - Sans la migration : tout s'affiche, mais pas de BC / PTC ni de retour (bandeau orange). Test : spec 87.
 - **Premier marché repris de l'Excel (14/12, données)** : Beaujardin du 19/12 saisi d'après les photos + explications de Phil (69 lignes, `updated_by`
   `claude-excel`, sauvegarde `data-backups/2026-12-14-marche-beaujardin-19-12-saisi.json`). Lecture des feuilles de Phil : **baguettes (Tradition, graines,
-  épeautre) en bacs** (BC / PTC en baguettes → laissés en note), brioches Gabriel / Cannelle 1 cadre = 24 boules, cannelés 1 plaque = ½ caisse,
+  épeautre) en bacs** sur l'Excel → **saisies en baguettes dans l'app, 20 par bac** (Phil, 14/12 : « en baguettes » ; la colonne Matin SA du Local compte en baguettes), BC / PTC dans les boutons, brioches Gabriel / Cannelle 1 cadre = 24 boules, cannelés 1 plaque = ½ caisse,
   **viennoiserie en plaques → pièces** (pain au chocolat × 12, croissant × 12, pain aux raisins × 8, amandes 1 = 6 + 6), chaussons a+b = cassonade + rayés,
   cookies choco + caramel noisette, flans = 4 pers. au marché, focaccia = 4 sortes, tartes gourmandes = Tarte rustique. Fiches créées : Tarte fine tomate,
   Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes), Pain comté noix, Mont-Blanc (pâtisserie → Veigné) ; 47 fiches cochées sur les deux marchés (Pain du Mois `vp_moi` compris).
