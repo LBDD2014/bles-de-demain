@@ -2873,7 +2873,11 @@ body.mf-open{overflow:hidden}
 .mf-t td:first-child{min-width:150px}
 .mf-sub{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;background:#FBF7EF;border:1px dashed var(--gold-light);border-radius:10px;padding:7px 10px;margin:2px 8px 6px}
 .mf-cu,.mf-ret{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.mf-cu-l{font-size:12px;font-weight:700;color:var(--brown-mid);min-width:62px}
+.mf-cu-l{font-size:12px;font-weight:700;color:var(--brown-mid)}
+.mf-sub-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mf-sub-btn{min-height:34px;padding:0 12px;border-radius:17px;border:1.5px solid #e2d6bb;background:#fff;font-weight:600;font-size:13px;cursor:pointer;color:var(--brown)}
+.mf-sub-res{font-size:12.5px;color:var(--brown);font-weight:600}
+.mf-sub:not(.open){background:transparent;border:none;padding:0 10px;margin:0 8px 6px}
 .mf-st{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2d6bb;border-radius:18px;padding:2px 4px}
 .mf-st button{width:34px;height:34px;border-radius:17px;border:1.5px solid #e2d6bb;background:#fff;font-size:18px;font-weight:700;cursor:pointer;color:var(--brown)}
 .mf-st b{min-width:22px;text-align:center}
@@ -3092,7 +3096,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.398';
+const APP_VERSION  = 'v20.399';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -11514,15 +11518,33 @@ function marcheCuissonTxt(cu, qty) { return marcheCuissonParts(cu, qty).map(func
 function marcheNum(v) { return v === '' || v == null ? 0 : (parseQty(v) || 0); }
 
 // Tableau marché : sous-ligne cuisson (pains) + retour
+// v20.399 — repliée : un bouton « 🔥 Cuisson · ↩️ Retour » + le résumé ; ouverte = une ligne par case avec « Sur les 15 du marché ».
+const marcheSousOuvert = {};
+function marcheSousToggle(pid) { marcheSousOuvert[pid] = !marcheSousOuvert[pid]; renderMarket(); }
 function marcheSousLigneHtml(r) {
   if (!marcheV397) return '';
   const p = r.p, pid = p.id, m = marketEntriesData[pid] || {};
   const tot = (r.marcheVal || 0) + (r.commandeVal || 0) + (r.commandeTranVal || 0);
   const ret = marcheNum(m.retour);
   if (!tot && !ret) return '';
-  let h = '<div class="mf-sub" data-pid="' + pid + '">';
-  if (p.category === 'pains') {
-    [MARCHE_CHAMPS[2], MARCHE_CHAMPS[0], MARCHE_CHAMPS[1]].forEach(function(f) {   // ordre de la grille : Marché, Cmd, Cmd 🔪
+  const pain = p.category === 'pains';
+  const LIB = { marche: 'du marché', commande: 'de la commande', commande_tranchee: 'de la commande 🔪 tranchée' };
+  const destLib = function(d) { return (MARCHE_DEST.find(function(x) { return x[0] === d; }) || [0, d])[1]; };
+  // Résumé (replié)
+  const res = [];
+  if (pain) ['marche', 'commande', 'commande_tranchee'].forEach(function(k) {
+    const t = marcheCuissonTxt(((m.cuisson || {})[k]), marcheNum(m[k]));
+    if (t) res.push((k === 'marche' ? '' : (k === 'commande' ? 'cmd : ' : 'cmd 🔪 : ')) + t);
+  });
+  if (ret) res.push('↩️ ' + formatQty(ret) + (m.retour_dest ? ' → ' + destLib(m.retour_dest) : ' → où ?'));
+  const ouvert = !!marcheSousOuvert[pid];
+  let h = '<div class="mf-sub' + (ouvert ? ' open' : '') + '" data-pid="' + pid + '">'
+    + '<div class="mf-sub-head"><button type="button" class="mf-sub-btn" onclick="marcheSousToggle(\'' + pid + '\')">' + (ouvert ? '▲ Fermer' : (pain ? '🔥 Cuisson · ↩️ Retour' : '↩️ Retour')) + '</button>'
+    + (res.length ? '<span class="mf-sub-res">' + escapeHtml(res.join(' · ')) + '</span>' : '')
+    + (ret && !m.retour_dest ? '<span class="mf-warn">où va le retour ?</span>' : '') + '</div>';
+  if (!ouvert) return h + '</div>';
+  if (pain) {
+    MARCHE_CHAMPS.slice().sort(function(a, b) { return a[0] === 'marche' ? -1 : b[0] === 'marche' ? 1 : 0; }).forEach(function(f) {
       const q = marcheNum(m[f[0]]); if (!q) return;
       const cu = ((m.cuisson || {})[f[0]]) || {};
       const st = function(k, lbl) {
@@ -11531,15 +11553,15 @@ function marcheSousLigneHtml(r) {
           + '<button type="button" onclick="marcheCuisson(\'' + pid + '\',\'' + f[0] + '\',\'' + k + '\',1)">+</button></span>';
       };
       const reste = q - (+cu.bc || 0) - (+cu.ptc || 0);
-      h += '<div class="mf-cu"><span class="mf-cu-l">' + f[1] + ' ' + formatQty(q) + '</span>' + st('bc', 'BC') + st('ptc', 'PTC')
-        + (reste > 0 && (cu.bc || cu.ptc) ? '<span class="mf-chip dore">' + formatQty(reste) + ' doré' + (reste > 1 ? 's' : '') + '</span>' : '') + '</div>';
+      h += '<div class="mf-cu"><span class="mf-cu-l">Sur les ' + formatQty(q) + ' ' + LIB[f[0]] + ' :</span>' + st('bc', 'BC') + st('ptc', 'PTC')
+        + '<span class="mf-chip dore">' + formatQty(Math.max(0, reste)) + ' doré' + (reste > 1 ? 's' : '') + '</span></div>';
     });
   }
   const dests = MARCHE_DEST.filter(function(d) { return d[0] !== 'beaujardin' || currentMarketId === 'amboise'; });
-  h += '<div class="mf-ret"><span class="mf-cu-l">↩️ Retour</span>'
+  h += '<div class="mf-ret"><span class="mf-cu-l">↩️ Revenu du marché :</span>'
     + '<input type="text" inputmode="decimal" class="market-input mf-ret-in' + (ret ? ' has-retour' : '') + '" data-pid="' + pid + '" data-field="retour" value="' + escapeHtml(m.retour || '') + '" placeholder="-" oninput="handleMarketInput(this)" onfocus="this.select()">'
-    + '<span class="mf-cu-l">→</span>' + dests.map(function(d) { return '<button type="button" class="mf-dest' + (m.retour_dest === d[0] ? ' on' : '') + '" onclick="marcheRetourDest(\'' + pid + '\',\'' + d[0] + '\')">' + d[1] + '</button>'; }).join('')
-    + (ret && !m.retour_dest ? '<span class="mf-warn">où va le retour ?</span>' : '') + '</div>';
+    + '<span class="mf-cu-l">part à</span>' + dests.map(function(d) { return '<button type="button" class="mf-dest' + (m.retour_dest === d[0] ? ' on' : '') + '" onclick="marcheRetourDest(\'' + pid + '\',\'' + d[0] + '\')">' + d[1] + '</button>'; }).join('')
+    + '</div>';
   return h + '</div>';
 }
 function marcheCuisson(pid, field, k, delta) {

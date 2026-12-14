@@ -23,6 +23,11 @@ export const tests = [
       await page.waitForTimeout(400);
       await page.evaluate(async () => { currentMarketDate = '2026-07-24'; await loadMarketEntries('amboise', currentMarketDate); renderMarket(); });
       await page.waitForSelector('.mf-sub[data-pid="vt_trad"]');
+      const ferme = await page.evaluate(() => document.querySelector('.mf-sub[data-pid="vt_trad"]').innerText);
+      assert(/Cuisson/.test(ferme) && !/Sur les/.test(ferme), 'replié par défaut : ' + ferme);
+      await page.evaluate(() => marcheSousToggle('vt_trad'));
+      const ouvert = await page.evaluate(() => document.querySelector('.mf-sub[data-pid="vt_trad"]').innerText);
+      assert(/Sur les 60 du marché/.test(ouvert) && /Sur les 4 de la commande/.test(ouvert), 'libellés : ' + ouvert);
       await page.evaluate(() => { for (let i = 0; i < 6; i++) marcheCuisson('vt_trad', 'marche', 'bc', 1); for (let i = 0; i < 80; i++) marcheCuisson('vt_trad', 'marche', 'ptc', 1); marcheCuisson('vt_trad', 'commande', 'bc', 1); });
       const dests = await page.evaluate(() => [...document.querySelectorAll('.mf-sub[data-pid="vt_trad"] .mf-dest')].map((b) => b.textContent));
       assertEq(dests, ['Veigné', 'St-Avertin', 'Beaujardin'], 'Amboise : trois destinations');
