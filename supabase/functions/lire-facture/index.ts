@@ -54,7 +54,8 @@ const SCHEMA = {
           tva_pct: nb,
           ingredient_id: str,
           contenance: nb,
-          contenance_unite: { type: ["string", "null"], enum: ["kg", "g", "L", "cl", "pièce", null] },
+          // 14/12 : « type: [string, null] + enum » est refusé par l'API (toute lecture échouait) → anyOf
+          contenance_unite: { anyOf: [{ type: "string", enum: ["kg", "g", "L", "cl", "pièce"] }, { type: "null" }] },
           ignore: { type: "boolean" },
           confiance: { type: "string", enum: ["haute", "moyenne", "basse"] },
           lot: str,
