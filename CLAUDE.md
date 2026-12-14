@@ -328,6 +328,12 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
   (aucune boutique), `data-backups/2026-12-14-fiches-marche-creees.json` ; **« Petit Épeautre » `vp_pep` = le petit (500 g cru)**. Figues = poids unique ;
   grand / petit pain d'épices = consigne (« grand = un cadre entier »).
 - Sans la migration : tout s'affiche, mais pas de BC / PTC ni de retour (bandeau orange). Test : spec 87.
+- **Premier marché repris de l'Excel (14/12, données)** : Beaujardin du 19/12 saisi d'après les photos + explications de Phil (69 lignes, `updated_by`
+  `claude-excel`, sauvegarde `data-backups/2026-12-14-marche-beaujardin-19-12-saisi.json`). Lecture des feuilles de Phil : **baguettes (Tradition, graines,
+  épeautre) en bacs** (BC / PTC en baguettes → laissés en note), brioches Gabriel / Cannelle 1 cadre = 24 boules, cannelés 1 plaque = ½ caisse,
+  **viennoiserie en plaques → pièces** (pain au chocolat × 12, croissant × 12, pain aux raisins × 8, amandes 1 = 6 + 6), chaussons a+b = cassonade + rayés,
+  cookies choco + caramel noisette, flans = 4 pers. au marché, focaccia = 4 sortes, tartes gourmandes = Tarte rustique. Fiches créées : Tarte fine tomate,
+  Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes) ; 46 fiches cochées sur les deux marchés. Hors fiche : pain comté noix, Mont-Blanc.
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge
