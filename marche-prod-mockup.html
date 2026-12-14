@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Feuille de marché façon Prod Noël</title>
+<style>
+:root{--gold:#CEAB52;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--cream:#FAF6EE;--red:#B83232;--blue:#2C5F8A;--green:#4A7C59;--orange:#D4701A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--grey-dark)}
+.wrap{max-width:900px;margin:0 auto;padding:18px 14px 60px}
+.note{background:#fff;border-left:4px solid var(--gold);border-radius:10px;padding:10px 14px;margin:0 0 18px;font-size:14px;line-height:1.45}
+.note b{color:var(--gold-dark)}
+h1{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;font-size:26px}
+h2.sec{font-family:'Playfair Display',Georgia,serif;font-size:19px;margin:34px 0 10px;padding-top:14px;border-top:2px dashed #e2d6bb}
+.sub{color:#6b6d78;font-size:13px;margin:0 0 10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.tabs button{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #e2d6bb;background:#fff;color:var(--grey-dark);font-weight:600;font-size:15px}
+.tabs button.on{background:var(--grey-dark);border-color:var(--grey-dark);color:#fff}
+.print{float:right;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--gold);background:#fff;font-weight:700;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.kpi{background:#fff;border:1px solid #eee3cc;border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font-family:Georgia,serif;font-size:22px}.kpi span{font-size:12px;color:#6b6d78}
+.tbl{background:#fff;border:1px solid #eee3cc;border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 9px;border-bottom:1px solid #eee3cc;text-align:right;vertical-align:top}
+th{font-size:12px;color:#6b6d78;background:#fffaeb}
+td:first-child,th:first-child{text-align:left}
+.grp td{font-weight:700;font-size:13px;text-align:left}
+.grp.l td{background:#fbe7ad;color:#7a5a00}.grp.v td{background:#e6dcf5;color:#4b2f8f}
+.tot{font-weight:800;font-size:18px;background:#fffaeb}
+.na{color:#b5b7bf;font-size:13px}
+.cs{display:block;margin-top:3px;font-size:12.5px;color:var(--red);font-weight:600;text-align:left}
+.chip{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:700;margin:2px 3px 0 0}
+.bc{background:#5b3a1e;color:#fff}.ptc{background:#f3dfb0;color:#6b4226}.dore{background:#E8D5A3;color:#5a4410}
+.size{background:#E4ECF4;color:var(--blue)}
+.ret{color:var(--red);font-weight:700}
+.moins{display:block;font-size:11px;color:var(--green);font-weight:700}
+.legend{font-size:12.5px;color:#474950;margin:8px 2px;line-height:1.7}
+.flag{font-size:11px;background:#fde3e3;color:var(--red);border-radius:6px;padding:0 5px;margin-left:4px;font-weight:700}
+.prodrow{display:grid;grid-template-columns:1.6fr .6fr .6fr .6fr .6fr;gap:6px;align-items:start;background:#fff;border:1px solid #eee3cc;border-radius:10px;padding:10px;margin:6px 0;font-size:15px}
+.prodrow .h{font-size:12px;color:#6b6d78}
+.mkt{display:block;margin-top:4px;font-size:12.5px;background:#FFF6D8;border-radius:6px;padding:3px 6px}
+.q{margin:26px 0 0;background:#fff;border-radius:12px;padding:14px 18px;border:1px solid #eee3cc}
+.q li{margin:6px 0;line-height:1.45}
+.sheet{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:18px 20px;border-radius:4px;font-family:Georgia,serif}
+.sheet table{font-size:12.5px}.sheet th,.sheet td{border:1px solid #d9cfb8;padding:3px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="note"><b>Maquette — rien n'est codé.</b> Chiffres d'exemple repris de tes feuilles Amboise 11/12 et Beaujardin 19/12.
+Idée : la même mise en page que 🎄 Prod Noël, pour chaque marché, alimentée par le <b>Tableau marché</b> (ce que vous tapez déjà).
+Elle remplace la feuille Excel imprimée, et les ateliers voient les mêmes consignes en production.</div>
+
+<!-- ========== ÉCRAN 1 : feuille du marché ========== -->
+<button class="print">🖨 Imprimer A4</button>
+<h1>🧺 Feuille de marché</h1>
+<p class="sub">Total = marché + commandes + commandes 🔪 tranchées. Les consignes (cuisson, poids, tranches) restent en rouge sous le chiffre, comme sur ta feuille.</p>
+<div class="tabs"><button class="on">Ven. 11/12 · Amboise</button><button>Sam. 12/12 · Beaujardin</button><button>Ven. 18/12 · Amboise</button><button>Sam. 19/12 · Beaujardin</button></div>
+<div class="tabs"><button class="on">🥖 Pains</button><button>🥐 Touriers</button><button>🍰 Pâtisserie</button></div>
+<div class="kpis"><div class="kpi"><b>11</b><span>commandes</span></div><div class="kpi"><b>3</b><span>commandes 🔪 tranchées</span></div><div class="kpi"><b>212</b><span>marché</span></div><div class="kpi"><b>226</b><span>total à charger</span></div></div>
+<div class="tbl"><table>
+<thead><tr><th>Pain</th><th>Cmd</th><th>Cmd 🔪</th><th>Marché</th><th>Total</th><th>Retour</th></tr></thead>
+<tbody>
+<tr class="grp l"><td colspan="6">🟡 Fait au Local · Pains du jour</td></tr>
+<tr><td>Tradition</td><td class="na">0</td><td class="na">0</td><td>60<span class="cs"><span class="chip bc">6 BC</span><span class="chip ptc">40 PTC</span><span class="chip dore">reste doré</span></span></td><td class="tot">60</td><td class="ret">4</td></tr>
+<tr><td>Tradition Graines</td><td>5</td><td class="na">0</td><td>10<span class="cs"><span class="chip bc">6 BC</span><span class="chip ptc">10 PTC</span><span class="chip dore">reste doré</span></span></td><td class="tot">15</td><td class="ret">1</td></tr>
+<tr><td>Baguette Épeautre</td><td>4<span class="cs">assez cuite</span></td><td class="na">0</td><td>3</td><td class="tot">7</td><td class="ret">4</td></tr>
+<tr><td>Fruité</td><td class="na">0</td><td>1<span class="cs">7 tranches + 6 tranches</span></td><td>3<span class="cs">7 cm</span></td><td class="tot">4</td><td class="na">0</td></tr>
+<tr><td>Petits pains 3 chocolats</td><td class="na">0</td><td class="na">0</td><td>5</td><td class="tot">5</td><td class="na">0</td></tr>
+<tr class="grp l"><td colspan="6">🟡 Fait au Local · Pains spéciaux</td></tr>
+<tr><td>Mathis</td><td>4<span class="cs"><span class="chip size">3 × 600 g</span><span class="chip ptc">PTC</span><span class="chip size">+ 1 kg</span></span></td><td class="na">0</td><td>12</td><td class="tot">16</td><td class="na">0</td></tr>
+<tr><td>Blé de population</td><td>2<span class="cs"><span class="chip size">2 × 1 kg</span><span class="chip bc">très cuit</span></span></td><td class="na">0</td><td>30</td><td class="tot">32</td><td class="na">0</td></tr>
+<tr><td>Intégral</td><td>1<span class="cs"><span class="chip size">1 kg entier</span><span class="chip ptc">PTC</span></span></td><td>1<span class="cs">800 g + 500 g entier + 3 petits + 10 tranches</span></td><td>15<span class="cs"><span class="chip size">600 · 700 · 800 g</span><span class="chip size">1 × 2,4 kg</span></span></td><td class="tot">17</td><td class="ret">1</td></tr>
+<tr><td>Figues</td><td class="na">0</td><td class="na">0</td><td>4<span class="cs">4 grands + le reste</span></td><td class="tot">4</td><td class="ret">1</td></tr>
+<tr><td>Petit épeautre / Engrain</td><td>1</td><td>1<span class="cs">1 petit</span></td><td>22<span class="cs"><span class="chip size">8 gros</span><span class="chip size">14 petits</span></span></td><td class="tot">24</td><td class="ret">1,5</td></tr>
+<tr><td>Pain de mie carré</td><td class="na">0</td><td class="na">0</td><td>6</td><td class="tot">6</td><td class="ret">3</td></tr>
+<tr><td>Pain d'épices</td><td class="na">0</td><td class="na">0</td><td>1<span class="cs"><span class="chip size">1 grand = cadre entier</span></span></td><td class="tot">1</td><td class="na">0</td></tr>
+</tbody></table></div>
+<div class="legend"><span class="chip bc">BC</span> bien cuit · <span class="chip ptc">PTC</span> pas trop cuit · <span class="chip dore">reste doré</span> · <span class="chip size">poids / taille</span> · Retour = ce qui revient du marché (tapé au retour).</div>
+
+<!-- ========== ÉCRAN 2 : Beaujardin, touriers, déduire le reste ========== -->
+<h2 class="sec">Beaujardin, onglet 🥐 Touriers : « déduire le reste »</h2>
+<p class="sub">Quand une ligne est marquée « déduire le reste », ce qui est revenu d'Amboise la veille se retire tout seul : <b>À faire = Total − retour de vendredi</b>.</p>
+<div class="tbl"><table>
+<thead><tr><th>Produit</th><th>Cmd</th><th>Marché</th><th>Total</th><th>Retour ven.</th><th>À faire</th></tr></thead>
+<tbody>
+<tr class="grp l"><td colspan="6">🟡 Fait au Local</td></tr>
+<tr><td>Brioche Gabriel</td><td class="na">0</td><td>½</td><td class="tot">½</td><td class="na">—</td><td class="tot">½</td></tr>
+<tr><td>Brioche feuilletée garnie</td><td class="na">0</td><td>4<span class="cs">2 praliné + 2 framboise</span></td><td class="tot">4</td><td class="na">—</td><td class="tot">4</td></tr>
+<tr><td>Nougat de Tours indiv. <span class="flag">déduire le reste</span></td><td>10<span class="cs">4 + 6</span></td><td>20</td><td class="tot">30</td><td class="ret">− 13</td><td class="tot">17<span class="moins">13 revenus d'Amboise</span></td></tr>
+<tr><td>Tartes pommes / vigneronnes <span class="flag">déduire le reste</span></td><td class="na">0</td><td>28<span class="cs">10 de chaque + 8 vigneronnes</span></td><td class="tot">28</td><td class="ret">− 2</td><td class="tot">26</td></tr>
+<tr><td>Chaussons aux pommes <span class="flag">déduire le reste</span></td><td class="na">0</td><td>8<span class="cs">4 + 4</span></td><td class="tot">8</td><td class="ret">− 5</td><td class="tot">3</td></tr>
+<tr><td>Croissant</td><td>1</td><td>8</td><td class="tot">9</td><td class="na">—</td><td class="tot">9</td></tr>
+<tr><td>Kouign amann</td><td class="na">0</td><td>18</td><td class="tot">18</td><td class="na">—</td><td class="tot">18</td></tr>
+<tr class="grp v"><td colspan="6">🟣 Fait à Veigné</td></tr>
+<tr><td>Chouquette</td><td class="na">0</td><td>6<span class="cs">grilles</span></td><td class="tot">6</td><td class="na">—</td><td class="tot">6</td></tr>
+</tbody></table></div>
+
+<h2 class="sec">Beaujardin, onglet 🍰 Pâtisserie (bûchettes, Mont-Blanc, tartes rustiques)</h2>
+<div class="tbl"><table>
+<thead><tr><th>Produit</th><th>Cmd</th><th>Marché</th><th>Total</th><th>Retour</th></tr></thead>
+<tbody>
+<tr class="grp v"><td colspan="5">🟣 Fait à Veigné</td></tr>
+<tr><td>Bûchettes (6 sortes)</td><td class="na">0</td><td>30<span class="cs">5 de chaque</span></td><td class="tot">30</td><td></td></tr>
+<tr><td>Mont-Blanc</td><td class="na">0</td><td>10</td><td class="tot">10</td><td></td></tr>
+<tr><td>Bûches (grandes)</td><td class="na">0</td><td>12<span class="cs">2 de chaque</span></td><td class="tot">12</td><td></td></tr>
+<tr><td>Tartes rustiques (= tartes gourmandes 6 pers.)</td><td class="na">0</td><td>7<span class="cs">4 vigneronnes + 3 pommes</span></td><td class="tot">7</td><td></td></tr>
+</tbody></table></div>
+
+<!-- ========== ÉCRAN 3 : ce que voit l'atelier ========== -->
+<h2 class="sec">Côté production : Prod. Boulangers du Local, la veille</h2>
+<p class="sub">La ligne de production garde son total ; sous le nom, le rappel du marché avec ses consignes, pour ne plus chercher la feuille.</p>
+<div class="prodrow"><div class="h">Produit</div><div class="h">St-Av</div><div class="h">🧺 Marché</div><div class="h">💼 Pros</div><div class="h">Total</div></div>
+<div class="prodrow"><div><b>Tradition</b><span class="mkt">🧺 Amboise 60 : <span class="chip bc">6 BC</span><span class="chip ptc">40 PTC</span><span class="chip dore">reste doré</span></span></div><div>120</div><div>60</div><div>45</div><div class="tot">225</div></div>
+<div class="prodrow"><div><b>Intégral</b><span class="mkt">🧺 Amboise 17 : 1 kg entier PTC · 800 g + 500 g entier, 3 petits, 10 tranches 🔪 · marché 600 / 700 / 800 g + 1 × 2,4 kg</span></div><div>4</div><div>17</div><div>—</div><div class="tot">21</div></div>
+
+<!-- ========== Feuille A4 ========== -->
+<h2 class="sec">La feuille A4 imprimée (remplace l'Excel)</h2>
+<div class="sheet">
+<div style="font-size:18px;font-weight:700">🧺 Marché d'Amboise · ven. 11/12/2026 · 🥖 Pains</div>
+<div style="font-size:11px;color:#6b6d78;margin:2px 0 8px">11 commandes · 3 tranchées · 212 marché · 226 à charger</div>
+<table><thead><tr><th style="width:24px">✓</th><th style="text-align:left">Pain</th><th>Cmd</th><th>Cmd 🔪</th><th>Marché</th><th>Total</th><th>Retour</th></tr></thead><tbody>
+<tr><td></td><td style="text-align:left">Tradition</td><td>0</td><td>0</td><td>60 <span style="color:#B83232">6 BC + 40 PTC, reste doré</span></td><td><b>60</b></td><td></td></tr>
+<tr><td></td><td style="text-align:left">Tradition Graines</td><td>5</td><td>0</td><td>10 <span style="color:#B83232">6 BC + 10 PTC, reste doré</span></td><td><b>15</b></td><td></td></tr>
+<tr><td></td><td style="text-align:left">Mathis</td><td>4 <span style="color:#B83232">3×600 g PTC + 1 kg</span></td><td>0</td><td>12</td><td><b>16</b></td><td></td></tr>
+<tr><td></td><td style="text-align:left">…</td><td></td><td></td><td></td><td></td><td></td></tr>
+</tbody></table>
+<div style="font-size:11px;margin-top:6px">Colonne ✓ = « X ou rectifié » au chargement · Retour à remplir au retour du marché.</div>
+</div>
+
+<div class="q"><b>Questions avant de coder</b>
+<ol>
+<li><b>Consignes</b> : on garde le texte libre en rouge (comme aujourd'hui, une note par case Cmd / Cmd 🔪 / Marché), et l'app met juste en couleur les mots connus (BC, PTC, doré, g / kg, cm) ? Ou tu veux des boutons BC / PTC avec un nombre chacun ?</li>
+<li><b>Gros et petits</b> (épeautre, intégral 600 / 700 / 800 g et 2,4 kg, pain d'épices grand = cadre) : on les écrit dans la consigne, ou il faut une fiche par taille pour que la production compte juste ?</li>
+<li><b>Retour</b> : c'est la colonne Pertes du Tableau marché, ou un chiffre à part (ce qui revient et se revend) ? Et « déduire le reste » : seulement Amboise vendredi → Beaujardin samedi, sur les lignes que tu coches ?</li>
+<li><b>Qui fait quoi</b> : tartes rustiques, tartelettes, basques, flans, cookies, chouquettes du marché : Local ou Veigné ?</li>
+<li><b>Où l'afficher</b> : un bouton « 🧺 Feuille » dans le Tableau marché (et chez les boulangers / touriers du Local), ou un onglet à part comme Prod Noël ?</li>
+</ol></div>
+</div>
+</body>
+</html>

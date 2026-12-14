@@ -308,6 +308,27 @@ chiffre ce jour-là** (`marketRowActive`) ; aucun produit coché pour un marché
 filtre, **code maître** via `askCodeModal`) = une case par produit, enregistrée à chaque tap (`marketChoixToggle`), liste à part par marché. Mêmes
 cases « Marchés » sur la fiche produit en BackOffice (édition + création). Test : spec 58.
 
+**🧺 Feuille de marché (v20.397, 14/12/2026, maquette `marche-prod-mockup.html`, migration `migration-v20.397-feuille-marche.sql` à lancer)** :
+Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / Cmd tranchées / Marché / Total / Retour / X ou rectifié),
+« mêmes mises en page qu'à Noël ». Constat 14/12 : le Tableau marché n'avait servi que 2 jours depuis octobre (l'équipe est sur l'Excel).
+- **Tableau marché** : sous chaque pain qui a un chiffre, **BC / PTC par boutons − N +** pour chaque case (Marché, Cmd, Cmd 🔪), plafonnés au
+  chiffre de la case, **le reste = doré** (`market_entries.cuisson` jsonb `{ marche: {bc, ptc}, commande: {…}, commande_tranchee: {…} }`,
+  `marcheCuisson`). Les autres consignes (7 cm, tranché fin…) restent dans la note du produit. **Retour** (≠ Pertes = jeté) + destination
+  **Veigné / St-Avertin / Beaujardin** (Beaujardin seulement depuis Amboise) (`retour`, `retour_dest`, `marcheRetourDest`).
+- **Retour → Veigné / St-Avertin = ajouté au Matin de ses Ventes le lendemain** (`marcheRetoursBoutique` dans `autoFillMatinFromYesterday`).
+  **Retour → Beaujardin = déduit du marché de Beaujardin** (« déduire le reste ») : dernier Amboise des 6 jours avant (`marcheRetoursVers`), colonnes
+  « Retour Amboise » / « À faire » sur la feuille, total Beaujardin de la production du Local diminué (`loadMarketUpcoming`).
+- **« 🧺 Feuille »** (bouton du Tableau marché + « 🧺 Feuille Amb. / Beauj. » dans Prod. Boulangers et Prod. Touriers du Local), lecture seule,
+  plein écran (`openMarcheFeuille`, `renderMarcheFeuille`) : onglets des jours de marché (± 2 semaines + jours déjà saisis, marchés déplacés compris),
+  **🥖 Pains / 🥐 Touriers / 🍰 Pâtisserie** (`marcheFamille` : pains = catégorie pains ; pâtisserie = bûches, bûchettes, Mont-Blanc → **fait à Veigné** ;
+  tout le reste (viennoiserie, tartes rustiques = gourmandes, tartelettes, basques, flans, cookies, chouquettes) → **fait au Local**, choix de Phil),
+  note du marché, consignes en rouge, puces BC / PTC / doré. **🖨 Imprimer A4** (portrait, colonne ✓ = « X ou rectifié » au chargement).
+- **Production du Local** : sous le nom, « 🧺 Amb. 60 : 6 BC · 40 PTC · 14 dorés · note » (`marcheRappelHtml`).
+- **Une fiche par taille** (Phil) : créées le 14/12 « Intégral 600 g / 700 g / 800 g » et « Petit épeautre 1,5 kg » (gros, 1,5 kg cru), marchés seulement
+  (aucune boutique), `data-backups/2026-12-14-fiches-marche-creees.json` ; **« Petit Épeautre » `vp_pep` = le petit (500 g cru)**. Figues = poids unique ;
+  grand / petit pain d'épices = consigne (« grand = un cadre entier »).
+- Sans la migration : tout s'affiche, mais pas de BC / PTC ni de retour (bandeau orange). Test : spec 87.
+
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge
 **🚑 Dépannage** (`openProDepannage`, `adminProsView = 'depannage'`) = le formulaire habituel (`renderProOrderForm`), date du jour par défaut,

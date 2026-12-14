@@ -2860,6 +2860,28 @@ outline: none; border-color: var(--gold); background: white;
 /* v20.370 — 🎄 Prod Noël */
 .pn{padding:12px 12px 90px}
 .pn-head h2{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;color:var(--grey-dark)}
+/* v20.397 — Feuille de marché */
+body.mf-open{overflow:hidden}
+.mf-ov{position:fixed;inset:0;z-index:900;background:var(--cream);overflow:auto;-webkit-overflow-scrolling:touch}
+.mf{max-width:980px;margin:0 auto;padding:14px 12px 80px}
+.mf-close{float:right;min-height:40px;padding:0 14px;margin-left:8px;border-radius:20px;border:1.5px solid #ccc;background:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.mf-chip{display:inline-block;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:700;margin:2px 3px 0 0;white-space:nowrap}
+.mf-chip.bc{background:#5b3a1e;color:#fff}.mf-chip.ptc{background:#f3dfb0;color:#6b4226}.mf-chip.dore{background:#E8D5A3;color:#5a4410}
+.mf-cs{display:block;text-align:right}
+.mf-red{display:block;font-size:12.5px;color:var(--red);font-weight:600}
+.mf-note{background:#FFF6D8;border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:14px}
+.mf-t td:first-child{min-width:150px}
+.mf-sub{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;background:#FBF7EF;border:1px dashed var(--gold-light);border-radius:10px;padding:7px 10px;margin:2px 8px 6px}
+.mf-cu,.mf-ret{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mf-cu-l{font-size:12px;font-weight:700;color:var(--brown-mid);min-width:62px}
+.mf-st{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2d6bb;border-radius:18px;padding:2px 4px}
+.mf-st button{width:34px;height:34px;border-radius:17px;border:1.5px solid #e2d6bb;background:#fff;font-size:18px;font-weight:700;cursor:pointer;color:var(--brown)}
+.mf-st b{min-width:22px;text-align:center}
+.mf-ret-in{width:64px!important}
+.mf-dest{min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid #e2d6bb;background:#fff;font-weight:600;font-size:13px;cursor:pointer}
+.mf-dest.on{background:var(--grey-dark);border-color:var(--grey-dark);color:#fff}
+.mf-warn{color:var(--red);font-size:12px;font-weight:700}
+.mf-rappel{display:block;margin-top:3px;font-size:12px;background:#FFF6D8;border-radius:6px;padding:2px 6px;color:var(--brown);font-weight:500}
 .pn-print{float:right;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--gold);background:#fff;color:var(--grey-dark);font-weight:700;font-size:14px;cursor:pointer}
 .pn-sub{display:block;color:#6b6d78;font-size:14px;margin-bottom:10px}
 .pn-warn{background:#fff3e0;border:1px solid var(--orange);color:#8a4b0f;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14px}
@@ -3069,7 +3091,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.396';
+const APP_VERSION  = 'v20.397';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -6578,10 +6600,11 @@ d.setDate(d.getDate() - 1);
 const yISO = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 
 // Recuperer previs J-1 + reappros J-1 + reste_j1 J-1 en parallele
-const [previsY, reapY, restesY] = await Promise.all([
+const [previsY, reapY, restesY, retoursY] = await Promise.all([
 loadPrevisRaw(b, yISO),
 loadReapprosDate(b, yISO),
-loadRestesJ1(b, date)
+loadRestesJ1(b, date),
+marcheRetoursBoutique(b, yISO)   // v20.397 — retours des marchés d'hier envoyés ici
 ]);
 // Note : loadRestesJ1 fait déjà le J-1 (il sort reste_j1 de la veille de `date`)
 
@@ -6627,6 +6650,8 @@ matinAutoVal = cmd;
 }
 }
 
+// v20.397 — retour d'un marché envoyé à cette boutique : ajouté à sa vitrine du matin
+if (retoursY[pid]) { matinVal = (matinVal || 0) + retoursY[pid]; matinAutoVal = (matinAutoVal || 0) + retoursY[pid]; }
 if (matinVal == null) return;
 if (!salesData[pid]) salesData[pid] = { matin: '', aprem: '', reste_j1: '', reste_j2: '', perte: '', rupture_heure: '', day_closed: false };
 salesData[pid].matin = String(matinVal);
@@ -10926,6 +10951,7 @@ html += '<div class="prod-filter-bar"><label>'
   // v20.271 — « Tout valider » : coche d'un coup tout ce qui reste (partiels compris)
   + (productionRestantes.length ? '<button type="button" class="btn-gold-sm prod-valider-tout" onclick="validerToutProduction()">✓ Tout valider (' + productionRestantes.length + ')</button>' : '') : '')
 + '<button type="button" class="prod-cols-btn" onclick="openProdColonnes()">⚙️ Colonnes' + (prodColonnesCachees().length ? ' (' + prodColonnesCachees().length + ' cachée' + (prodColonnesCachees().length > 1 ? 's' : '') + ')' : '') + '</button>'   // v20.333
++ ((isLocalBoul || isLocalTour) ? activeMarketsForGrid.map(function(mid) { return '<button type="button" class="prod-cols-btn" onclick="openMarcheFeuille(\'' + mid + '\',\'' + marketUpcomingData[mid]._date + '\')">🧺 Feuille ' + escapeHtml(MARKET_LABELS_SHORT[mid]) + '</button>'; }).join('') : '')   // v20.397
 + '</div>';
 
 if (!filtered.length) {
@@ -11047,6 +11073,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
 // v20.165 — Touriers : production comptée en PIÈCES (les caisses = réalité du congélo, Stock Tourier)
 + (!isLocalTour && formatConditioning(r.p) ? ' <span class="prod-unit" style="color:var(--blue)">' + escapeHtml(formatConditioning(r.p)) + '</span>' : '')
 // v20.175 — Boulangers Local : consigne de découpe des marchés + rappel pesée
++ ((isLocalBoul || isLocalTour) ? marcheRappelHtml(r.p.id, activeMarketsForGrid) : '')   // v20.397
 + (isLocalBoul ? (function() {
     let b = '';
     activeMarketsForGrid.forEach(function(mid) {
@@ -11292,9 +11319,13 @@ commande:           r.commande           == null ? '' : String(r.commande).repla
 commande_tranchee:  r.commande_tranchee  == null ? '' : String(r.commande_tranchee).replace('.', ','),
 pertes:             r.pertes             == null ? '' : String(r.pertes).replace('.', ','),
 product_notes:      r.product_notes || '',
-decoupe:            r.decoupe || null // v20.175
+decoupe:            r.decoupe || null, // v20.175
+cuisson:            r.cuisson || null, // v20.397
+retour:             r.retour == null ? '' : String(r.retour).replace('.', ','),
+retour_dest:        r.retour_dest || null
 };
 });
+await marcheProbeV397();
 // v20.251 — ardoise des garnitures (focaccias) + détail des pertes du marché
 await loadArdoise();
 await loadArdoiseDetail([marketId], date);
@@ -11324,14 +11355,14 @@ const marche = d.marche === '' || d.marche == null ? null : parseQty(d.marche);
 const commande = d.commande === '' || d.commande == null ? null : parseQty(d.commande);
 const commandeTr = d.commande_tranchee === '' || d.commande_tranchee == null ? null : parseQty(d.commande_tranchee);
 const pertes = d.pertes === '' || d.pertes == null ? null : parseQty(d.pertes);
-const { error } = await supa.from('market_entries').upsert({
+const { error } = await supa.from('market_entries').upsert(Object.assign({
 tenant_id: TENANT_ID, market_id: currentMarketId, service_date: currentMarketDate,
 product_id: pid,
 marche: marche, commande: commande, commande_tranchee: commandeTr, pertes: pertes,
 product_notes: d.product_notes || null,
 decoupe: d.decoupe || null, // v20.175 — consigne de découpe (gros pains)
 updated_by: DEVICE_ID, updated_at: new Date().toISOString()
-}, { onConflict: 'tenant_id,market_id,service_date,product_id' });
+}, marcheV397 ? { cuisson: d.cuisson || null, retour: d.retour === '' || d.retour == null ? null : parseQty(d.retour), retour_dest: d.retour_dest || null } : {}), { onConflict: 'tenant_id,market_id,service_date,product_id' });
 if (error) { setSyncStatus('error'); showToast(error.message, 'error'); }
 else { setSyncStatus('ok'); }
 }
@@ -11367,7 +11398,11 @@ marche:             r.marche             == null ? '' : String(r.marche).replace
 commande:           r.commande           == null ? '' : String(r.commande).replace('.', ','),
 commande_tranchee:  r.commande_tranchee  == null ? '' : String(r.commande_tranchee).replace('.', ','),
 pertes:             r.pertes             == null ? '' : String(r.pertes).replace('.', ','),
-product_notes: r.product_notes || ''
+product_notes: r.product_notes || '',
+decoupe: r.decoupe || null,
+cuisson: r.cuisson || null,
+retour: r.retour == null ? '' : String(r.retour).replace('.', ','),
+retour_dest: r.retour_dest || null
 };
 renderMarket();
 showToast("MAJ marché d'un autre appareil", 'sync');
@@ -11448,6 +11483,246 @@ updateTimers['m_daynote'] = setTimeout(function() { upsertMarketDayNote(marketDa
 function toggleMarketFilter() {
 marketFilterEmpty = !marketFilterEmpty;
 renderMarket();
+}
+
+// ===== v20.397 — 🧺 Feuille de marché (Phil, 14/12/2026, maquette marche-prod-mockup.html) =====
+// « Je pense qu'il faut partir sur les mêmes mises en page qu'à Noël ». Le Tableau marché devient la feuille (l'Excel imprimé) :
+// cuisson BC / PTC par boutons (le reste = doré), retour du marché envoyé à Veigné / St-Avertin (ajouté au Matin de ses Ventes
+// le lendemain) ou à Beaujardin (déduit du samedi : feuille et production du Local), feuille 🥖 / 🥐 / 🍰 façon Prod Noël, A4.
+let marcheV397 = null;   // colonnes cuisson / retour / retour_dest en base (migration v20.397)
+const MARCHE_DEST = [['veigne', 'Veigné'], ['saint-avertin', 'St-Avertin'], ['beaujardin', 'Beaujardin']];
+const MARCHE_CHAMPS = [['commande', 'Cmd'], ['commande_tranchee', 'Cmd 🔪'], ['marche', 'Marché']];
+async function marcheProbeV397() {
+  if (marcheV397 !== null) return marcheV397;
+  try { const r = await supa.from('market_entries').select('cuisson,retour,retour_dest').limit(1); marcheV397 = !r.error; } catch (e) { marcheV397 = false; }
+  return marcheV397;
+}
+// Cuisson d'une case : { bc, ptc } → le reste est doré
+function marcheCuissonParts(cu, qty) {
+  cu = cu || {}; const bc = +cu.bc || 0, ptc = +cu.ptc || 0;
+  if (!bc && !ptc) return [];
+  const out = [];
+  if (bc) out.push(['bc', formatQty(bc) + ' BC']);
+  if (ptc) out.push(['ptc', formatQty(ptc) + ' PTC']);
+  const reste = (qty || 0) - bc - ptc;
+  if (reste > 0) out.push(['dore', formatQty(reste) + ' doré' + (reste > 1 ? 's' : '')]);
+  return out;
+}
+function marcheCuissonChips(cu, qty) { return marcheCuissonParts(cu, qty).map(function(x) { return '<span class="mf-chip ' + x[0] + '">' + x[1] + '</span>'; }).join(''); }
+function marcheCuissonTxt(cu, qty) { return marcheCuissonParts(cu, qty).map(function(x) { return x[1]; }).join(' · '); }
+function marcheNum(v) { return v === '' || v == null ? 0 : (parseQty(v) || 0); }
+
+// Tableau marché : sous-ligne cuisson (pains) + retour
+function marcheSousLigneHtml(r) {
+  if (!marcheV397) return '';
+  const p = r.p, pid = p.id, m = marketEntriesData[pid] || {};
+  const tot = (r.marcheVal || 0) + (r.commandeVal || 0) + (r.commandeTranVal || 0);
+  const ret = marcheNum(m.retour);
+  if (!tot && !ret) return '';
+  let h = '<div class="mf-sub" data-pid="' + pid + '">';
+  if (p.category === 'pains') {
+    [MARCHE_CHAMPS[2], MARCHE_CHAMPS[0], MARCHE_CHAMPS[1]].forEach(function(f) {   // ordre de la grille : Marché, Cmd, Cmd 🔪
+      const q = marcheNum(m[f[0]]); if (!q) return;
+      const cu = ((m.cuisson || {})[f[0]]) || {};
+      const st = function(k, lbl) {
+        return '<span class="mf-st"><span class="mf-chip ' + k + '">' + lbl + '</span>'
+          + '<button type="button" onclick="marcheCuisson(\'' + pid + '\',\'' + f[0] + '\',\'' + k + '\',-1)">−</button><b>' + formatQty(+cu[k] || 0) + '</b>'
+          + '<button type="button" onclick="marcheCuisson(\'' + pid + '\',\'' + f[0] + '\',\'' + k + '\',1)">+</button></span>';
+      };
+      const reste = q - (+cu.bc || 0) - (+cu.ptc || 0);
+      h += '<div class="mf-cu"><span class="mf-cu-l">' + f[1] + ' ' + formatQty(q) + '</span>' + st('bc', 'BC') + st('ptc', 'PTC')
+        + (reste > 0 && (cu.bc || cu.ptc) ? '<span class="mf-chip dore">' + formatQty(reste) + ' doré' + (reste > 1 ? 's' : '') + '</span>' : '') + '</div>';
+    });
+  }
+  const dests = MARCHE_DEST.filter(function(d) { return d[0] !== 'beaujardin' || currentMarketId === 'amboise'; });
+  h += '<div class="mf-ret"><span class="mf-cu-l">↩️ Retour</span>'
+    + '<input type="text" inputmode="decimal" class="market-input mf-ret-in' + (ret ? ' has-retour' : '') + '" data-pid="' + pid + '" data-field="retour" value="' + escapeHtml(m.retour || '') + '" placeholder="-" oninput="handleMarketInput(this)" onfocus="this.select()">'
+    + '<span class="mf-cu-l">→</span>' + dests.map(function(d) { return '<button type="button" class="mf-dest' + (m.retour_dest === d[0] ? ' on' : '') + '" onclick="marcheRetourDest(\'' + pid + '\',\'' + d[0] + '\')">' + d[1] + '</button>'; }).join('')
+    + (ret && !m.retour_dest ? '<span class="mf-warn">où va le retour ?</span>' : '') + '</div>';
+  return h + '</div>';
+}
+function marcheCuisson(pid, field, k, delta) {
+  const m = marketEntriesData[pid] = marketEntriesData[pid] || { marche: '', commande: '', commande_tranchee: '', pertes: '', product_notes: '' };
+  const cuAll = m.cuisson = Object.assign({}, m.cuisson || {});
+  const cu = cuAll[field] = Object.assign({ bc: 0, ptc: 0 }, cuAll[field] || {});
+  const q = marcheNum(m[field]);
+  let v = Math.max(0, (+cu[k] || 0) + delta);
+  const autre = +cu[k === 'bc' ? 'ptc' : 'bc'] || 0;
+  if (v + autre > q) v = Math.max(0, q - autre);
+  cu[k] = v;
+  if (!cu.bc && !cu.ptc) delete cuAll[field];
+  if (!Object.keys(cuAll).length) m.cuisson = null;
+  upsertMarketEntry(pid);
+  renderMarket();
+}
+function marcheRetourDest(pid, dest) {
+  const m = marketEntriesData[pid] = marketEntriesData[pid] || { marche: '', commande: '', commande_tranchee: '', pertes: '', product_notes: '' };
+  m.retour_dest = m.retour_dest === dest ? null : dest;
+  upsertMarketEntry(pid);
+  renderMarket();
+}
+
+// Retours du dernier marché d'Amboise avant `date` (6 jours au plus) envoyés à `dest` → { date, map: { pid: qté } }
+async function marcheRetoursVers(dest, date) {
+  const out = { date: null, map: {} };
+  try {
+    const r = await supa.from('market_entries').select('*').eq('tenant_id', TENANT_ID).eq('market_id', 'amboise').gte('service_date', addDaysISO(date, -6)).lt('service_date', date);
+    if (r.error) return out;
+    const rows = r.data || [];
+    rows.forEach(function(x) { if (!out.date || x.service_date > out.date) out.date = x.service_date; });
+    rows.forEach(function(x) { if (x.service_date === out.date && x.retour_dest === dest && marcheNum(x.retour) > 0) out.map[x.product_id] = marcheNum(x.retour); });
+  } catch (e) {}
+  return out;
+}
+
+// Production du Local : « 🧺 Amboise 60 : 6 BC · 40 PTC · 14 dorés · note »
+function marcheRappelHtml(pid, mids) {
+  let h = '';
+  (mids || []).forEach(function(mid) {
+    const i = marketUpcomingData[mid] && marketUpcomingData[mid]._info && marketUpcomingData[mid]._info[pid];
+    if (!i) return;
+    const cu = i.cuisson || {}, parts = [];
+    MARCHE_CHAMPS.forEach(function(f) {
+      const t = marcheCuissonTxt(cu[f[0]], i[f[0]]);
+      if (t) parts.push((f[0] === 'marche' ? '' : f[1] + ' : ') + t);
+    });
+    if (i.notes) parts.push(i.notes);
+    if (i.deduit) parts.push('− ' + formatQty(i.deduit) + ' revenus d\'Amboise');
+    if (!parts.length) return;
+    h += '<span class="mf-rappel">🧺 ' + escapeHtml(MARKET_LABELS_SHORT[mid] || mid) + ' ' + formatQty(i.total - (i.deduit || 0)) + ' : ' + escapeHtml(parts.join(' · ')) + '</span>';
+  });
+  return h;
+}
+
+// Ventes : retours des marchés du jour `iso` envoyés à la boutique b → { pid: qté }
+async function marcheRetoursBoutique(b, iso) {
+  const out = {};
+  if (['veigne', 'saint-avertin'].indexOf(b) === -1) return out;
+  try {
+    const r = await supa.from('market_entries').select('*').eq('tenant_id', TENANT_ID).eq('service_date', iso).eq('retour_dest', b);
+    if (r.error) return out;
+    (r.data || []).forEach(function(x) { const q = marcheNum(x.retour); if (q > 0) out[x.product_id] = (out[x.product_id] || 0) + q; });
+  } catch (e) {}
+  return out;
+}
+
+// --- La feuille ---
+let marcheFeuille = null;
+const MF_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
+function marcheFamille(p, pid) {
+  if (!p) return /b[ûu]che/i.test(pid || '') ? 'p' : 'pains';
+  if (p.category === 'pains') return 'pains';
+  if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc : Veigné
+  return 't';   // tout le reste du marché (viennoiserie, tartes, flans, cookies, focaccia…) : Local
+}
+async function openMarcheFeuille(mid, date) {
+  let f = null; try { f = localStorage.getItem('lbdd_mf_fam'); } catch (e) {}
+  marcheFeuille = { mid: mid, date: date, fam: MF_FAMS.some(function(x) { return x[0] === f; }) ? f : 'pains', loading: true };
+  renderMarcheFeuille();
+  await marcheFeuilleCharger();
+}
+async function marcheFeuilleCharger() {
+  const s = marcheFeuille; if (!s) return;
+  s.loading = true; renderMarcheFeuille();
+  await marcheProbeV397();
+  const r = await supa.from('market_entries').select('*').eq('tenant_id', TENANT_ID).eq('market_id', s.mid).eq('service_date', s.date);
+  s.rows = {}; (r.data || []).forEach(function(x) { s.rows[x.product_id] = x; });
+  s.deduit = { date: null, map: {} };
+  if (s.mid === 'beaujardin' && marcheV397) s.deduit = await marcheRetoursVers('beaujardin', s.date);
+  const n = await supa.from('market_day_notes').select('notes').eq('tenant_id', TENANT_ID).eq('market_id', s.mid).eq('service_date', s.date).maybeSingle();
+  s.note = (n && n.data && n.data.notes) || '';
+  // Onglets : jours de marché autour d'aujourd'hui + jours qui ont une saisie (marchés déplacés, Noël)
+  const d0 = addDaysISO(todayISO(), -3), d1 = addDaysISO(todayISO(), 13), vus = {}, dates = [];
+  const add = function(mid, d) { const k = mid + '|' + d; if (vus[k]) return; vus[k] = 1; dates.push({ mid: mid, date: d }); };
+  for (let d = d0; d <= d1; d = addDaysISO(d, 1)) MARKET_IDS.forEach(function(mid) { if (new Date(d + 'T12:00').getDay() === MARKET_DAY_OF_WEEK[mid]) add(mid, d); });
+  try {
+    const e = await supa.from('market_entries').select('market_id,service_date').eq('tenant_id', TENANT_ID).gte('service_date', d0).lte('service_date', d1);
+    (e.data || []).forEach(function(x) { add(x.market_id, x.service_date); });
+  } catch (e) {}
+  add(s.mid, s.date);
+  s.dates = dates.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.mid < b.mid ? -1 : 1; });
+  s.loading = false;
+  renderMarcheFeuille();
+}
+function marcheFeuilleSet(mid, date) { marcheFeuille.mid = mid; marcheFeuille.date = date; marcheFeuilleCharger(); }
+function marcheFeuilleFam(f) { marcheFeuille.fam = f; try { localStorage.setItem('lbdd_mf_fam', f); } catch (e) {} renderMarcheFeuille(); }
+function marcheFeuilleFermer() { marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open'); }
+// Lignes de la famille affichée, dans l'ordre du Tableau marché
+function marcheFeuilleLignes() {
+  const s = marcheFeuille, out = [], vus = {};
+  const pids = (products || []).map(function(p) { return p.id; }).concat(Object.keys(s.rows)).concat(Object.keys(s.deduit.map));
+  pids.forEach(function(pid) {
+    if (vus[pid]) return; vus[pid] = 1;
+    const e = s.rows[pid], ded = s.deduit.map[pid] || 0;
+    if (!e && !ded) return;
+    const p = (products || []).find(function(x) { return x.id === pid; }) || null;
+    if (marcheFamille(p, pid) !== s.fam) return;
+    const q = { commande: marcheNum(e && e.commande), commande_tranchee: marcheNum(e && e.commande_tranchee), marche: marcheNum(e && e.marche) };
+    const tot = q.commande + q.commande_tranchee + q.marche, ret = marcheNum(e && e.retour);
+    if (!tot && !ret && !ded) return;
+    out.push({ pid: pid, n: p ? p.name : pid, p: p, q: q, tot: tot, cu: (e && e.cuisson) || {}, note: (e && e.product_notes) || '', dec: e && e.decoupe,
+      ret: ret, dest: e && e.retour_dest, ded: ded, af: Math.max(0, tot - ded), at: s.fam === 'p' ? 'v' : 'l' });
+  });
+  return out;
+}
+function renderMarcheFeuille() {
+  const s = marcheFeuille; if (!s) return;
+  let ov = document.getElementById('mf-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'mf-ov'; ov.className = 'mf-ov'; document.body.appendChild(ov); document.body.classList.add('mf-open'); }
+  const nomJ = function(d) { const dt = new Date(d + 'T12:00'); return ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'][dt.getDay()] + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7); };
+  const mlab = function(mid) { return MARKET_LABELS_SHORT[mid] || BOUTIQUE_NAMES[mid] || mid; };
+  let h = '<div class="mf"><div class="pn-head"><button type="button" class="pn-print" onclick="marcheFeuillePrint()">🖨 Imprimer A4</button>'
+    + '<button type="button" class="mf-close" onclick="marcheFeuilleFermer()">✕ Fermer</button><h2>🧺 Feuille de marché</h2>'
+    + '<span class="pn-sub">Total = commandes + commandes 🔪 tranchées + marché. Les consignes restent sous le chiffre. Pour changer un chiffre : Tableau marché.</span></div>';
+  if (s.dates) h += '<div class="pn-tabs pn-days">' + s.dates.map(function(x) { return '<button class="' + (x.mid === s.mid && x.date === s.date ? 'on' : '') + '" onclick="marcheFeuilleSet(\'' + x.mid + '\',\'' + x.date + '\')">' + nomJ(x.date) + ' · ' + escapeHtml(mlab(x.mid)) + '</button>'; }).join('') + '</div>';
+  h += '<div class="pn-tabs pn-fam">' + MF_FAMS.map(function(x) { return '<button class="' + (x[0] === s.fam ? 'on' : '') + '" onclick="marcheFeuilleFam(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  if (s.loading) { ov.innerHTML = h + '<div class="loading">Chargement...</div></div>'; return; }
+  if (!marcheV397) h += '<div class="pn-warn">⚠️ La mise à jour de la base (migration v20.397) n\'est pas encore lancée : pas encore de BC / PTC ni de retours.</div>';
+  if (s.note) h += '<div class="mf-note">📝 ' + escapeHtml(s.note) + '</div>';
+  const L = marcheFeuilleLignes(), avecDed = L.some(function(r) { return r.ded; });
+  if (avecDed) h += '<div class="pn-info">↩️ Revenu d\'Amboise (' + nomJ(s.deduit.date) + ') et gardé pour Beaujardin : <b>À faire = Total − retour</b>.</div>';
+  const sum = function(fn) { return L.reduce(function(a, r) { return a + fn(r); }, 0); };
+  const f = function(n) { return n ? formatQty(n) : '<span class="pn-na">0</span>'; };
+  h += '<div class="pn-kpis">' + [[sum(function(r) { return r.q.commande; }), 'commandes'], [sum(function(r) { return r.q.commande_tranchee; }), 'commandes 🔪 tranchées'], [sum(function(r) { return r.q.marche; }), 'marché'], [sum(function(r) { return avecDed ? r.af : r.tot; }), avecDed ? 'à faire' : 'total à charger']]
+    .map(function(x) { return '<div class="pn-kpi"><b>' + formatQty(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
+  if (!L.length) { ov.innerHTML = h + '<div class="pn-info">Rien de saisi pour cette famille ce jour-là (Tableau marché).</div></div>'; return; }
+  h += '<div class="pn-scroll"><table class="pn-t mf-t"><thead><tr><th>Produit</th><th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">Marché</th><th class="pn-26">Total</th>'
+    + (avecDed ? '<th class="pn-26">Retour Amboise</th><th class="pn-26">À faire</th>' : '') + '<th class="pn-26">Retour</th></tr></thead><tbody>';
+  let g = null;
+  const nc = avecDed ? 8 : 6;
+  L.forEach(function(r) {
+    if (r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + nc + '">' + (g === 'v' ? '🟣 Fait à Veigné' : '🟡 Fait au Local') + '</td></tr>'; }
+    const cell = function(k) { return '<td class="pn-26">' + f(r.q[k]) + (r.q[k] ? '<span class="mf-cs">' + marcheCuissonChips(r.cu[k], r.q[k]) + '</span>' : '') + '</td>'; };
+    const sousNom = (r.note ? '<span class="mf-red">' + escapeHtml(r.note) + '</span>' : '')
+      + (r.dec && r.p && r.p.decoupe_config ? '<div>' + decoupeBadgeHtml(r.p.decoupe_config, r.dec, r.tot) + '</div>' : '');
+    h += '<tr data-k="' + r.pid + '"><td>' + escapeHtml(r.n) + sousNom + '</td>' + cell('commande') + cell('commande_tranchee') + cell('marche')
+      + '<td class="pn-26 pn-mag">' + f(r.tot) + '</td>'
+      + (avecDed ? '<td class="pn-26">' + (r.ded ? '<span class="pn-neg">− ' + formatQty(r.ded) + '</span>' : '<span class="pn-na">—</span>') + '</td><td class="pn-26 pn-mag">' + f(r.af) + '</td>' : '')
+      + '<td class="pn-26">' + (r.ret ? '<b>' + formatQty(r.ret) + '</b><small>' + (r.dest ? '→ ' + escapeHtml((MARCHE_DEST.find(function(d) { return d[0] === r.dest; }) || [0, r.dest])[1]) : 'où ?') + '</small>' : '<span class="pn-na">—</span>') + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="pn-leg"><span class="mf-chip bc">BC</span> bien cuit <span class="mf-chip ptc">PTC</span> pas trop cuit <span class="mf-chip dore">doré</span> le reste</div></div>';
+  ov.innerHTML = h;
+}
+function marcheFeuillePrint() {
+  const s = marcheFeuille; if (!s || s.loading) return;
+  const L = marcheFeuilleLignes();
+  if (!L.length) { showToast('Rien à imprimer pour cette famille', 'error'); return; }
+  const avecDed = L.some(function(r) { return r.ded; });
+  const fam = (MF_FAMS.find(function(x) { return x[0] === s.fam; }) || [0, ''])[1];
+  const cellTxt = function(r, k) { return r.q[k] ? '<b>' + formatQty(r.q[k]) + '</b>' + (marcheCuissonTxt(r.cu[k], r.q[k]) ? '<small class="r">' + escapeHtml(marcheCuissonTxt(r.cu[k], r.q[k])) + '</small>' : '') : '<span class="na">0</span>'; };
+  let h = '<style>' + PN_PRINT_CSS + '.pn-sheet small.r{color:#B83232;font-weight:700}.pn-sheet .na{color:#9a9ca5}.pn-sheet .ck{width:22px}</style><div class="pn-sheet"><h1>🧺 Marché ' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + escapeHtml(fam) + '</h1>'
+    + '<div class="pn-s-sub">imprimé le ' + escapeHtml(new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + (s.note ? ' · 📝 ' + escapeHtml(s.note) : '') + '</div>'
+    + '<table><thead><tr><th class="ck">✓</th><th>Produit</th><th>Cmd</th><th>Cmd 🔪</th><th>Marché</th><th>Total</th>' + (avecDed ? '<th>Retour Amb.</th><th>À faire</th>' : '') + '<th>Retour</th></tr></thead><tbody>';
+  let g = null;
+  L.forEach(function(r) {
+    if (r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + (avecDed ? 9 : 7) + '">' + (g === 'v' ? '🟣 Fait à Veigné' : '🟡 Fait au Local') + '</td></tr>'; }
+    h += '<tr><td class="ck"></td><td>' + escapeHtml(r.n) + (r.note ? '<small class="r">' + escapeHtml(r.note) + '</small>' : '') + '</td><td>' + cellTxt(r, 'commande') + '</td><td>' + cellTxt(r, 'commande_tranchee') + '</td><td>' + cellTxt(r, 'marche') + '</td>'
+      + '<td class="pn-mag">' + formatQty(r.tot) + '</td>' + (avecDed ? '<td>' + (r.ded ? '− ' + formatQty(r.ded) : '') + '</td><td class="pn-mag">' + formatQty(r.af) + '</td>' : '')
+      + '<td>' + (r.ret ? formatQty(r.ret) + (r.dest ? ' → ' + escapeHtml((MARCHE_DEST.find(function(d) { return d[0] === r.dest; }) || [0, r.dest])[1]) : '') : '') + '</td></tr>';
+  });
+  h += '</tbody></table><div class="pn-s-leg">✓ = X ou rectifié au chargement · BC bien cuit · PTC pas trop cuit · le reste doré · Retour à remplir au retour du marché.</div></div>';
+  showToast('Dans la fenêtre d\'impression : choisir l\'imprimante A4 (pas la Brother)', 'sync');
+  _printDocument(h, '@page { size: A4 portrait; margin: 10mm; }');
 }
 
 // ===== v20.175 — Découpe des gros pains (bac ÷ N) + pesée fixe (tourtes) =====
@@ -11674,7 +11949,9 @@ html += '<div class="prod-filter-bar"><label>'
 + '<span>Cacher les produits sans activité</span></label>'
 // v20.341 — produits du marché
 + '<span class="market-choix-etat">' + (listeReglee ? rowsMarche.length + ' produit' + (rowsMarche.length > 1 ? 's' : '') + ' sur ce marché' : 'tous les produits (liste pas réglée)') + '</span>'
-+ '<button class="btn-gold-sm" onclick="marketChoixOpen()">⚙️ Choisir les produits</button></div>';
++ '<button class="btn-gold-sm" onclick="marketChoixOpen()">⚙️ Choisir les produits</button>'
++ '<button class="btn-gold-sm" onclick="openMarcheFeuille(currentMarketId, currentMarketDate)">🧺 Feuille</button></div>'
++ (marcheV397 === false ? '<div class="pn-warn">⚠️ BC / PTC et retours : la mise à jour de la base (migration v20.397) n\'est pas encore lancée.</div>' : '');
 
 if (!filtered.length) {
 html += '<div class="prod-empty">'
@@ -11737,6 +12014,7 @@ html += '<div class="market-row">'
 + '</div>';
 // v20.175 — sous-ligne découpe (÷ bac) ou rappel pesée, si le produit est configuré
 html += marketDecoupeRowHtml(r.p, (r.marcheVal || 0) + (r.commandeVal || 0) + (r.commandeTranVal || 0));
+html += marcheSousLigneHtml(r);   // v20.397 — BC / PTC + retour
   });
   });
 
@@ -11770,7 +12048,21 @@ marketUpcomingData[r.market_id]._products[r.product_id] = total;
 // v20.175 — consigne de découpe lue au fournil (Prod. Boulangers)
 if (!marketUpcomingData[r.market_id]._decoupe) marketUpcomingData[r.market_id]._decoupe = {};
 if (r.decoupe) marketUpcomingData[r.market_id]._decoupe[r.product_id] = { dec: r.decoupe, total: total };
+// v20.397 — consignes du marché (BC / PTC, note) rappelées au fournil
+const inf = (marketUpcomingData[r.market_id]._info = marketUpcomingData[r.market_id]._info || {});
+inf[r.product_id] = { total: total, cuisson: r.cuisson || null, notes: r.product_notes || '', marche: r.marche || 0, commande: r.commande || 0, commande_tranchee: r.commande_tranchee || 0 };
 });
+// v20.397 — Beaujardin : ce qui est revenu d'Amboise et gardé pour Beaujardin se déduit (« déduire le reste »)
+const bj = marketUpcomingData.beaujardin;
+if (bj && bj._date) {
+  const rv = await marcheRetoursVers('beaujardin', bj._date);
+  Object.keys(rv.map).forEach(function(pid) {
+    if (bj._products[pid] == null) return;
+    const ded = Math.min(bj._products[pid], rv.map[pid]);
+    bj._products[pid] -= ded;
+    if (bj._info && bj._info[pid]) bj._info[pid].deduit = ded;
+  });
+}
 }
 
 // === ADMIN PRODUITS ===
