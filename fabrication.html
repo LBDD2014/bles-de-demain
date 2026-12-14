@@ -2647,7 +2647,7 @@ const calcCATS=[
     {id:'epeautre',nom:'Baguette épeautre',mode:'bac',poids:6.8,rdt:1.89,note:'20 pièces / bac'},
     {id:'painblanc',nom:'Pain blanc',mode:'bac',poids:10,rdt:1.68,note:'20 pièces / bac'},
     {id:'bagord',nom:'Baguette ordinaire',mode:'bac',poids:6.8,rdt:1.68,note:'20 pièces / bac'},
-    {id:'paindemie',nom:'Pain de mie',mode:'bac',poids:8,rdt:1.845,note:'pâte viennoise · 1 bac = 8 kg de pâte'},   // v20.388 — Phil, 14/12/2026
+    {id:'paindemie',nom:'Pain de mie',mode:'bac',poids:8,rdt:1.845,note:'pâte viennoise · 1 bac = 8 kg de pâte',pate:'Pâte viennoise'},   // v20.388 — Phil, 14/12/2026
   ]},
   {titre:"🍞 Moulés (en moules)",items:[
     {id:'engrain',nom:'Engrain',mode:'moule',poids:0.5,rdt:2.58},
@@ -2655,8 +2655,8 @@ const calcCATS=[
   ]},
   {titre:"🍋 Spéciaux & viennoise (en pièces)",items:[
     {id:'meteil',nom:'Méteil citron',mode:'piece',poids:0.354,rdt:1.97},
-    {id:'burger',nom:'Pain burger',mode:'piece',poids:0.09,rdt:1.845,note:'pâte viennoise'},
-    {id:'hotdog',nom:'Pain hotdog',mode:'piece',poids:0.09,rdt:1.845,note:'pâte viennoise'},
+    {id:'burger',nom:'Pain burger',mode:'piece',poids:0.09,rdt:1.845,note:'pâte viennoise',pate:'Pâte viennoise'},
+    {id:'hotdog',nom:'Pain hotdog',mode:'piece',poids:0.09,rdt:1.845,note:'pâte viennoise',pate:'Pâte viennoise'},
   ]},
 ];
 const CALC_PETIT_MIN=5,CALC_PETIT_MAX=15,CALC_GROS_MAX=75;
@@ -2699,9 +2699,16 @@ function calcRender(){
   let rows='';
   if(!all.length){rows='<div class="cempty">Rien de saisi pour l\'instant…</div>';}
   let tot=0;
-  all.forEach(p=>{const n=calcQte[p.id];const pate=n*p.poids;const farine=pate/p.rdt;tot+=farine;const pet=calcPetrin(farine);
-    rows+='<div class="calc-rr"><div class="cl"><div class="crn">'+p.nom+'</div>'
-      +'<div class="crd">'+n+' '+calcUnit(p.mode)+' · '+calcR05(pate)+' kg de pâte</div>'
+  // v20.389 — les produits d'une même pâte (pain de mie + burger + hotdog = pâte viennoise) se pétrissent ensemble :
+  // une ligne par pâte, le pétrin se choisit sur le total (Phil, 14/12/2026 : « le pain de mie se pétrit avec les burgers »)
+  const grp={},ordre=[];
+  all.forEach(p=>{const k=p.pate||p.id;if(!grp[k]){grp[k]=[];ordre.push(k);}grp[k].push(p);});
+  ordre.forEach(k=>{const L=grp[k];let pate=0,farine=0;const det=[];
+    L.forEach(p=>{const n=calcQte[p.id];const pt=n*p.poids;pate+=pt;farine+=pt/p.rdt;det.push(n+' '+calcUnit(p.mode).replace(/s$/,n>1?'s':'')+(L.length>1?' '+p.nom.toLowerCase():''));});
+    tot+=farine;const pet=calcPetrin(farine);
+    const nom=L.length>1?k:L[0].nom;
+    rows+='<div class="calc-rr"><div class="cl"><div class="crn">'+nom+'</div>'
+      +'<div class="crd">'+(L.length>1?det.join(' + '):det[0])+' · '+calcR05(pate)+' kg de pâte</div>'
       +'<span class="calc-pill '+pet.cls+'">'+pet.txt+'</span></div>'
       +'<div class="crr"><div class="cf">'+calcR05(farine)+'<small> kg farine</small></div></div></div>';});
   const totHtml=all.length?'<div class="calc-tot"><span class="clbl">Total farine</span><span class="cval">'+calcR05(tot)+' kg</span></div>':'';
