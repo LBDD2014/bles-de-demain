@@ -19,7 +19,8 @@ const CORS = {
 };
 const MODEL = "claude-opus-5-5";
 
-const str = { type: ["string", "null"] };
+// 14/12 : l'API limite à 16 champs « peut être vide » ; les textes sont donc toujours des chaînes ("" = absent, remis à null après lecture)
+const str = { type: "string" };
 const nb = { type: ["number", "null"] };
 const SCHEMA = {
   type: "object",
@@ -54,8 +55,7 @@ const SCHEMA = {
           tva_pct: nb,
           ingredient_id: str,
           contenance: nb,
-          // 14/12 : « type: [string, null] + enum » est refusé par l'API (toute lecture échouait) → anyOf
-          contenance_unite: { anyOf: [{ type: "string", enum: ["kg", "g", "L", "cl", "pièce"] }, { type: "null" }] },
+          contenance_unite: { type: "string", enum: ["kg", "g", "L", "cl", "pièce", ""] },
           ignore: { type: "boolean" },
           confiance: { type: "string", enum: ["haute", "moyenne", "basse"] },
           lot: str,
@@ -120,8 +120,8 @@ Une entrée dans "lignes" par ligne d'article de la facture, dans l'ordre :
 Ne sont PAS des lignes : les mentions de lot, DDM, DLC, DLUO (reportées dans lot / dlc de l'article concerné), « Qte= », la composition détaillée d'un article (« MILLET 25% »), les horaires de livraison, les titres de bon de livraison ou de commande, « rupture », « montant de commande », les sous-totaux, le relevé des factures précédentes.
 - confiance : "basse" quand la ligne est mal lisible ou que tu as dû deviner un chiffre.
 
-N'invente rien : un chiffre illisible vaut null. Ne recopie pas deux fois une ligne présente sur deux pages.
-Dans "remarques", une phrase courte si quelque chose cloche (page coupée, totaux qui ne tombent pas juste, plusieurs factures sur le même document), sinon null.
+N'invente rien : un chiffre illisible vaut null ; un texte absent ou illisible vaut "" (chaîne vide), jamais null. Ne recopie pas deux fois une ligne présente sur deux pages.
+Dans "remarques", une phrase courte si quelque chose cloche (page coupée, totaux qui ne tombent pas juste, plusieurs factures sur le même document), sinon "" (vide).
 
 Fournisseurs déjà connus : ${fournisseurs.map((f: any) => f.nom).join(", ") || "(aucun)"}.
 CATALOGUE des matières :
@@ -145,8 +145,15 @@ ${catalogue || "(vide : ingredient_id à null partout)"}`;
   if (msg.stop_reason === "refusal") return { erreur: "Lecture refusée par l'IA. Saisis cette facture à la main.", status: 422 };
   if (msg.stop_reason === "max_tokens") return { erreur: "Facture trop longue pour une seule lecture : envoie-la en plusieurs morceaux (pages).", status: 422 };
   const txt = (msg.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-  try { return { lecture: JSON.parse(txt), modele: msg.model, usage: msg.usage }; }
+  try { return { lecture: videsEnNull(JSON.parse(txt)), modele: msg.model, usage: msg.usage }; }
   catch { return { erreur: "Lecture impossible (réponse illisible)", status: 502 }; }
+}
+
+// les textes vides ("") redeviennent null : l'écran et la suite du code attendent null pour « absent »
+function videsEnNull(o: any): any {
+  if (Array.isArray(o)) return o.map(videsEnNull);
+  if (o && typeof o === "object") { const r: any = {}; for (const k of Object.keys(o)) r[k] = k === "bons_livraison" ? o[k] : videsEnNull(o[k]); return r; }
+  return typeof o === "string" && o.trim() === "" ? null : o;
 }
 
 // ===================== v20.380 — factures reçues par mail (programme Gmail de Phil) =====================
