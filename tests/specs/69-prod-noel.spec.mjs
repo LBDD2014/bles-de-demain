@@ -38,6 +38,48 @@ const ligne = (page, k) => page.evaluate((kk) => { const tr = document.querySele
 
 export const tests = [
   {
+    name: 'Prod Noël Tours (v20.386) — feuilles 2025 de Tours en objectif, pains faits à Tours dans son Prévis, pain de mie et brioches au Local, commandes déduites',
+    fn: async (ctx) => {
+      const d = db();
+      d.products.push({ id: 'vv_bca', tenant_id: T, name: 'Brioche Cannelle', category: 'viennoiserie', actif: true, usage: 'both', supply_by_boutique: sup({ veigne: 'on_site', tours: 'local' }) });
+      d.special_orders.push({ id: 't1', tenant_id: T, origin_shop: 'tours', production_shop: 'tours', customer_name: 'Client T', customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J24, pickup_time: '09:00', status: 'confirmee', notes: null });
+      d.special_order_items.push({ id: 't1-0', order_id: 't1', product_id: 'vp_tra', qty: 30, tranche: false, position: 0, notes: null }, { id: 't1-1', order_id: 't1', product_id: null, product_name_custom: 'Pain nordique', qty: 2, tranche: false, position: 1, notes: null });
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'tours');
+      await page.evaluate(() => { noelUnlocked = true; setVue('prod_noel'); });
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => prodNoelSet('vue', 'tours'));
+      assertEq(await obj(page, 'tours', 'vp_tra'), 500, 'Tours Tradition : feuille 2025 (500)');
+      assertEq(await obj(page, 'tours', 'vp_mie'), 100, 'pain de mie : 100 (carré, Phil)');
+      assertEq(await obj(page, 'tours', 'vv_bca'), 20, 'brioche cannelle 20');
+      assertEq(await prev(page, 'tours', 'vp_tra'), 470, 'Prévis Tours = 500 − 30 commandés');
+      assertEq(await prev(page, 'tours', 'vp_mie'), null, 'pain de mie : pas dans le Prévis de Tours (réassort au Local)');
+      assertEq(await prev(page, 'tours', 'vv_bca'), null, 'brioche : pas dans le Prévis de Tours');
+      let r = await ligne(page, 'vp_tra');
+      assertEq([r[1], r[4], r[6], r[7]], ['500', '30', '470', '500'], 'ligne Tradition : 2025 / cmd / magasin / total');
+      r = await ligne(page, 'noel_brioche_pepites');
+      assertEq(r[1], '1 cadre', 'brioche pépites : « 1 cadre » sur la feuille 2025');
+      r = await ligne(page, 'vp_nor');
+      assertEq(r[4], '2', '« Pain nordique » = Norvégien');
+      const grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
+      assertEq(grp, ['🟢 Fait à Tours', '🟡 Fait au Local (Tours le commande par réassort)'], 'Tours : deux groupes');
+      // le 31 : feuille du 31
+      await page.evaluate(() => prodNoelSet('md', '12-31'));
+      await page.waitForFunction(() => document.querySelector('.pn-t tr[data-k="vp_tra"]'));
+      r = await ligne(page, 'vp_tra');
+      assertEq([r[1], r[7]], ['340', '340'], '31 : Tradition 340');
+      // Atelier Local : le pain de mie et la brioche de Tours y sont, pas sa Tradition
+      await page.evaluate(() => { prodNoelSet('md', '12-24'); prodNoelSet('vue', 'a-l'); });
+      r = await ligne(page, 'vv_bca');
+      assertEq(r[r.length - 2], '32', 'Atelier Local : brioche cannelle Veigné 12 + Tours 20');
+      r = await ligne(page, 'vp_tra');
+      assertEq(r[r.length - 2], '770', 'Atelier Local : la Tradition de Tours n\'y est pas');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    },
+  },
+  {
     name: 'Prod Noël — code 24, objectifs de départ, magasin = objectif − commandes écrit dans le Prévis, vues atelier, saisie et recalcul',
     fn: async (ctx) => {
       const page = await preparePage(ctx, { db: db(), nowMs: NOW });
@@ -93,12 +135,14 @@ export const tests = [
       // Vue globale + coches
       await page.evaluate(() => prodNoelSet('vue', 'global'));
       r = await ligne(page, 'vp_tra');
-      assertEq(r.slice(0, 5).map((x) => x.split(' ')[0]), ['Tradition', '800', '—', '640', '130'], 'globale : Veigné / Tours / St-Av / marché');
-      assert(/^1\D?570$/.test(r[5]), 'total Tradition 1 570 : ' + r[5]);
+      assertEq(r.slice(0, 5).map((x) => x.split(' ')[0]), ['Tradition', '800', '500', '640', '130'], 'globale : Veigné / Tours (feuille 2025) / St-Av / marché');
+      assert(/^2\D?070$/.test(r[5]), 'total Tradition 2 070 : ' + r[5]);
+      assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_tra"] td:nth-child(3)').className), 'pn-ct', 'Tradition de Tours en vert (faite à Tours)');
       assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_tra"] td:nth-child(2)').className), 'pn-cv', 'Tradition de Veigné en violet');
       assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_tra"] td:nth-child(4)').className), 'pn-cl', 'Tradition de St-Av en jaune');
       r = await ligne(page, 'vp_mie');
-      assertEq(r[2], '—', 'Tours : pas d\'objectif pain de mie ici');
+      assertEq(r[2].split(' ')[0], '100', 'Tours : pain de mie 100 (carré seulement en 2026)');
+      assertEq(await page.evaluate(() => document.querySelector('.pn-glob tr[data-k="vp_mie"] td:nth-child(3)').className), 'pn-cl', 'pain de mie de Tours fait au Local');
       await page.evaluate(() => prodNoelSource('tours', false));
       const ths = await page.evaluate(() => [...document.querySelectorAll('.pn-glob thead th')].map((t) => t.innerText.trim()));
       assertEq(ths, ['Pain', 'Veigné', 'St-Avertin', 'Marché Amboise', 'Total'], 'Tours décoché : colonne cachée');

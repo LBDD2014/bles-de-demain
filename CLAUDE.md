@@ -382,6 +382,12 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   🟡 Atelier Local (produits du marché hors liste de Noël en lignes de plus, `noelLignesMarche`). Vue **🌍 Vue globale** (`prodNoelGlobal`) : une ligne
   par pain, une colonne par destination **Veigné / Tours (pain de mie) / St-Avertin / Marché Amboise** + Total, **cases à cocher** (`lbdd_pn_src`),
   case violette = fait à Veigné, jaune = fait au Local, « dont N cmd + N 🔪 » en petit. Les vues Atelier restent (feuilles de production).
+- **v20.386 (14/12) — Tours complet** (Phil : feuilles « Production Noël 2025 » de Tours du 24 et du 31, « on repart sur les mêmes quantités,
+  déduites à chaque commande ») : vue **Tours** = tous ses pains, objectif de départ = feuille 2025 (`NOEL_2025_TOURS`, `noelDefautTours`), Prévis de
+  Tours écrit pour ses **pains faits sur place** (supply `on_site`) ; **pain de mie (carré seulement en 2026 : 100 le 24, 40 le 31) et brioches = Local**
+  (`noelToursLocal`), commandés par Tours en réassort, comptés dans 🟡 Atelier Local, jamais dans le Prévis de Tours. Brioche pépites « 1 cadre » :
+  objectif vide. Vert = fait à Tours (vue globale). « Pain nordique » = Norvégien (commande rattachée). Marchés déplacés Noël 2026 : Amboise jeudis 24 et 31,
+  Beaujardin mercredi 23, pas de Beaujardin le 26. Test : spec 69.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
