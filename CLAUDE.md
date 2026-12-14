@@ -330,6 +330,9 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
 - **v20.400 — un bloc par produit** (Phil : « on voit mal que la cuisson et le retour sont sur la bonne case ») : chaque produit du Tableau marché = un bloc
   (`.market-item`, bandes alternées, trait épais entre deux produits), **bouton « 🔥 Cuisson · ↩️ Retour » + résumé sous le nom du produit** (`marcheSousBoutonHtml`),
   panneau ouvert dans le même bloc, bordé d'or, titré « <produit> · cuisson et retour ».
+- **v20.401 — Prod. Boulangers : seulement le marché du jour** (Phil : « pourquoi j'ai Beaujardin le vendredi ») : le pain du marché se cuit le jour même, la
+  colonne et le total ne comptent que le marché de la date affichée (Touriers : horizon de 3 jours inchangé). Rappel sous le nom **compact** : « 🧺 Amb. » + puces
+  BC / PTC / doré + note sur une ligne (complète au survol).
 - **v20.398 — ce que Veigné fait pour les marchés** (Phil, 14/12 : cake citron et cake marbré « doivent apparaître à Veigné et au Local en consultation,
   pour pas qu'ils oublient et pour que Veigné puisse l'envoyer ») : **bûches, bûchettes, Mont-Blanc et cakes** (`marcheFamille`, nom « cake ») = fait à Veigné.
   Tiroir **« 🧺 Marchés »** (`marcheVeigneTiroirHtml`, lecture seule, marchés des 3 prochains jours) : à Veigné (« À produire » : « à faire et à envoyer ») et

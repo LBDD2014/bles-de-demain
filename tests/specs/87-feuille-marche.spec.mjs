@@ -73,8 +73,13 @@ export const tests = [
       // Production du Local : Beaujardin déduit, rappel des consignes
       const prod = await page.evaluate(async () => { await loadMarketUpcoming('2026-07-23'); return { bj: marketUpcomingData.beaujardin._products.vt_trad, amb: marketUpcomingData.amboise._products.vt_trad, rappel: marcheRappelHtml('vt_trad', ['amboise', 'beaujardin']) }; });
       assertEq([prod.amb, prod.bj], [60, 19], 'Beaujardin 22 − 3 revenus d\'Amboise');
-      assert(/Amb\. 60 : 6 BC · 40 PTC · 14 dorés/.test(prod.rappel), 'rappel Amboise : ' + prod.rappel);
-      assert(/Beauj\. 19 : 5 BC · 15 dorés · 7 cm · − 3 revenus/.test(prod.rappel), 'rappel Beaujardin : ' + prod.rappel);
+      const txt = prod.rappel.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      assert(/Amb\. 6 BC 40 PTC 14 dorés/.test(txt), 'rappel Amboise : ' + txt);
+      assert(/Beauj\. 5 BC 15 dorés − 3 revenus 7 cm/.test(txt), 'rappel Beaujardin : ' + txt);
+      // Prod. Boulangers : seulement le marché du jour (vendredi = Amboise, pas Beaujardin)
+      const cols = await page.evaluate(async () => { currentBoutique = 'local'; currentVue = 'prod_boul'; currentReapproDate = '2026-07-24'; await setVue('prod_boul'); currentReapproDate = '2026-07-24'; await changeProductionDate(0);
+        return [...document.querySelectorAll('.prod-table-header .col-c')].map((e) => e.textContent).join('|'); });
+      assert(/Amb/.test(cols) && !/Beauj/.test(cols), 'colonnes du vendredi : ' + cols);
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }
