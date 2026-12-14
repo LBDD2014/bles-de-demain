@@ -1318,6 +1318,17 @@ async function facLireUn(file){
   }catch(e){err=e.message||String(e);}
   if(!lec&&!err)err='lecture vide';
   const four=lec?facTrouverFour(lec.fournisseur):null;
+  // 14/12 — même fournisseur + même n° déjà enregistré : écartée (le fichier redéposé est retiré), on rouvre celle qui existe
+  if(four&&lec&&lec.numero){
+    const ex=await supa.from('ach_documents').select('*').eq('fournisseur_id',four.id).eq('type','facture');
+    const dbl=(ex.data||[]).find(x=>norm(x.numero)===norm(lec.numero));
+    if(dbl){
+      try{await supa.storage.from('achats').remove([path]);}catch(e){}
+      if(!facDocs.some(x=>String(x.id)===String(dbl.id)))facDocs.unshift(dbl);
+      toast('Facture n° '+lec.numero+' de '+four.nom+' déjà déposée'+(dbl.date_doc?' ('+dateCourte(dbl.date_doc)+')':'')+' : pas ajoutée une 2e fois');
+      return dbl.id;
+    }
+  }
   const doc={type:'facture',societe:facSoc,fournisseur_id:four?four.id:null,fournisseur_nom:lec?lec.fournisseur||null:null,numero:lec?lec.numero||null:null,
     date_doc:lec?facDateOk(lec.date):null,total_ht:lec?lec.total_ht:null,total_tva:lec?lec.total_tva:null,total_ttc:lec?lec.total_ttc:null,
     fichier:path,fichier_type:mime,lecture:lec?Object.assign({},lec,{modele:modele}):{erreur:err},statut:'a_verifier',

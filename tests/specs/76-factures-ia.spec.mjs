@@ -102,12 +102,12 @@ export const tests = [
       await page.evaluate(async () => { facSoc = 'societe_1';
         window.__mockDB.ach_articles.push({ id: 9, fournisseur_id: 'four_metro', cle: 'ref:777', ingredient_id: 'ing_farine', contenance: 25, contenance_unite: 'kg', ignore: false });
         facArt = window.__mockDB.ach_articles.slice();
-        window.__mockDB.ach_documents.push({ id: 50, type: 'facture', societe: 'societe_1', fournisseur_id: 'four_metro', numero: 'F-1001', date_doc: '2026-12-01', statut: 'valide' });
+        window.__mockDB.ach_documents.push({ id: 50, type: 'facture', societe: 'societe_1', fournisseur_id: 'four_metro', numero: 'F-0999', date_doc: '2026-12-01', statut: 'valide' });
         facDocs.push(window.__mockDB.ach_documents[0]); });
       const id = await page.evaluate(async () => await facLireUn(new File([new Uint8Array([1])], 'photo.jpg', { type: 'image/jpeg' })));
       const l = await page.evaluate(() => window.__mockDB.ach_lignes.find((x) => x.ref === '777'));
       assert(l.ingredient_id === 'ing_farine' && l.contenance === 25 && l.contenance_unite === 'kg', JSON.stringify(l));
-      await page.evaluate(async (i) => { await facOuvrir(i); }, String(id));
+      await page.evaluate(async (i) => { await facOuvrir(i); facSet('numero', 'F-0999'); }, String(id));   // n° corrigé à la main sur un n° existant
       assert((await page.locator('#facCtl').innerText()).includes('déjà enregistrée'), 'doublon');
       // fournisseur inconnu → « Nouveau », créé à la validation
       await page.evaluate(() => { window.__lecture = Object.assign({}, window.__lecture, { fournisseur: 'Moulin de la Vallée', numero: 'M-1', lignes: [] }); facFermer(); });
@@ -143,6 +143,23 @@ export const tests = [
       // un nom qui existe déjà : pas de doublon, la ligne est reliée
       const n = await page.evaluate(async () => { window.prompt = () => 'farine t65'; await facNouvMat(0); return { n: window.__mockDB.fab_ingredients.length, l: facEd.l[0].ingredient_id }; });
       assert(n.n === 3 && n.l === 'ing_farine', JSON.stringify(n));
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    },
+  },
+  {
+    name: 'Factures — redéposer une facture déjà enregistrée (même fournisseur, même n°) : écartée, rien de créé, celle qui existe est rendue',
+    fn: async (ctx) => {
+      const page = await ouvrir(ctx, LECTURE);
+      await page.evaluate(() => ftTab('fac'));
+      const r = await page.evaluate(async () => {
+        facSoc = 'societe_1';
+        const f = () => new File([new Uint8Array([37, 80, 68, 70])], 'metro.pdf', { type: 'application/pdf' });
+        const a = await facLireUn(f()); const b = await facLireUn(f());
+        return { a, b, docs: window.__mockDB.ach_documents.length, lignes: window.__mockDB.ach_lignes.length, txt: document.body.innerText };
+      });
+      assert(String(r.a) === String(r.b) && r.docs === 1 && r.lignes === 3, JSON.stringify({ a: r.a, b: r.b, docs: r.docs, lignes: r.lignes }));
+      assert(r.txt.includes('déjà déposée'), 'message attendu');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     },
