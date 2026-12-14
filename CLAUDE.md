@@ -951,6 +951,10 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   12). Quantités absentes des fiches laissées vides (jamais inventées) ; **produits achetés composés à allergènes vides** (mayonnaise, pesto, jambons,
   rosette, coppa, croûtons, wrap, pain bagnat, tomates confites…) → tant qu'ils ne sont pas cochés, l'affiche garde les allergènes déclarés.
   Retour arrière : supprimer `ft_compositions` `cmp_*`, `ft_lignes` / `ft_recettes` `trt_*` et les 66 matières `ft_*` créées ce jour-là.
+- **« Mexicain » fusionné dans « Wrap mexicain » (14/12/2026, Phil : « c'est le même », données seulement)** : `mexicain_1wq2sw` était la fiche de
+  **Tours** (sur place, 5,50 €) ; « Wrap mexicain » (`wrap_mexicain_wzj1t4`, 6,50 €) est maintenant aussi **Tours = sur place**. Ventes (64 jours) et
+  prévis (46) de Tours + 2 lignes de spéciales passées sur le Wrap ; fiche Mexicain **désactivée** ; ses 9 lignes de ventes restantes (Veigné / St-Av,
+  vides, en double du Wrap) restent dessus. Sauvegarde `data-backups/2026-12-14-mexicain-fusion-avant.json`.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
