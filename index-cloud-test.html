@@ -3068,7 +3068,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.391';
+const APP_VERSION  = 'v20.392';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -4815,6 +4815,7 @@ await loadSpecialOrdersForProduction(currentReapproDate);
 if (currentBoutique === 'veigne') {
 await loadVeigneSalesForProduction(currentReapproDate);
 await loadStAvSalesForProduction(currentReapproDate);
+await loadVeignePatStockSeul();   // v20.392 — pièces par grille des commandes St-Av
 // v20.192 — restes de la veille (Veigné + St-Av) pour déduire du « à produire »
 await loadProductionNetInputs(['veigne', 'saint-avertin'], currentReapproDate);
 // v20.201 — plaquettes à faire ici pour des commandes produites ailleurs
@@ -9329,6 +9330,43 @@ if (q > 0) productionToursSalesByProduct[pid] = q;
 });
 }
 
+// v20.392 — Veigné fabrique aussi d'après le PRÉVIS de St-Avertin (Phil, 14/12/2026) :
+//  • traiteur / gros gâteaux / gâteaux secs : tous les jours (v20.23) ;
+//  • petits gâteaux livrés par Veigné : le MARDI (St-Av est fermée le lundi : pas de commande
+//    la veille, l'atelier sort ses gâteaux d'après son prévis) ;
+//  • bûchettes : tous les jours pendant leur période (envoyées au jour le jour) — la règle
+//    s'éteint toute seule quand les fiches bûchettes sont désactivées.
+// Une commande « Cmd Veigné Pât. » de St-Av pour le même gâteau (préparée dans Stock Pât.)
+// est retirée du prévis : le plus grand des deux, jamais la somme.
+const VEIGNE_SA_PREVIS_CATS = ['traiteur', 'patisserie_gros', 'gateaux_secs'];
+function estBuchette(p) { return !!p && (/^noel_buchette_/.test(p.id || '') || /^b[uû]chette/i.test(p.name || '')); }
+function veigneFaitPrevisStAv(p, iso) {
+  if (!p) return false;
+  if (VEIGNE_SA_PREVIS_CATS.indexOf(p.category) !== -1) return true;
+  if (p.category !== 'patisserie_petits' || getProductSupply(p, 'saint-avertin') !== 'veigne') return false;
+  return estBuchette(p) || new Date((iso || currentReapproDate) + 'T12:00').getDay() === 2;
+}
+// pièces déjà commandées par St-Av dans Cmd Veigné Pât. ce jour-là, rattachées à la fiche vendue
+function stAvCmdPatPieces(pid) {
+  const d = productionData['saint-avertin'] || {};
+  let n = 0;
+  Object.keys(d).forEach(function(k) {
+    const q = parseQty(d[k] && d[k].commander) || 0;
+    if (q <= 0) return;
+    const p = (products || []).find(function(x) { return x.id === k; });
+    if (!p || getProductSupply(p, 'saint-avertin') !== 'veigne') return;
+    if (k !== pid && pbVenteKey(k) !== pid) return;
+    n += q * pbMult(p, veignePatStockData);
+  });
+  return n;
+}
+async function loadVeignePatStockSeul() {
+  const { data, error } = await supa.from('veigne_pat_stock').select('*').eq('tenant_id', TENANT_ID);
+  if (error) return;
+  veignePatStockData = {};
+  (data || []).forEach(function(r) { veignePatStockData[r.product_id] = r; });
+}
+
 // v20.11 — Charge les Matins de Saint-Avertin (pour les produits traiteur que
 // Veigné produit pour St-Av). Pour le pâtissier traiteur Veigné, c'est crucial
 // de voir aussi les besoins St-Av (sinon il sous-produit).
@@ -9732,6 +9770,7 @@ if (currentBoutique === 'veigne') {
 await loadVeigneSalesForProduction(currentReapproDate);
 // v20.11 — recharger les Matins St-Av (traiteur)
 await loadStAvSalesForProduction(currentReapproDate);
+await loadVeignePatStockSeul();   // v20.392
 // v20.192 — restes de la veille du nouveau jour
 await loadProductionNetInputs(['veigne', 'saint-avertin'], currentReapproDate);
 await loadPlaquettesForProduction(currentReapproDate);
@@ -10040,10 +10079,10 @@ function psCompute() {
         const rp = jour(D.reap, 'saint-avertin', iso);
         const G = {};
         const g = function(pid) { const k = venteKey[pid] || (venteKey[pid] = pbVenteKey(pid)); return (G[k] = G[k] || { pv: 0, rq: 0 }); };
-        // v20.23 : Veigné ne fabrique le prévis St-Av que pour traiteur / gros gâteaux / gâteaux secs
+        // v20.23 : traiteur / gros gâteaux / gâteaux secs ; v20.392 : + petits gâteaux le mardi, bûchettes tous les jours
         Object.keys(pv.v).forEach(function(pid) {
           const p = byId[pid];
-          if (p && ['traiteur', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1) g(pid).pv += net('saint-avertin', iso, pid, pv.v[pid]);
+          if (p && veigneFaitPrevisStAv(p, iso)) g(pid).pv += net('saint-avertin', iso, pid, pv.v[pid]);
         });
         Object.keys(rp.v).forEach(function(pid) {
           if (getProductSupply(byId[pid], 'saint-avertin') === 'veigne') g(pid).rq += rp.v[pid] * mult(pid);
@@ -10386,11 +10425,13 @@ function recomputeRowTotal(el, pid) {
   const prod = (products || []).find(function(x) { return x.id === pid; }) || { id: pid, category: _catOf(pid) };
   const mVRaw = (isToursProdV ? productionToursSalesByProduct[pid] : productionVeigneSalesByProduct[pid]) || 0;
   // v20.23 — à Veigné, Matin SA ne concerne que traiteur / gros gâteaux / gâteaux secs
-  const mSAEligible = !isVeignePatV || ['traiteur', 'patisserie_gros', 'gateaux_secs'].indexOf(prod.category) !== -1;
+  const mSAEligible = !isVeignePatV || veigneFaitPrevisStAv(prod, currentReapproDate);   // v20.392
   const mSARaw = mSAEligible ? (productionStAvSalesByProduct[pid] || 0) : 0;
   const mV = showResteNetV ? productionNetQty(isToursProdV ? 'tours' : 'veigne', prod, mVRaw) : mVRaw;
-  const mSA = showResteNetV ? productionNetQty('saint-avertin', prod, mSARaw) : mSARaw;
-  const resteNet = (mVRaw - mV) + (mSARaw - mSA);
+  const mSA0 = showResteNetV ? productionNetQty('saint-avertin', prod, mSARaw) : mSARaw;
+  const mSACmd = (isVeignePatV && mSAEligible && prod.category === 'patisserie_petits') ? stAvCmdPatPieces(pid) : 0;
+  const mSA = Math.max(0, mSA0 - mSACmd);
+  const resteNet = (mVRaw - mV) + (mSARaw - mSA0);
   let aprem = 0;
   let reste = 0;
   if (currentBoutique === 'local' && (currentVue === 'prod_boul' || currentVue === 'prod_tour')) {
@@ -10416,7 +10457,7 @@ function recomputeRowTotal(el, pid) {
   // v20.197 — les nets par boutique suivent la saisie, sinon ils affichent l'ancien
   // chiffre et le pâtissier prépare la mauvaise quantité pour la mauvaise boutique.
   refreshShopNet(row.querySelector('.matin-v-input'), mVRaw, mV, showResteNetV, 'net-v', isToursProdV ? 'Tours' : 'Veigné');
-  refreshShopNet(row.querySelector('.matin-sa-input'), mSARaw, mSA, showResteNetV, 'net-sa', 'St-Avertin');
+  refreshShopNet(row.querySelector('.matin-sa-input'), mSARaw, mSA0, showResteNetV, 'net-sa', 'St-Avertin');
 }
 
 // === v20.333 — COLONNES DE LA GRILLE DE PRODUCTION (les boulangers du Local, via Phil, 31/10 : « est-ce qu'on peut
@@ -10691,15 +10732,18 @@ const cMatinV = showResteNet ? productionNetQty(isToursProd ? 'tours' : 'veigne'
 // v20.16 — Le Local : pas de filtre catégorie ici (allProducts est déjà filtré par équipe).
 // v20.22 — Matin SA toujours depuis previs (pattern cohérent avec Veigné). Aprem/Reste J-1 restent depuis sales.
 // v20.23 — Veigné Pâtissier voit aussi Matin SA pour patisserie_gros + gateaux_secs (production à la demande).
-const veignePatVisibleCats = ['traiteur', 'patisserie_gros', 'gateaux_secs'];
-const matinSAEligible = showMatinSA && (!isVeignePat || veignePatVisibleCats.indexOf(p.category) !== -1);
+// v20.392 — + petits gâteaux le mardi, bûchettes tous les jours (veigneFaitPrevisStAv)
+const matinSAEligible = showMatinSA && (!isVeignePat || veigneFaitPrevisStAv(p, currentReapproDate));
 const stAvSale = productionStAvSalesFromTable[p.id] || {};
 // v20.198 — Touriers : besoin St-Av = max(prévis, réappro), jamais la somme
 const cMatinSARaw = matinSAEligible
   ? (isLocalTour ? Math.max(saPrevisRaw, saReapproRaw) : (productionStAvSalesByProduct[p.id] || 0))
   : 0;
 // v20.192 — Veigné produit aussi pour St-Av : son reste d'hier réduit d'autant son besoin
-const cMatinSA = (showResteNet && matinSAEligible) ? productionNetQty('saint-avertin', p, cMatinSARaw) : cMatinSARaw;
+const cMatinSANet0 = (showResteNet && matinSAEligible) ? productionNetQty('saint-avertin', p, cMatinSARaw) : cMatinSARaw;
+// v20.392 — petits gâteaux / bûchettes : ce que St-Av a déjà commandé (Stock Pât.) est retiré
+const saCmdPat = (isVeignePat && matinSAEligible && p.category === 'patisserie_petits') ? stAvCmdPatPieces(p.id) : 0;
+const cMatinSA = Math.max(0, cMatinSANet0 - saCmdPat);
 const cAprem = showApremSA ? (stAvSale.aprem || 0) : 0;
 // v20.181 — reste du soir de la veille (J-1 + J-2) chez St-Avertin
 const cResteBrut = showResteJ1 ? (productionStAvRestesVeille[p.id] || 0) : 0;
@@ -10708,7 +10752,7 @@ const cResteBrut = showResteJ1 ? (productionStAvRestesVeille[p.id] || 0) : 0;
 // déduisait dans le vide et le total partait en négatif (−23,5 le 24/08).
 const cReste = Math.min(cResteBrut, cMatinSA + cAprem);
 // v20.192 — ce qui a été retiré du besoin brut (affiché dans la colonne « Reste hier »)
-const cResteNet = (cMatinVRaw - cMatinV) + (cMatinSARaw - cMatinSA);
+const cResteNet = (cMatinVRaw - cMatinV) + (cMatinSARaw - cMatinSANet0);
 // v21.0.4.3 — Pros : qty cumulée des commandes pros du jour pour ce produit (filtre par vue)
 const cPros = showProsCol && proAgg[p.id] ? proAgg[p.id].totalQty : 0;
 // v20.8 + v20.9 + v20.11 — Veigné Pâtissier : Total = Matin V + Matin SA + Spé
@@ -10727,7 +10771,7 @@ p: p, veigne: cV, tours: cT, savertin: cS, spe: cSpe, matinV: cMatinVRaw, matinS
 aprem: cAprem, reste: cReste, resteBrut: cResteBrut, resteNet: cResteNet, pros: cPros,
 // v20.197 — net par boutique : « pour Veigné il en faut 3, pour St-Av 0 »
 matinVNet: cMatinV, matinSANet: cMatinSA,
-saDouble: saDouble, saPrevis: saPrevisRaw, saReappro: saReapproRaw,
+saDouble: saDouble, saPrevis: saPrevisRaw, saReappro: saReapproRaw, saCmdPat: saCmdPat,
 markets: marketVals, total: total,
 totalReassort: totalReassort,
 produitRaw: pl.produit, stockRaw: pl.stock,
@@ -11027,13 +11071,13 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
     // v20.11 — Matin SA éditable pour catégorie traiteur à Veigné Pâtissier
     // v20.16 — Matin SA éditable pour pain/viennoiserie au Local (catégorie déjà filtrée en amont)
     // v20.23 — Veigné Pâtissier édite aussi patisserie_gros + gateaux_secs (depuis St-Av)
-    const veignePatVisibleCatsR = ['traiteur', 'patisserie_gros', 'gateaux_secs'];
-    const matinSAEditable = !isVeignePat || veignePatVisibleCatsR.indexOf(r.p.category) !== -1;
+    const matinSAEditable = !isVeignePat || veigneFaitPrevisStAv(r.p, currentReapproDate);   // v20.392
     if (matinSAEditable) {
       const matinSADisp = r.matinSA > 0 ? formatQty(r.matinSA) : '';
       const inpSA = '<input type="text" inputmode="decimal" class="prod-input matin-sa-input' + (r.matinSA > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(matinSADisp) + '" placeholder="-" oninput="handleMatinSAInput(this)" onfocus="this.select()" style="color:' + (r.matinSA > 0 ? 'var(--blue)' : 'inherit') + ';font-weight:700">';
       rowHtml += '<div class="prod-shop-cell">' + inpSA
-        + shopNetHtml(r.matinSA, r.matinSANet, showResteNet, 'net-sa', 'St-Avertin')
+        + shopNetHtml(r.matinSA, r.matinSANet + (r.saCmdPat || 0), showResteNet, 'net-sa', 'St-Avertin')
+        + (r.saCmdPat > 0 ? '<div class="prod-shop-net sa-cmdpat" title="' + escapeHtml('St-Avertin a aussi commandé ' + formatQty(r.saCmdPat) + ' dans Cmd Veigné Pât. (préparés depuis Stock Pât.) : retirés de son prévis, on ne fait jamais les deux → ' + formatQty(r.matinSANet) + ' à produire ici.') + '">📦 −' + formatQty(r.saCmdPat) + ' <span class="net-val">' + formatQty(r.matinSANet) + '</span></div>' : '')
         // v20.198 — prévis ET réappro remplis le même jour : on retient le plus grand,
         // mais on le dit. Trancher en silence masquerait soit une double saisie, soit
         // un besoin réel qu'on est en train d'ignorer.

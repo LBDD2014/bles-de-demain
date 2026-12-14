@@ -797,6 +797,17 @@ son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, cal
 en compte (N) »** (`mecToutMettreEnCompte`, confirmation, une seule écriture `in('id', …)`, signée `backoffice`) ; « ✕ Tous les pros » revient.
 Le filtre site × état s'applique aussi au pro choisi.
 
+## Veigné fabrique d'après le prévis de St-Avertin (v20.392, 14/12/2026)
+
+Avant : l'écran « À produire » de Veigné ne prenait le prévis St-Av que pour traiteur / gros gâteaux / gâteaux secs (v20.23) ; les petits
+gâteaux de St-Av passaient par Cmd Veigné Pât. (Stock Pât.). Phil : « la production pâtisserie voit le prévis de St-Avertin le mardi matin,
+c'est eux qui sortent les gâteaux le mardi pour St-Avertin » (St-Av fermée le lundi : pas de commande la veille) + « en période de bûchettes,
+les voir à Veigné, elles sont envoyées dans les boutiques au jour le jour ». Règle `veigneFaitPrevisStAv(p, iso)` : + **petits gâteaux livrés par
+Veigné le mardi**, + **bûchettes tous les jours** (`estBuchette` : fiches `noel_buchette_*` / nom « Bûchette… » ; s'éteint avec les fiches).
+Une commande Cmd Veigné Pât. de St-Av pour le même gâteau ce jour-là (`stAvCmdPatPieces`, × pièces `pbMult`, fiche vendue `pbVenteKey`) est
+**retirée** du prévis (repère « 📦 −N ») : le plus grand des deux, jamais la somme. Grille 🗓️ Semaine : même règle. Tours ne saisit pas de prévis
+pour les bûchettes (fiche Tours = livrée par Veigné) : ses bûchettes restent dans Cmd Veigné Pât. Test : spec 85.
+
 ## 🏠 BackOffice : accueil « À regarder » + 4 familles (v20.391, 14/12/2026, maquette `backoffice-accueil-mockup.html` validée)
 
 Phil : « trop d'onglets », « ne pas savoir ce qui est en retard ». La barre du bas du BackOffice = **🏠 À regarder** (pastille = nombre de tuiles
