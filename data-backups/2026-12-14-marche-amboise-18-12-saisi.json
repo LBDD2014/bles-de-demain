@@ -1,0 +1,6 @@
+{
+  "date": "2026-12-14",
+  "raison": "Amboise du 18/12 complété d'après la feuille Excel du 11/12 (choix de Phil). 15 pains déjà saisis sur une tablette (dev_jlesov, 15h07-15h14) laissés intacts : ajout seulement des produits absents (42 lignes, updated_by = 'claude-excel'). Tradition et Tradition graines non saisies (la tablette compte les baguettes en pièces : Baguette Épeautre 60).",
+  "produits_coches_marches": ["vv_edb", "pde"],
+  "retour_arriere": "delete from market_entries where market_id='amboise' and service_date='2026-12-18' and updated_by='claude-excel'; delete from market_day_notes where market_id='amboise' and service_date='2026-12-18' and updated_by='claude-excel';"
+}
