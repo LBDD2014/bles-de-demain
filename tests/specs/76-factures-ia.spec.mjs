@@ -126,4 +126,25 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'Factures — « ➕ Nouvelle matière » sur une ligne : matière créée (nom proposé, unité de la contenance), ligne reliée, nom existant = simplement relié',
+    fn: async (ctx) => {
+      const L = JSON.parse(JSON.stringify(LECTURE));
+      L.lignes[1] = { ref: '204', libelle: 'CREME UHT SUP PRESIDENT 35%', qte: 6, unite_facture: 'bidon', prix_unitaire_ht: 48, montant_ht: 288, tva_pct: 5.5, ingredient_id: null, contenance: 10, contenance_unite: 'L', ignore: false, confiance: 'haute' };
+      const page = await ouvrir(ctx, L);
+      await page.evaluate(() => ftTab('fac'));
+      const id = await page.evaluate(async () => { facSoc = 'societe_1'; return await facLireUn(new File([new Uint8Array([37, 80, 68, 70])], 'f.pdf', { type: 'application/pdf' })); });
+      await page.evaluate(async (i) => { renderFac(); await facOuvrir(i); }, String(id));
+      const propose = await page.evaluate(async () => { let p = ''; window.prompt = (t, v) => { p = v; return 'Crème UHT 35 %'; }; await facNouvMat(1); return p; });
+      assert(propose === 'Creme uht sup president 35%', propose);
+      const r = await page.evaluate(() => ({ m: window.__mockDB.fab_ingredients.find((x) => x.nom === 'Crème UHT 35 %'), l: facEd.l[1], txt: document.getElementById('ovb').innerText }));
+      assert(r.m && r.m.unite === 'L' && r.m.fiches_seul === true && r.m.allergenes === null, JSON.stringify(r.m));
+      assert(r.l.ingredient_id === r.m.id && r.txt.includes('4,80 €/L') , r.txt.slice(0, 2000));
+      // un nom qui existe déjà : pas de doublon, la ligne est reliée
+      const n = await page.evaluate(async () => { window.prompt = () => 'farine t65'; await facNouvMat(0); return { n: window.__mockDB.fab_ingredients.length, l: facEd.l[0].ingredient_id }; });
+      assert(n.n === 3 && n.l === 'ing_farine', JSON.stringify(n));
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    },
+  },
 ];

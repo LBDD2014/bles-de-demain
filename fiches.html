@@ -1352,6 +1352,22 @@ function facSetL(i,k,v){const l=facEd.l[i];if(!l)return;l[k]=v;
   if(k==='ingredient_id'&&v&&!(+l.contenance>0)){const a=facAppris(l,facEd.d.fournisseur_id);if(a&&a.contenance!=null){l.contenance=a.contenance;l.contenance_unite=a.contenance_unite;}}
   if(k==='qte'||k==='montant_ht'){if(l.qte>0&&l.montant_ht!=null)l.prix_unitaire_ht=Math.round(l.montant_ht/l.qte*10000)/10000;}
   renderFacEd();}
+// 14/12 — créer la matière depuis la ligne de facture, sans quitter la facture (nom proposé = le libellé, unité = celle de la contenance)
+async function facNouvMat(i,selEl){
+  const l=facEd&&facEd.l[i];if(!l)return;
+  const propose=String(l.libelle||'').toLowerCase().replace(/\s+/g,' ').trim().replace(/^./,c=>c.toUpperCase());
+  const nom=(prompt('Nom de la nouvelle matière (tu peux le raccourcir) :',propose)||'').trim();
+  if(!nom){if(selEl)selEl.value=l.ingredient_id||'';return;}
+  const deja=mats.find(m=>m.actif!==false&&norm(m.nom)===norm(nom));
+  if(deja){toast('« '+deja.nom+' » existe déjà : ligne reliée');facSetL(i,'ingredient_id',deja.id);return;}
+  const u=l.contenance_unite, unite=u==='L'||u==='cl'?'L':u==='pièce'?'pièce':'kg';
+  const row={id:matNewId(nom),nom:nom,categorie:'autre',unite:unite,bio:false,actif:true,fiches_seul:true,allergenes:null,rendement_pct:null};
+  const r=await supa.from('fab_ingredients').insert(row);
+  if(r.error){toast('Pas enregistré : '+(r.error.message||''));if(selEl)selEl.value=l.ingredient_id||'';return;}
+  mats.push(row);mats.sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom)));
+  toast('Matière « '+nom+' » créée (allergènes à renseigner dans Matières)');
+  facSetL(i,'ingredient_id',row.id);
+}
 function facPrixCell(l){
   const p=facPrixLigne(l,facEd.d.societe);
   if(l.ignore)return '<span class="muted">ignorée</span>';
@@ -1405,7 +1421,7 @@ function renderFacEd(){
       +'<td class="num"><input class="qte" style="width:64px" inputmode="decimal" value="'+esc(fq(l.qte))+'" onchange="facSetL('+i+',\'qte\',num(this.value))"><div class="s muted">'+esc(l.unite_facture||'')+'</div></td>'
       +'<td class="num"><input class="qte" style="width:76px" inputmode="decimal" value="'+esc(fq(l.prix_unitaire_ht))+'" onchange="facSetL('+i+',\'prix_unitaire_ht\',num(this.value))"></td>'
       +'<td class="num"><input class="qte" style="width:80px" inputmode="decimal" value="'+esc(fq(l.montant_ht))+'" onchange="facSetL('+i+',\'montant_ht\',num(this.value))"></td>'
-      +'<td><select style="max-width:180px" onchange="facSetL('+i+',\'ingredient_id\',this.value||null)">'+matOpts(l.ingredient_id)+'</select></td>'
+      +'<td><select style="max-width:180px" onchange="if(this.value===\'__new\')facNouvMat('+i+',this);else facSetL('+i+',\'ingredient_id\',this.value||null)">'+matOpts(l.ingredient_id)+'<option value="__new">➕ Nouvelle matière…</option></select></td>'
       +'<td style="white-space:nowrap"><input class="qte" style="width:60px" inputmode="decimal" value="'+esc(fq(l.contenance))+'" onchange="facSetL('+i+',\'contenance\',num(this.value))">'
       +'<select onchange="facSetL('+i+',\'contenance_unite\',this.value)">'+FAC_UNITES.map(u=>'<option'+(u===(l.contenance_unite||'kg')?' selected':'')+'>'+u+'</option>').join('')+'</select></td>'
       +'<td style="min-width:110px">'+facPrixCell(l)+'</td>'
