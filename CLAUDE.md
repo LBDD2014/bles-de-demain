@@ -327,6 +327,9 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
 - **v20.399 — sous-ligne repliée** (Phil, 14/12 : « ça veut dire quoi tes chiffres », PTC bloqué à 1 sur une commande d'un pain) : sous chaque produit, un bouton
   **« 🔥 Cuisson · ↩️ Retour »** + le résumé (« 6 BC · 40 PTC · ↩️ 3 → Beaujardin ») ; ouvert = « **Sur les 15 du marché :** BC / PTC / N dorés », « Sur les 4 de la
   commande : … », « ↩️ Revenu du marché : … part à … » (`marcheSousOuvert`, `marcheSousToggle`). BC + PTC ne dépassent jamais le chiffre de la case.
+- **v20.400 — un bloc par produit** (Phil : « on voit mal que la cuisson et le retour sont sur la bonne case ») : chaque produit du Tableau marché = un bloc
+  (`.market-item`, bandes alternées, trait épais entre deux produits), **bouton « 🔥 Cuisson · ↩️ Retour » + résumé sous le nom du produit** (`marcheSousBoutonHtml`),
+  panneau ouvert dans le même bloc, bordé d'or, titré « <produit> · cuisson et retour ».
 - **v20.398 — ce que Veigné fait pour les marchés** (Phil, 14/12 : cake citron et cake marbré « doivent apparaître à Veigné et au Local en consultation,
   pour pas qu'ils oublient et pour que Veigné puisse l'envoyer ») : **bûches, bûchettes, Mont-Blanc et cakes** (`marcheFamille`, nom « cake ») = fait à Veigné.
   Tiroir **« 🧺 Marchés »** (`marcheVeigneTiroirHtml`, lecture seule, marchés des 3 prochains jours) : à Veigné (« À produire » : « à faire et à envoyer ») et

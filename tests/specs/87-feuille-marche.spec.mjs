@@ -22,9 +22,10 @@ export const tests = [
       await page.evaluate(async () => { setVue('marche'); });
       await page.waitForTimeout(400);
       await page.evaluate(async () => { currentMarketDate = '2026-07-24'; await loadMarketEntries('amboise', currentMarketDate); renderMarket(); });
-      await page.waitForSelector('.mf-sub[data-pid="vt_trad"]');
-      const ferme = await page.evaluate(() => document.querySelector('.mf-sub[data-pid="vt_trad"]').innerText);
-      assert(/Cuisson/.test(ferme) && !/Sur les/.test(ferme), 'replié par défaut : ' + ferme);
+      await page.waitForSelector('.mf-sub-btn[data-pid="vt_trad"]');
+      const ferme = await page.evaluate(() => ({ btn: document.querySelector('.mf-sub-btn[data-pid="vt_trad"]').innerText, panneau: !!document.querySelector('.mf-sub[data-pid="vt_trad"]'),
+        dansLaLigne: !!document.querySelector('.market-item .market-row .mf-sub-btn[data-pid="vt_trad"]') }));
+      assert(/Cuisson/.test(ferme.btn) && !ferme.panneau && ferme.dansLaLigne, 'replié, bouton sous le nom : ' + JSON.stringify(ferme));
       await page.evaluate(() => marcheSousToggle('vt_trad'));
       const ouvert = await page.evaluate(() => document.querySelector('.mf-sub[data-pid="vt_trad"]').innerText);
       assert(/Sur les 60 du marché/.test(ouvert) && /Sur les 4 de la commande/.test(ouvert), 'libellés : ' + ouvert);
