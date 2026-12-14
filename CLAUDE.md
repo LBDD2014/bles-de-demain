@@ -393,6 +393,10 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   (`noelToursLocal`), commandés par Tours en réassort, comptés dans 🟡 Atelier Local, jamais dans le Prévis de Tours. Brioche pépites : « 1 cadre » =
   24 brioches. Vert = fait à Tours (vue globale). « Pain nordique » = Norvégien (commande rattachée). Marchés déplacés Noël 2026 : Amboise jeudis 24 et 31,
   Beaujardin mercredi 23, pas de Beaujardin le 26. Test : spec 69.
+- **v20.395 (14/12) — 🖨 Imprimer A4** (Phil : « je dois pouvoir imprimer sur feuille A4 », choix « l'écran affiché ») : bouton en haut de l'onglet,
+  imprime **le jour et la vue affichés** (« Voir 2025 » respecté) par l'onglet d'impression (`_printDocument`, imprimante A4) : même tableau, cases de
+  saisie remplacées par leur chiffre, colonne des barres retirée, couleurs violet / jaune / vert gardées, chiffres clés en tête ; **vue globale en paysage**,
+  les autres en portrait (`prodNoelSheetHtml`, `prodNoelPrint`, `PN_PRINT_CSS`). Test : spec 69.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.

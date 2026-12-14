@@ -2860,6 +2860,7 @@ outline: none; border-color: var(--gold); background: white;
 /* v20.370 — 🎄 Prod Noël */
 .pn{padding:12px 12px 90px}
 .pn-head h2{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;color:var(--grey-dark)}
+.pn-print{float:right;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--gold);background:#fff;color:var(--grey-dark);font-weight:700;font-size:14px;cursor:pointer}
 .pn-sub{display:block;color:#6b6d78;font-size:14px;margin-bottom:10px}
 .pn-warn{background:#fff3e0;border:1px solid var(--orange);color:#8a4b0f;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14px}
 .pn-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
@@ -3068,7 +3069,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.394';
+const APP_VERSION  = 'v20.395';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21518,7 +21519,7 @@ function renderProdNoel() {
   const editable = s.tableOk && ['veigne', 'saint-avertin', 'tours'].indexOf(s.vue) !== -1;
   const f = function(n) { return n == null ? '' : formatQty(n); };
   let h = '<div class="pn">';
-  h += '<div class="pn-head"><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste (écrit dans le Prévis de la boutique).</span></div>';
+  h += '<div class="pn-head"><button type="button" class="pn-print" onclick="prodNoelPrint()">🖨 Imprimer A4</button><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste (écrit dans le Prévis de la boutique).</span></div>';
   if (!s.tableOk) h += '<div class="pn-warn">⚠️ La mise à jour de la base (migration v20.370) n\'est pas encore lancée : lecture seule, l\'objectif affiché est le Prévis de chaque boutique.</div>';
   h += '<div class="pn-tabs pn-days">' + NOEL_JOURS.map(function(m) { return '<button class="' + (m === md ? 'on' : '') + '" onclick="prodNoelSet(\'md\',\'' + m + '\')">' + nomJour(m) + '</button>'; }).join('') + '</div>';
   h += '<div class="pn-tabs">' + vues.map(function(x) { return '<button class="' + (x[0] === s.vue ? 'on' : '') + '" onclick="prodNoelSet(\'vue\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
@@ -21580,6 +21581,51 @@ function renderProdNoel() {
   mc.innerHTML = h;
 }
 function prodNoelSet(k, v) { prodNoel[k] = v; renderProdNoel(); }
+// v20.395 — Phil : « onglet prod noel je dois pouvoir imprimer sur feuille A4 ». Imprime l'écran affiché (jour + vue, « Voir 2025 »
+// respecté) : même tableau, cases de saisie remplacées par leur chiffre, colonne des barres retirée, couleurs gardées. Vue globale en paysage.
+const PN_PRINT_CSS = '.pn-sheet{font-family:Georgia,serif;color:#2E3044;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  + '.pn-sheet h1{font-family:"Playfair Display",Georgia,serif;font-size:20px;margin:0 0 2px}.pn-sheet .pn-s-sub{font-size:12px;color:#6b6d78;margin:0 0 8px}'
+  + '.pn-sheet .pn-s-kpi{font-size:13px;margin:0 0 8px}.pn-sheet .pn-s-kpi b{font-size:15px}'
+  + '.pn-sheet table{width:100%;border-collapse:collapse;font-size:12px}.pn-sheet th,.pn-sheet td{padding:3px 6px;border:1px solid #d9cfb8;text-align:right;white-space:nowrap}'
+  + '.pn-sheet td:first-child,.pn-sheet th:first-child{text-align:left;white-space:normal}.pn-sheet th{font-size:11px;color:#474950}'
+  + '.pn-sheet thead tr:first-child th{text-align:center;font-size:12px}.pn-sheet tr{page-break-inside:avoid}'
+  + '.pn-sheet small{display:block;font-size:9px;color:#6b6d78}.pn-sheet .pn-25{background:#f6f2e9}.pn-sheet .pn-26{background:#fffaeb}'
+  + '.pn-sheet .pn-grp td{font-weight:700;text-align:left}.pn-sheet .pn-grp.pn-v td{background:#e6dcf5}.pn-sheet .pn-grp.pn-l td{background:#fbe7ad}.pn-sheet .pn-grp.pn-t td{background:#DCEBDD}'
+  + '.pn-sheet .pn-mag{font-weight:700;font-size:14px}.pn-sheet .pn-na{color:#9a9ca5}.pn-sheet .pn-plus{color:#D4701A;font-weight:700}.pn-sheet .pn-moins,.pn-sheet .pn-neg{color:#B83232;font-weight:700}'
+  + '.pn-sheet .pn-cv{background:#E4DBF5}.pn-sheet .pn-cl{background:#F8EDC4}.pn-sheet .pn-ct{background:#DCEBDD}.pn-sheet .pn-totrow td{font-weight:700;border-top:2px solid #8b8070}'
+  + '.pn-sheet .pn-s-leg{font-size:11px;color:#474950;margin-top:6px}.pn-sheet .pn-s-leg i{display:inline-block;width:10px;height:10px;border:1px solid #bbb;margin:0 3px 0 10px;vertical-align:-1px}';
+function prodNoelSheetHtml() {
+  const mc = document.getElementById('main-content'), tab = mc && mc.querySelector('.pn-scroll table');
+  if (!tab) return null;
+  const t = tab.cloneNode(true);
+  t.querySelectorAll('input.pn-in').forEach(function(i) {
+    const td = i.parentNode, v = String(i.value || '').trim();
+    td.innerHTML = v ? '<b>' + escapeHtml(v) + '</b>' : '<span class="pn-na">—</span>';
+  });
+  if (t.querySelector('.pn-bar')) {   // colonne des barres : à l'écran seulement
+    t.querySelectorAll('.pn-bar').forEach(function(b) { b.parentNode.remove(); });
+    const hr = t.querySelectorAll('thead tr');
+    if (hr[1] && hr[1].lastElementChild) hr[1].lastElementChild.remove();
+    const top = hr[0] && hr[0].lastElementChild;
+    if (top && top.colSpan > 1) top.colSpan = top.colSpan - 1;
+    t.querySelectorAll('.pn-grp td').forEach(function(td) { if (td.colSpan > 1) td.colSpan = td.colSpan - 1; });
+  }
+  const txt = function(sel) { const e = mc.querySelector(sel); return e ? e.textContent.trim() : ''; };
+  const vue = txt('.pn-tabs:not(.pn-days) button.on'), d = noelDate(prodNoel.md);
+  const kpi = Array.prototype.map.call(mc.querySelectorAll('.pn-kpi'), function(k) { const b = k.querySelector('b'), sp = k.querySelector('span'); return '<b>' + escapeHtml(b ? b.textContent : '') + '</b> ' + escapeHtml(sp ? sp.textContent : ''); }).join(' · ');
+  const leg = prodNoel.vue === 'global'
+    ? '<i style="background:#E4DBF5"></i>Fait à Veigné<i style="background:#F8EDC4"></i>Fait au Local<i style="background:#DCEBDD"></i>Fait à Tours'
+    : 'Magasin = total − commandes − commandes 🔪 tranchées. Magasin en rouge = les commandes dépassent l\'objectif.';
+  return '<style>' + PN_PRINT_CSS + '</style><div class="pn-sheet"><h1>🎄 Prod Noël · ' + escapeHtml(vue) + '</h1>'
+    + '<div class="pn-s-sub">' + escapeHtml(formatDateFr(d)) + ' · imprimé le ' + escapeHtml(new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + '</div>'
+    + (kpi ? '<div class="pn-s-kpi">' + kpi + '</div>' : '') + t.outerHTML + '<div class="pn-s-leg">' + leg + '</div></div>';
+}
+function prodNoelPrint() {
+  const html = prodNoelSheetHtml();
+  if (!html) { showToast('Rien à imprimer sur cette vue', 'error'); return; }
+  showToast('Dans la fenêtre d\'impression : choisir l\'imprimante A4 (pas la Brother)', 'sync');
+  _printDocument(html, '@page { size: A4 ' + (prodNoel.vue === 'global' ? 'landscape' : 'portrait') + '; margin: 10mm; }');
+}
 async function prodNoelObjectif(k, raw) {
   const s = prodNoel, site = s.vue, d = noelDate(s.md);
   if (['veigne', 'saint-avertin', 'tours'].indexOf(site) === -1 || !s.tableOk) return;

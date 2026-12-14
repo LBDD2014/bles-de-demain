@@ -188,5 +188,36 @@ export const tests = [
       const tabs = await page.evaluate(() => [...document.querySelectorAll('#bottom-nav .bnav-item')].map((b) => b.dataset.vue));
       assert(!tabs.includes('prod_noel'), 'pas d\'onglet hors saison');
     }
+  },
+  {
+    name: 'Prod Noël — 🖨 Imprimer A4 (v20.395) : la vue affichée, cases remplacées par leur chiffre, sans barres ; vue globale en paysage',
+    fn: async (ctx) => {
+      const page = await preparePage(ctx, { db: db(), nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => { noelUnlocked = true; setVue('prod_noel'); });
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => { prodNoelSet('vue', 'veigne'); window.open = () => ({ focus() {}, closed: false }); });
+      assert(await page.$('.pn-print'), 'bouton 🖨 Imprimer A4');
+      const ecran = await ligne(page, 'vp_tra');
+      await page.evaluate(() => prodNoelPrint());
+      const j = await page.evaluate(() => JSON.parse(localStorage.getItem('lbdd_print_job')));
+      assert(/A4 portrait/.test(j.pageRule), 'A4 portrait : ' + j.pageRule);
+      const f = await page.evaluate((html) => {
+        const d = document.createElement('div'); d.innerHTML = html;
+        const tr = d.querySelector('tr[data-k="vp_tra"]');
+        return { titre: d.querySelector('h1').textContent, inputs: d.querySelectorAll('input').length, barres: d.querySelectorAll('.pn-bar').length,
+          cells: [...tr.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()), nHead: d.querySelectorAll('thead tr')[1].cells.length };
+      }, j.html);
+      assert(/Veigné/.test(f.titre), 'titre avec la vue : ' + f.titre);
+      assertEq([f.inputs, f.barres], [0, 0], 'ni case de saisie ni barre');
+      assertEq(f.cells[f.cells.length - 1], ecran[ecran.length - 2], 'total (objectif) = le chiffre de la case');
+      assertEq(f.cells.length, f.nHead, 'en-tête et lignes alignés (colonne des barres retirée partout)');
+      await page.evaluate(() => prodNoelSet('vue', 'global'));
+      await page.evaluate(() => prodNoelPrint());
+      const g = await page.evaluate(() => JSON.parse(localStorage.getItem('lbdd_print_job')));
+      assert(/A4 landscape/.test(g.pageRule), 'vue globale en paysage');
+      assert(/Vue globale/.test(g.html) && /pn-glob/.test(g.html), 'tableau de la vue globale');
+    }
   }
 ];
