@@ -2898,6 +2898,25 @@ outline: none; border-color: var(--gold); background: white;
 .pn-totrow td{font-weight:700;border-top:2px solid #e2d6bb}
 </style>
 
+<style>/* v20.391 — BackOffice : familles + accueil « À regarder » */
+.bo-subnav{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#fff;border-bottom:1px solid #e6dcc6}
+.bo-sub{font-family:inherit;font-size:14px;padding:8px 14px;border-radius:20px;border:1px solid #e0d6bf;background:var(--cream);color:var(--brown);cursor:pointer}
+.bo-sub.on{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+.bo-acc{padding:6px 4px 30px}
+.bo-h{font-family:'Playfair Display',Georgia,serif;margin:4px 0 2px;font-size:22px;color:var(--brown)}
+.bo-muted{color:var(--grey-light);font-size:13.5px}
+.bo-sec{margin-top:20px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-light)}
+.bo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:8px}
+.bo-t{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:6px solid #bbb;cursor:pointer;position:relative}
+.bo-t.bo-noact{cursor:default}
+.bo-t.bo-r{border-left-color:var(--red)} .bo-t.bo-o{border-left-color:var(--orange)}
+.bo-ic{font-size:22px} .bo-n{font-size:28px;font-weight:700;font-family:Arial,sans-serif;margin-top:4px;color:var(--grey)}
+.bo-t.bo-r .bo-n{color:var(--red)} .bo-t.bo-o .bo-n{color:var(--orange)}
+.bo-l{font-size:15px;font-weight:700;margin-top:2px;color:var(--brown)} .bo-d{font-size:13px;color:var(--grey-light);margin-top:4px;line-height:1.4}
+.bo-go{position:absolute;right:12px;top:12px;font-size:12px;color:var(--gold-dark)}
+.bo-ok{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px} .bo-ok span{background:#E4EFE6;color:var(--green);border-radius:20px;padding:6px 12px;font-size:13.5px}
+.bo-rien{margin-top:8px;padding:18px;background:#E4EFE6;color:var(--green);border-radius:14px;font-size:17px;font-weight:700;text-align:center}
+</style>
 </head>
 <body>
 
@@ -2965,6 +2984,7 @@ outline: none; border-color: var(--gold); background: white;
     <span class="device-id" id="device-id-label"></span>
   </div>
   <div id="oublis-bar" style="display:none"></div>   <!-- v20.264 — oublis de saisie du site -->
+  <div id="bo-subnav" class="bo-subnav" style="display:none"></div>   <!-- v20.391 — onglets de la famille (BackOffice) -->
   <div class="main" id="main-content">
     <div class="loading">Chargement...</div>
   </div>
@@ -3048,7 +3068,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.390';
+const APP_VERSION  = 'v20.391';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3297,10 +3317,10 @@ const NAV_ITEMS = {
   ],
   'backoffice': [
     { id: 'produits', lbl: 'Produits' },
-    { id: 'catégories', lbl: 'Catég.' },
-    { id: 'valorisation', lbl: 'Valo.' },
+    { id: 'catégories', lbl: 'Catégories' },
+    { id: 'valorisation', lbl: 'Valorisation' },
     { id: 'pieces_boutiques', lbl: 'Pièces' },   // v20.344 — commandé / vendu par boutique et par produit (Phil seul)
-    { id: 'mec_admin', lbl: '💶 Pros' },   // v20.352 — mises en compte pros du mois (rattrapage caisse)
+    { id: 'mec_admin', lbl: '💶 Mises en compte' },   // v20.352 — mises en compte pros du mois (rattrapage caisse)
     { id: 'fiches_admin', lbl: '📒 Fiches' },   // v20.374 — fiches techniques (page fiches.html)
     { id: 'clients_admin', lbl: '🤝 Clients' },   // v20.376 — relevé mensuel société 1 → Tours (remises par famille)
     { id: 'equipe', lbl: 'Équipe' },   // v20.199 — dotations vêtements de travail
@@ -3308,9 +3328,17 @@ const NAV_ITEMS = {
     { id: 'fetes_admin', lbl: 'Fêtes' }, // v20.222 — onglet éphémère (Noël, Galettes…)
     { id: 'oublis_admin', lbl: 'Oublis' }, // v20.264 — oublis de saisie, tous sites
     { id: 'hygiene_admin', lbl: '🧼 Hygiène' }, // v20.382 — registre + réglages hygiène, 4 sites
-    { id: 'acces', lbl: 'Accès' }
+    { id: 'acces', lbl: 'Codes et accès' }
   ]
 };
+// v20.391 — BackOffice rangé en 4 familles + un accueil « À regarder » (Phil, 14/12 : « trop d'onglets », « ne pas savoir ce qui est en retard »,
+// maquette backoffice-accueil-mockup.html validée). La barre du bas montre les familles, les onglets de la famille s'affichent en haut.
+const BO_FAMILLES = [
+  { id: 'pilotage', lbl: '📊 Pilotage', tabs: ['oublis_admin', 'pieces_boutiques', 'hygiene_admin', 'prod_noel'] },
+  { id: 'pros', lbl: '💼 Pros & clients', tabs: ['pros', 'mec_admin', 'clients_admin', 'fetes_admin', 'fetes'] },
+  { id: 'produits', lbl: '🥐 Produits & achats', tabs: ['produits', 'catégories', 'fiches_admin', 'valorisation'] },
+  { id: 'reglages', lbl: '⚙️ Réglages', tabs: ['equipe', 'acces'] }
+];
 
 let supa, currentBoutique = null, currentVue = 'reappro';
 let products = [], reapprosData = {}, salesData = {};
@@ -4343,6 +4371,7 @@ if (b !== 'backoffice') {
   subscribeRealtimeAttention(); // v20.167 — bip + bandeau : nouvelle spéciale / réassort envoyé
 }
 renderNav();
+if (b === 'backoffice') { setVue(vueVoulue && vueVoulue !== 'bo_accueil' && orderedNavItems(b).some(function(n) { return n.id === vueVoulue; }) ? vueVoulue : 'bo_accueil'); return; }   // v20.391
 setVue(vueVoulue && NAV_ITEMS[b].some(function(n) { return n.id === vueVoulue; }) ? vueVoulue : NAV_ITEMS[b][0].id);
 }
 
@@ -4405,6 +4434,8 @@ document.getElementById('app').style.display = 'none';
 }
 
 function renderNav() {
+if (currentBoutique === 'backoffice') { boRenderNav(); return; }   // v20.391
+const sub = document.getElementById('bo-subnav'); if (sub) sub.style.display = 'none';
 const items = orderedNavItems(currentBoutique);
 const unread = unreadMessagesCount();
 document.getElementById('bottom-nav').innerHTML = items.map(function(it) {
@@ -4419,6 +4450,202 @@ const ghost = it.id === 'specials' && feteRemplaceSpecial(currentBoutique);   //
 return '<button class="bnav-item ' + (it.id === currentVue ? 'active' : '') + (ghost ? ' bnav-ghost' : '') + '" data-vue="' + it.id + '"><span class="lbl">' + escapeHtml(it.lbl) + '</span>' + badge + '</button>';
 }).join('');
 initNavDragOnce();
+}
+
+// ---------- v20.391 — BackOffice : familles d'onglets + accueil « À regarder aujourd'hui » ----------
+let boAccueilData = null;   // { at, tuiles: [{ cle, niv: 'r'|'o'|'gris', afaire, ic, n, l, d, act }], ok: [texte], erreurs: [nom] }
+function boFamilleDe(v) { return BO_FAMILLES.find(function(f) { return f.tabs.indexOf(v) !== -1; }) || null; }
+function boOngletsDeFamille(fid) {
+  const dispo = orderedNavItems('backoffice'), f = BO_FAMILLES.find(function(x) { return x.id === fid; });
+  if (!f) return [];
+  const byId = {}; dispo.forEach(function(it) { byId[it.id] = it; });
+  const out = f.tabs.filter(function(id) { return byId[id]; }).map(function(id) { return byId[id]; });
+  if (fid === 'pilotage') dispo.forEach(function(it) { if (!boFamilleDe(it.id)) out.push(it); });   // un onglet sans famille n'est jamais perdu
+  return out;
+}
+function boOngletDeFamille(fid) {
+  const l = boOngletsDeFamille(fid); let last = null;
+  try { last = localStorage.getItem('lbdd_bo_fam_' + fid); } catch (e) {}
+  return l.some(function(it) { return it.id === last; }) ? last : (l[0] ? l[0].id : 'bo_accueil');
+}
+function boRenderNav() {
+  const nav = document.getElementById('bottom-nav'), sub = document.getElementById('bo-subnav');
+  const famCur = currentVue === 'bo_accueil' ? null : (boFamilleDe(currentVue) || { id: 'pilotage' }).id;
+  const nb = boAccueilData ? boAccueilData.tuiles.filter(function(t) { return t.afaire; }).length : 0;
+  let h = '<button class="bnav-item' + (famCur === null ? ' active' : '') + '" data-vue="bo_accueil"><span class="lbl">🏠 À regarder</span>'
+    + (nb ? '<span class="bnav-badge">' + (nb > 9 ? '9+' : nb) + '</span>' : '') + '</button>';
+  BO_FAMILLES.forEach(function(f) {
+    h += '<button class="bnav-item' + (famCur === f.id ? ' active' : '') + '" data-vue="bo_fam_' + f.id + '"><span class="lbl">' + escapeHtml(f.lbl) + '</span></button>';
+  });
+  nav.innerHTML = h;
+  initNavDragOnce();
+  if (!sub) return;
+  if (!famCur) { sub.style.display = 'none'; sub.innerHTML = ''; return; }
+  sub.style.display = 'flex';
+  sub.innerHTML = boOngletsDeFamille(famCur).map(function(it) {
+    return '<button class="bo-sub' + (it.id === currentVue ? ' on' : '') + '" data-vue="' + escapeHtml(it.id) + '" onclick="setVue(this.dataset.vue)">' + escapeHtml(it.lbl) + '</button>';
+  }).join('');
+}
+async function boAccueilOuvrir(forcer) {
+  const mc = document.getElementById('main-content');
+  if (boAccueilData && !forcer) renderBoAccueil();
+  else mc.innerHTML = '<div class="loading">Je fais le tour des sites…</div>';
+  await boAccueilCharger();
+  if (currentVue === 'bo_accueil' && currentBoutique === 'backoffice') renderBoAccueil();
+  if (currentBoutique === 'backoffice') boRenderNav();
+}
+function boJourCourt(iso) { const d = new Date(String(iso).slice(0, 10) + 'T12:00'); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
+const BO_SITE_NOM = { veigne: 'Veigné', tours: 'Tours', 'saint-avertin': 'St-Avertin', local: 'Le Local' };
+async function boAccueilCharger() {
+  const today = todayISO(), maintenant = new Date();
+  const tuiles = [], ok = [], erreurs = [];
+  const sur = async function(nom, fn) { try { await fn(); } catch (e) { erreurs.push(nom); } };
+  const ilYa = function(j) { return new Date(Date.now() - j * 864e5).toISOString(); };
+  await Promise.all([
+    // 🌡️ Hygiène : hors norme sans réponse (7 jours) + sondes en alerte ou muettes
+    sur('hygiène', async function() {
+      const r = await Promise.all([
+        supa.from('hy_releves').select('site,appareil_id,temp,pris_le,action').eq('hors_norme', true).gte('pris_le', ilYa(7)),
+        supa.from('hy_sondes').select('site,temp,vu_le,hors_depuis'),
+        supa.from('hy_appareils').select('id,nom,site')]);
+      if (r[0].error) throw r[0].error;
+      const nomAp = {}; (r[2].data || []).forEach(function(a) { nomAp[a.id] = a.nom; });
+      const sansRep = (r[0].data || []).filter(function(x) { return !x.action; });
+      const sondes = r[1].error ? [] : (r[1].data || []);
+      const lim = Date.now() - 30 * 60000;
+      const sAl = sondes.filter(function(x) { return (x.hors_depuis && new Date(x.hors_depuis).getTime() < lim) || !x.vu_le || new Date(x.vu_le).getTime() < lim; });
+      const n = sansRep.length + sAl.length;
+      if (n) {
+        const det = sansRep.slice(0, 3).map(function(x) { return escapeHtml((BO_SITE_NOM[x.site] || x.site) + ' · ' + (nomAp[x.appareil_id] || 'appareil') + ' ' + String(x.temp).replace('.', ',') + ' °C le ' + boJourCourt(x.pris_le)); });
+        if (sAl.length) det.push('📡 ' + sAl.length + ' sonde' + (sAl.length > 1 ? 's' : '') + ' en alerte ou muette' + (sAl.length > 1 ? 's' : ''));
+        tuiles.push({ cle: 'hyg', niv: 'r', afaire: true, ic: '🌡️', n: n, l: sansRep.length ? 'Température hors norme sans réponse' : 'Sondes en alerte', d: det.join('<br>'), act: function() { setVue('hygiene_admin'); } });
+      } else ok.push('✓ Températures : rien de hors norme');
+      if (sondes.length && !sAl.length) ok.push('✓ Sondes : toutes à l\'heure');
+    }),
+    // 💶 Commandes pros pas mises en compte (30 derniers jours ; aujourd'hui à partir de 17h)
+    sur('mises en compte', async function() {
+      if (!adminPros || !adminPros.length) await loadAdminPros();
+      const lim = maintenant.getHours() >= OUBLIS_PROCOMPTE_HEURE ? today : addDaysISO(today, -1);
+      const r = await oublisFetchAll(function(a, b) {
+        return supa.from('pro_orders').select('id,pro_id,boutique_source,date_livraison,statut,mise_en_compte_at').eq('tenant_id', TENANT_ID)
+          .gte('date_livraison', addDaysISO(today, -30)).lte('date_livraison', lim).is('mise_en_compte_at', null).neq('statut', 'annule').range(a, b);
+      });
+      if (r.error) throw r.error;
+      const rows = (r.data || []).filter(function(o) { return !o.mise_en_compte_at && o.statut !== 'brouillon' && !proIdInterne(o.pro_id) && ['local', 'tours', 'veigne'].indexOf(o.boutique_source) !== -1; });
+      if (!rows.length) { ok.push('✓ Commandes pros mises en compte'); return; }
+      const par = {}; let plusVieux = rows[0].date_livraison;
+      rows.forEach(function(o) { par[o.boutique_source] = (par[o.boutique_source] || 0) + 1; if (o.date_livraison < plusVieux) plusVieux = o.date_livraison; });
+      tuiles.push({ cle: 'mec', niv: 'r', afaire: true, ic: '💶', n: rows.length, l: 'Commandes pros pas mises en compte',
+        d: ['local', 'tours', 'veigne'].filter(function(k) { return par[k]; }).map(function(k) { return BO_SITE_NOM[k] + ' ' + par[k]; }).join(' · ') + '<br>depuis le ' + boJourCourt(plusVieux),
+        act: function() { mecEtat = 'ko'; mecSite = 'all'; mecProId = null; mecYM = plusVieux.slice(0, 7); mecData = null; setVue('mec_admin'); } });
+    }),
+    // 📝 Oublis de saisie de la veille
+    sur('oublis', async function() {
+      const o = await loadOublis(OUBLIS_SITES, 1);
+      const iso = o.jours[0], li = [];
+      OUBLIS_SITES.forEach(function(s) {
+        const x = o.parSite[s]; if (!x) return;
+        const mauvais = function(st) { return st === 'vide' || st === 'non_valide'; };
+        if (OUBLIS_CTRL[s].ventes && mauvais(x.ventes[iso])) li.push('Ventes pas validées · ' + BO_SITE_NOM[s]);
+        if (OUBLIS_CTRL[s].fab && mauvais(x.fab[iso])) li.push('Fabrication pas validée · ' + BO_SITE_NOM[s]);
+      });
+      if (!li.length) { ok.push('✓ Saisies d\'hier complètes'); return; }
+      tuiles.push({ cle: 'oub', niv: 'o', afaire: true, ic: '📝', n: li.length, l: 'Oublis de saisie du ' + boJourCourt(iso), d: li.join('<br>'), act: function() { setVue('oublis_admin'); } });
+    }),
+    // 🧾 Factures à vérifier + bons de livraison avec un manquant (30 jours)
+    sur('factures', async function() {
+      const r = await supa.from('ach_documents').select('id,type,statut,avoir_note,pointe_le,saisi_le,fournisseur_nom');
+      if (r.error) throw r.error;
+      const docs = r.data || [];
+      const fac = docs.filter(function(d) { return (d.type || 'facture') === 'facture' && d.statut !== 'valide'; });
+      const bons = docs.filter(function(d) { return d.type === 'bon_livraison' && d.avoir_note === 'manquant' && String(d.pointe_le || d.saisi_le || '') >= ilYa(30); });
+      if (!fac.length && !bons.length) { ok.push('✓ Factures vérifiées'); return; }
+      const par = {}; fac.forEach(function(d) { const k = d.fournisseur_nom || 'fournisseur ?'; par[k] = (par[k] || 0) + 1; });
+      const det = Object.keys(par).map(function(k) { return escapeHtml(k) + (par[k] > 1 ? ' (' + par[k] + ')' : ''); }).join(' · ');
+      tuiles.push({ cle: 'fac', niv: 'o', afaire: true, ic: '🧾', n: fac.length || bons.length, l: fac.length ? 'Factures à vérifier' : 'Bons de livraison avec un manquant',
+        d: (det ? det + '<br>' : '') + (bons.length && fac.length ? bons.length + ' bon' + (bons.length > 1 ? 's' : '') + ' de livraison avec un manquant' : (bons.length ? 'avoir à demander au fournisseur' : '')),
+        act: function() { window.location.href = 'fiches.html?onglet=fac'; } });
+    }),
+    // 🔐 Codes pas prêts pour le verrou
+    sur('codes', async function() {
+      await loadBoutiqueCodes();
+      if (!boutiqueCodesLoaded) throw new Error('codes');
+      const manque = VERROU_CODES.filter(function(r) { return !verrouEtat(r[0], false).ok; });
+      if (!manque.length) { ok.push('✓ Codes prêts pour le verrou'); return; }
+      tuiles.push({ cle: 'codes', niv: 'o', afaire: true, ic: '🔐', n: manque.length + ' / ' + VERROU_CODES.length, l: 'Codes pas prêts pour le verrou',
+        d: manque.slice(0, 5).map(function(r) { return escapeHtml(r[1].replace(/^[^A-Za-zÀ-ÿ]+/, '')); }).join(', ') + (manque.length > 5 ? '…' : ''), act: function() { setVue('acces'); } });
+    }),
+    // 🎄 Prod Noël : jours de fête sans objectifs (du 15/11 au 31/12)
+    sur('Prod Noël', async function() {
+      if (!noelOngletVisible('backoffice')) return;
+      const y = today.slice(0, 4);
+      const paires = [['veigne', '12-24'], ['veigne', '12-25'], ['veigne', '12-31'], ['saint-avertin', '12-24'], ['saint-avertin', '12-31'], ['tours', '12-24'], ['tours', '12-31']]
+        .map(function(p) { return [p[0], y + '-' + p[1]]; }).filter(function(p) { return p[1] >= today; });
+      if (!paires.length) return;
+      const r = await supa.from('fete_objectifs').select('site,service_date,objectif').eq('tenant_id', TENANT_ID).in('service_date', paires.map(function(p) { return p[1]; }));
+      if (r.error) throw r.error;
+      const nb = {}; (r.data || []).forEach(function(x) { if (x.objectif != null && Number(x.objectif) > 0) { const k = x.site + '|' + x.service_date; nb[k] = (nb[k] || 0) + 1; } });
+      const vides = paires.filter(function(p) { return (nb[p[0] + '|' + p[1]] || 0) < 3; });
+      if (!vides.length) { ok.push('✓ Prod Noël : objectifs saisis'); return; }
+      tuiles.push({ cle: 'noel', niv: 'o', afaire: true, ic: '🎄', n: vides.length, l: 'Prod Noël : objectifs à remplir',
+        d: vides.map(function(p) { return BO_SITE_NOM[p[0]] + ' ' + boJourCourt(p[1]); }).join(' · '), act: function() { setVue('prod_noel'); } });
+    }),
+    // ✓ Sauvegarde de la nuit
+    sur('sauvegarde', async function() {
+      const r = await supa.from('db_backups').select('created_at').order('created_at', { ascending: false }).limit(1);
+      if (r.error) throw r.error;
+      const der = r.data && r.data[0] && r.data[0].created_at;
+      if (der && Date.now() - new Date(der).getTime() < 30 * 3600e3) ok.push('✓ Sauvegarde de la nuit faite');
+      else tuiles.push({ cle: 'sauv', niv: 'r', afaire: true, ic: '💾', n: der ? boJourCourt(der) : '—', l: 'Sauvegarde de la nuit pas faite', d: der ? 'Dernière sauvegarde le ' + boJourCourt(der) + '. Prévenir Claude.' : 'Aucune sauvegarde trouvée. Prévenir Claude.', act: null });
+    }),
+    // Pour plus tard : produits vendus sans allergènes
+    sur('allergènes', async function() {
+      const r = await Promise.all([supa.from('ft_produits').select('product_id,allergenes'), supa.from('ft_compositions').select('product_id')]);
+      if (r[0].error) throw r[0].error;
+      const ont = {}; (r[0].data || []).forEach(function(x) { if (Array.isArray(x.allergenes)) ont[x.product_id] = 1; });
+      (r[1].data || []).forEach(function(x) { ont[x.product_id] = 1; });
+      const liste = (adminProducts && adminProducts.length ? adminProducts : products).filter(function(p) {
+        return ['veigne', 'tours', 'saint-avertin', 'local'].some(function(b) { return etiqVendu(p, b); }) && !ont[p.id];
+      });
+      if (!liste.length) { ok.push('✓ Allergènes de tous les produits vendus'); return; }
+      tuiles.push({ cle: 'all', niv: 'gris', afaire: false, ic: '🥐', n: liste.length, l: 'Produits vendus sans allergènes', d: 'Absents de l\'affiche A4 des boutiques', act: function() { window.location.href = 'fiches.html?onglet=pv'; } });
+    }),
+    // Pour plus tard : dernier comptage du congélo tourier
+    sur('congélo', async function() {
+      const r = await supa.from('stock_comptages').select('compte_at').eq('screen', 'tourier').order('compte_at', { ascending: false }).limit(1);
+      if (r.error) throw r.error;
+      const der = r.data && r.data[0] && r.data[0].compte_at;
+      const j = der ? Math.floor((Date.now() - new Date(der).getTime()) / 864e5) : null;
+      if (j != null && j <= 30) { ok.push('✓ Congélo tourier compté il y a ' + j + ' j'); return; }
+      tuiles.push({ cle: 'cong', niv: 'gris', afaire: false, ic: '❄️', n: j == null ? '—' : j + ' j', l: j == null ? 'Congélo tourier jamais compté' : 'Dernier comptage du congélo tourier', d: 'Stock Tourier du Local · « 📋 Compter le congélo »', act: null });
+    })
+  ]);
+  const ordre = ['hyg', 'sauv', 'mec', 'oub', 'fac', 'codes', 'noel', 'all', 'cong'];
+  tuiles.sort(function(a, b) { return ordre.indexOf(a.cle) - ordre.indexOf(b.cle); });
+  boAccueilData = { at: new Date(), tuiles: tuiles, ok: ok, erreurs: erreurs };
+  return boAccueilData;
+}
+function boTuile(cle) { const t = boAccueilData && boAccueilData.tuiles.find(function(x) { return x.cle === cle; }); if (t && t.act) t.act(); }
+function renderBoAccueil() {
+  const d = boAccueilData, mc = document.getElementById('main-content');
+  if (!d) return;
+  const jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const n = new Date(), hh = String(d.at.getHours()).padStart(2, '0') + 'h' + String(d.at.getMinutes()).padStart(2, '0');
+  const tuile = function(t) {
+    return '<div class="bo-t bo-' + t.niv + (t.act ? '' : ' bo-noact') + '" data-cle="' + t.cle + '"' + (t.act ? ' onclick="boTuile(this.dataset.cle)"' : '') + '>'
+      + (t.act ? '<span class="bo-go">ouvrir →</span>' : '') + '<div class="bo-ic">' + t.ic + '</div><div class="bo-n">' + t.n + '</div>'
+      + '<div class="bo-l">' + escapeHtml(t.l) + '</div><div class="bo-d">' + (t.d || '') + '</div></div>';
+  };
+  const af = d.tuiles.filter(function(t) { return t.afaire; }), pt = d.tuiles.filter(function(t) { return !t.afaire; });
+  let h = '<div class="bo-acc"><div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap"><div style="flex:1"><h2 class="bo-h">À regarder aujourd\'hui</h2>'
+    + '<div class="bo-muted">' + jours[n.getDay()].replace(/^./, function(c) { return c.toUpperCase(); }) + ' ' + n.getDate() + ' ' + mois[n.getMonth()] + ' · un appui sur une tuile ouvre le bon écran</div></div>'
+    + '<button class="btn-grey" style="padding:7px 12px" onclick="boAccueilOuvrir(true)">🔄 Mis à jour à ' + hh + '</button></div>';
+  h += '<div class="bo-sec">À faire</div>';
+  h += af.length ? '<div class="bo-grid">' + af.map(tuile).join('') + '</div>' : '<div class="bo-rien">✓ Rien à faire pour l\'instant</div>';
+  if (pt.length) h += '<div class="bo-sec">Pour plus tard</div><div class="bo-grid">' + pt.map(tuile).join('') + '</div>';
+  if (d.ok.length) h += '<div class="bo-sec">Tout va bien</div><div class="bo-ok">' + d.ok.map(function(t) { return '<span>' + escapeHtml(t) + '</span>'; }).join('') + '</div>';
+  if (d.erreurs.length) h += '<div class="bo-muted" style="margin-top:14px">Pas pu lire : ' + escapeHtml(d.erreurs.join(', ')) + '.</div>';
+  mc.innerHTML = h + '</div>';
 }
 
 // Nombre de messages REÇUS non lus pour ma boîte (pastille de l'onglet Messages)
@@ -4526,6 +4753,8 @@ if (v === 'specials' && feteRemplaceSpecial(currentBoutique)) {
   showToast('Pendant ' + feteActive.label + ', toutes les commandes se prennent dans l\'onglet ' + feteActive.label, 'sync');
   v = 'fetes';
 }
+if (currentBoutique === 'backoffice' && v.indexOf('bo_fam_') === 0) v = boOngletDeFamille(v.slice(7));   // v20.391
+if (currentBoutique === 'backoffice') { const fam = boFamilleDe(v); if (fam) { try { localStorage.setItem('lbdd_bo_fam_' + fam.id, v); } catch (e) {} } }
 currentVue = v;
 productFilterQuery = '';  // v20.2 : reset filtre produit au changement d'onglet
 refreshOublis(false);     // v20.264 — oublis de saisie du site (cache 3 min, pas d'attente)
@@ -4625,6 +4854,8 @@ subscribeRealtimeProOrdersProduction(currentBoutique);
 subscribeRealtimeProduction();
 subscribeRealtimeProductionLocal();
 renderProduction();
+} else if (v === 'bo_accueil') {   // v20.391 — À regarder aujourd'hui
+await boAccueilOuvrir();
 } else if (v === 'produits') {
 await loadAdminProducts();
 await loadAdminPros();  // v21.0.3.2 — pour le select "Spécifique au pro"

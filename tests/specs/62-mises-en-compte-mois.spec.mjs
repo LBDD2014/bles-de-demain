@@ -58,8 +58,8 @@ export const tests = [
     fn: async (ctx) => {
       const page = await preparePage(ctx, { db: db() });
       await ouvrir(page);
-      const nav = await page.evaluate(() => Array.from(document.querySelectorAll('#bottom-nav .bnav-item')).map((b) => b.textContent.trim()).join('|'));
-      assert(/💶 Pros/.test(nav), 'onglet 💶 Pros dans le BackOffice : ' + nav);
+      const nav = await page.evaluate(() => Array.from(document.querySelectorAll('#bo-subnav .bo-sub')).map((b) => b.textContent.trim()).join('|'));
+      assert(/💶 Mises en compte/.test(nav), 'onglet 💶 Mises en compte (famille Pros & clients) : ' + nav);
       const tuiles = await texte(page, '.mec-tuile');
       assert(tuiles.length === 3 && /^2 Le Local \(livreur\) pas mises en compte sur 3$/.test(tuiles[0]) && /^1 Tours pas mise en compte sur 2$/.test(tuiles[1]) && /^0 Veigné pas mise en compte sur 0$/.test(tuiles[2]), 'tuiles : ' + JSON.stringify(tuiles));
       const cal = await page.evaluate(() => Array.from(document.querySelectorAll('.mec-day')).filter((d) => !d.classList.contains('vide')).map((d) => d.className.replace('mec-day ', '') + ':' + d.querySelector('.mec-n').textContent + ' ' + d.querySelector('.mec-c').textContent));

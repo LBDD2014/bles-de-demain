@@ -38,8 +38,8 @@ export const tests = [
       await gotoApp(page); await enterBoutique(page, 'backoffice');
       await page.evaluate(() => setVue('pieces_boutiques'));
       await page.waitForSelector('.pro-recap-table');
-      const nav = await page.evaluate(() => Array.from(document.querySelectorAll('#bottom-nav .bnav-item')).map((b) => b.textContent.trim()).join('|'));
-      assert(/Pièces/.test(nav), 'onglet Pièces dans le BackOffice : ' + nav);
+      const nav = await page.evaluate(() => Array.from(document.querySelectorAll('#bo-subnav .bo-sub')).map((b) => b.textContent.trim()).join('|'));
+      assert(/Pièces/.test(nav), 'onglet Pièces (famille Pilotage) : ' + nav);
       const l0 = await lignes(page);
       assert(l0.length === 3 && /Veigné 1 produits – – 44 1 2 %/.test(l0[0]) && /Tours 1 produits 154 154 136 4 3 %/.test(l0[1]) && /St-Avertin 1 produits 60 55 48 2 4 %/.test(l0[2]), 'lignes boutiques : ' + JSON.stringify(l0));
       const warn = await page.evaluate(() => document.getElementById('main-content').textContent);

@@ -117,7 +117,7 @@ const FT_UNITES_LIG=['kg','g','L','cl','pièce'];
 // Les 14 allergènes à déclarer (règlement INCO)
 // v20.375 — allergènes et calcul communs avec l'app des boutiques (fiches-calcul.js)
 const FT_ALL=FTC.ALL, FT_ALL_LBL=FTC.ALL_LBL;
-let compte='', ftSite='', ftTabCur='rec', ftFam='', ftQ='', ftMatQ='', ftMatFiltre='', ftVoirArch=false;
+let compte='', ftSite='', ftTabCur=(function(){try{const o=new URLSearchParams(location.search).get('onglet');return ['mat','rec','pv','pa','mg','fac','imp'].indexOf(o)!==-1?o:'rec';}catch(e){return 'rec';}})(), ftFam='', ftQ='', ftMatQ='', ftMatFiltre='', ftVoirArch=false;
 let mats=[], recs=[], lignes=[], fabLignes={}, fabRend={};
 let prods=[], compos=[], ftProd={}, pvQ='', pvFiltre='', pvEd=null, pvManque=false; // v20.375 — produits vendus
 let ed=null; // recette en cours d'édition {r, l:[...], neuve}

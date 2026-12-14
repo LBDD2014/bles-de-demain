@@ -118,6 +118,10 @@ export const tests = [
       }
       await page.click('#code-overlay .np-ok');
       await page.waitForFunction(() => currentBoutique === 'backoffice', null, { timeout: 6000 });
+      // v20.391 — le BackOffice s'ouvre sur « À regarder » ; la famille 🥐 Produits & achats ouvre la liste produits
+      await page.waitForSelector('.bo-acc');
+      await page.click('#bottom-nav .bnav-item[data-vue="bo_fam_produits"]');
+      await page.waitForFunction(() => currentVue === 'produits');
       await page.waitForFunction(() => {
         const m = document.getElementById('main-content');
         return m && !m.querySelector('.loading') && m.innerText.length > 100;

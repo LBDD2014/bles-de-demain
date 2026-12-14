@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — BackOffice : accueil + familles</title>
+<style>
+  :root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;
+    --cream:#FAF6EE;--brown:#3D2B1F;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,serif;background:var(--cream);color:var(--brown)}
+  .note{max-width:980px;margin:14px auto 0;padding:10px 14px;background:#FFF6DC;border:1px dashed var(--gold-dark);border-radius:10px;font-size:14px}
+  header{background:var(--grey-dark);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px}
+  header h1{font-family:'Playfair Display',Georgia,serif;font-size:20px;margin:0;color:var(--gold)}
+  header .sp{flex:1}
+  header button{background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:8px;padding:6px 12px;font-family:inherit}
+  .fam{display:flex;gap:8px;padding:12px 18px 0;max-width:980px;margin:0 auto;flex-wrap:wrap}
+  .fam button{font-family:inherit;font-size:15px;padding:10px 16px;border-radius:12px;border:1px solid #ddd;background:#fff;color:var(--brown);cursor:pointer;display:flex;align-items:center;gap:8px}
+  .fam button.on{background:var(--grey-dark);color:#fff;border-color:var(--grey-dark)}
+  .fam .pas{background:var(--red);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px;font-family:Arial,sans-serif}
+  .sub{display:flex;gap:6px;padding:10px 18px;max-width:980px;margin:0 auto;flex-wrap:wrap;border-bottom:1px solid #e6dcc6}
+  .sub span{padding:7px 12px;border-radius:20px;background:#fff;border:1px solid #e0d6bf;font-size:14px;cursor:pointer}
+  .sub span.on{background:var(--gold);border-color:var(--gold);color:#fff}
+  main{max-width:980px;margin:0 auto;padding:16px 18px 40px}
+  h2{font-family:'Playfair Display',Georgia,serif;margin:4px 0 4px;font-size:22px}
+  .muted{color:var(--grey-light);font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:14px}
+  .t{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:6px solid #ccc;cursor:pointer;position:relative}
+  .t:hover{box-shadow:0 3px 10px rgba(0,0,0,.12)}
+  .t.r{border-left-color:var(--red)} .t.o{border-left-color:var(--orange)} .t.g{border-left-color:var(--green)}
+  .t .ic{font-size:22px}
+  .t .n{font-size:30px;font-weight:700;font-family:Arial,sans-serif;margin:4px 0 0}
+  .t.r .n{color:var(--red)} .t.o .n{color:var(--orange)} .t.g .n{color:var(--green)}
+  .t .l{font-size:15px;font-weight:700;margin-top:2px}
+  .t .d{font-size:13px;color:var(--grey-light);margin-top:4px;line-height:1.35}
+  .t .go{position:absolute;right:12px;top:12px;font-size:12px;color:var(--gold-dark)}
+  .sec{margin-top:22px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--grey-light)}
+  .ok{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .ok span{background:#E4EFE6;color:var(--green);border-radius:20px;padding:6px 12px;font-size:14px}
+  .vue{display:none} .vue.on{display:block}
+  .fake{background:#fff;border-radius:14px;padding:30px;text-align:center;color:var(--grey-light);margin-top:12px;border:1px dashed #d8ccb0}
+</style>
+</head>
+<body>
+<div class="note"><b>Maquette, rien n'est branché.</b> Les chiffres sont inventés. Cliquez sur les familles et sur les tuiles pour voir le principe.</div>
+
+<header><h1>BackOffice</h1><span class="sp"></span><button>Changer</button></header>
+
+<div class="fam" id="fam">
+  <button class="on" data-f="accueil">🏠 À regarder <span class="pas">6</span></button>
+  <button data-f="pilotage">📊 Pilotage</button>
+  <button data-f="pros">💼 Pros &amp; clients</button>
+  <button data-f="produits">🥐 Produits &amp; achats</button>
+  <button data-f="reglages">⚙️ Réglages</button>
+</div>
+<div class="sub" id="sub"></div>
+
+<main>
+  <div class="vue on" id="v-accueil">
+    <h2>À regarder aujourd'hui</h2>
+    <div class="muted">Lundi 14 décembre · un appui sur une tuile ouvre le bon écran</div>
+
+    <div class="sec">À faire</div>
+    <div class="grid">
+      <div class="t r" data-go="pilotage:Hygiène"><span class="go">ouvrir →</span><div class="ic">🌡️</div><div class="n">1</div><div class="l">Température hors norme</div><div class="d">Tours · frigo vitrine 7,2 °C ce matin, pas de réponse « qu'avez-vous fait ? »</div></div>
+      <div class="t r" data-go="pros:Mises en compte"><span class="go">ouvrir →</span><div class="ic">💶</div><div class="n">12</div><div class="l">Commandes pros pas mises en compte</div><div class="d">Le Local 9 · Veigné 3 · depuis le 1er décembre</div></div>
+      <div class="t o" data-go="pilotage:Oublis"><span class="go">ouvrir →</span><div class="ic">📝</div><div class="n">2</div><div class="l">Oublis de saisie d'hier</div><div class="d">Ventes pas validées à Tours · restes pas notés à St-Avertin</div></div>
+      <div class="t o" data-go="produits:Fiches"><span class="go">ouvrir →</span><div class="ic">🧾</div><div class="n">3</div><div class="l">Factures à vérifier</div><div class="d">Metro (2) · Moulin (1) · dont 1 avoir à demander</div></div>
+      <div class="t o" data-go="reglages:Codes et accès"><span class="go">ouvrir →</span><div class="ic">🔐</div><div class="n">5 / 8</div><div class="l">Codes pas prêts pour le verrou</div><div class="d">Encore à 4 chiffres : maître, Tours, Livreur…</div></div>
+      <div class="t o" data-go="pros:Fêtes"><span class="go">ouvrir →</span><div class="ic">🎄</div><div class="n">2</div><div class="l">Prod Noël : objectifs du 31/12 vides</div><div class="d">Veigné · St-Avertin</div></div>
+    </div>
+
+    <div class="sec">Pour plus tard</div>
+    <div class="grid">
+      <div class="t" data-go="produits:Fiches"><span class="go">ouvrir →</span><div class="ic">🥐</div><div class="n" style="color:var(--grey)">13</div><div class="l">Produits sans allergènes</div><div class="d">Absents de l'affiche A4 des boutiques</div></div>
+      <div class="t" data-go="pilotage:Hygiène"><span class="go">ouvrir →</span><div class="ic">❄️</div><div class="n" style="color:var(--grey)">43 j</div><div class="l">Dernier comptage du congélo</div><div class="d">Stock Tourier du Local</div></div>
+    </div>
+
+    <div class="sec">Tout va bien</div>
+    <div class="ok"><span>✓ Sondes : toutes à l'heure</span><span>✓ Nettoyage à jour</span><span>✓ Commandes pros de demain reçues</span><span>✓ Sauvegarde de la nuit faite</span></div>
+  </div>
+
+  <div class="vue" id="v-autre">
+    <h2 id="vt"></h2>
+    <div class="fake">Ici, l'écran actuel de l'onglet, tel qu'il est aujourd'hui (rien ne change dedans).</div>
+  </div>
+</main>
+
+<script>
+const FAM={
+  pilotage:['Oublis','Pièces','Hygiène'],
+  pros:['Pros','Mises en compte','Clients','Fêtes'],
+  produits:['Produits','Catégories','Fiches','Valorisation'],
+  reglages:['Équipe','Codes et accès']
+};
+let fam='accueil',ong=null;
+function render(){
+  document.querySelectorAll('#fam button').forEach(b=>b.classList.toggle('on',b.dataset.f===fam));
+  const sub=document.getElementById('sub');
+  if(fam==='accueil'){sub.innerHTML='';sub.style.display='none';}
+  else{sub.style.display='flex';if(!ong)ong=FAM[fam][0];sub.innerHTML=FAM[fam].map(o=>'<span class="'+(o===ong?'on':'')+'" data-o="'+o+'">'+o+'</span>').join('');}
+  document.getElementById('v-accueil').classList.toggle('on',fam==='accueil');
+  document.getElementById('v-autre').classList.toggle('on',fam!=='accueil');
+  if(fam!=='accueil')document.getElementById('vt').textContent=ong;
+}
+document.getElementById('fam').onclick=e=>{const b=e.target.closest('button');if(!b)return;fam=b.dataset.f;ong=null;render();};
+document.getElementById('sub').onclick=e=>{const s=e.target.closest('span');if(!s)return;ong=s.dataset.o;render();};
+document.querySelectorAll('.t').forEach(t=>t.onclick=()=>{const [f,o]=t.dataset.go.split(':');fam=f;ong=o;render();});
+render();
+</script>
+</body>
+</html>

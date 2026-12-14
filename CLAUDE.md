@@ -796,6 +796,19 @@ son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, cal
 en compte (N) »** (`mecToutMettreEnCompte`, confirmation, une seule écriture `in('id', …)`, signée `backoffice`) ; « ✕ Tous les pros » revient.
 Le filtre site × état s'applique aussi au pro choisi.
 
+## 🏠 BackOffice : accueil « À regarder » + 4 familles (v20.391, 14/12/2026, maquette `backoffice-accueil-mockup.html` validée)
+
+Phil : « trop d'onglets », « ne pas savoir ce qui est en retard ». La barre du bas du BackOffice = **🏠 À regarder** (pastille = nombre de tuiles
+« À faire ») + 4 familles (`BO_FAMILLES`) : **📊 Pilotage** (Oublis, Pièces, Hygiène, 🎄 Prod Noël), **💼 Pros & clients** (Pros, 💶 Mises en compte,
+🤝 Clients, Fêtes), **🥐 Produits & achats** (Produits, Catégories, 📒 Fiches, Valorisation), **⚙️ Réglages** (Équipe, Codes et accès). Les onglets de la
+famille s'affichent en haut (`#bo-subnav`), une famille rouvre le dernier onglet ouvert (`lbdd_bo_fam_<famille>`) ; un onglet ajouté au BackOffice
+sans famille tombe dans Pilotage — **tout nouvel onglet BackOffice doit être ajouté à une famille**. Les écrans eux-mêmes ne changent pas.
+Accueil (`boAccueilCharger`, une lecture par sujet, une erreur n'empêche pas les autres, « Pas pu lire : … ») : **À faire** = 🌡️ hors norme sans
+réponse (7 j) + sondes en alerte / muettes, 💾 sauvegarde de la nuit absente, 💶 commandes pros pas mises en compte (30 j, aujourd'hui dès 17h, hors
+internes ; la tuile ouvre Mises en compte sur le bon mois), 📝 oublis de saisie d'hier (ventes / fabrication), 🧾 factures à vérifier + bons avec un
+manquant (ouvre `fiches.html?onglet=fac`), 🔐 codes pas prêts pour le verrou, 🎄 jours de fête sans objectifs (moins de 3 lignes) ; **Pour plus tard** =
+produits vendus sans allergènes (`fiches.html?onglet=pv`), congélo tourier pas compté depuis 30 j ; **Tout va bien** = coches vertes. Test : spec 84.
+
 ## 📒 Fiches techniques (v20.374, 12/12/2026, maquette `fiches-techniques-mockup.html`, migration `migration-v20.374-fiches-techniques.sql`)
 
 Objectif long terme de Phil : « l'app comme Otami / ChefsTouch / Kooklin » (achats, factures, marges, fiches, HACCP), par société.
