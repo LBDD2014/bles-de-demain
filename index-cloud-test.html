@@ -3035,7 +3035,7 @@ outline: none; border-color: var(--gold); background: white;
 <div class="np-overlay" id="code-overlay" onclick="if(event.target===this)codeCancel()"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="fiches-calcul.js?v=20.375"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
+<script src="fiches-calcul.js?v=20.390"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.385"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -3048,7 +3048,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.387';
+const APP_VERSION  = 'v20.390';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -23580,10 +23580,10 @@ function renderEtiqProduits() {
   else if (s.err) h += '<div style="padding:14px;background:#FFF1D6;border-radius:10px">' + escapeHtml(s.err) + '</div>';
   else {
     const vendus = products.filter(function(p) { return etiqVendu(p, etiqSite()); });
-    const avec = vendus.filter(function(p) { return s.data.compos.some(function(c) { return c.product_id === p.id; }); });
+    const avec = vendus.filter(function(p) { return etiqAllergenes(p.id); });
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
       + '<button class="btn-gold" style="padding:10px 14px" onclick="etiqAffiche()">📄 Affiche allergènes A4 (' + avec.length + ' produits)</button>'
-      + '<span style="font-size:12.5px;color:var(--grey-light)">' + (vendus.length - avec.length) + ' produit(s) vendu(s) pas encore renseigné(s) en BackOffice → 📒 Fiches</span></div>';
+      + '<span style="font-size:12.5px;color:var(--grey-light)">' + (vendus.length - avec.length) + ' produit(s) vendu(s) sans allergènes renseignés (BackOffice → 📒 Fiches)</span></div>';
     if (!s.pid) {
       h += '<input class="pro-input" style="width:100%" placeholder="🔍 Produit (2 lettres)" value="' + escapeHtml(s.q) + '" oninput="etiqP.q=this.value;etiqListe()">'
         + '<div id="etiq-liste" style="margin-top:8px"></div>';
@@ -23630,10 +23630,12 @@ function etiqImprimer() {
   let html = ''; for (let i = 0; i < s.n; i++) html += one;
   printLabels(html);
 }
+// v20.390 — composition complète, sinon allergènes déclarés sur la fiche (catalogue de Phil), sinon composition incomplète (« * »)
+function etiqAllergenes(pid) { return FTC.allergenesProduit(etiqCalc(pid), etiqP.data.fp[pid] || null); }
 function etiqAffiche() {
   const s = etiqP, site = etiqSite();
-  const lignes = products.filter(function(p) { return etiqVendu(p, site) && s.data.compos.some(function(c) { return c.product_id === p.id; }); })
-    .map(function(p) { const r = etiqCalc(p.id); return { nom: p.name, cat: p.category || 'Autres', allergenes: r.allergenes, inconnus: r.inconnus.length > 0 }; })
+  const lignes = products.filter(function(p) { return etiqVendu(p, site) && etiqAllergenes(p.id); })
+    .map(function(p) { const r = etiqAllergenes(p.id); return { nom: p.name, cat: p.category || 'Autres', allergenes: r.allergenes, inconnus: r.inconnus }; })
     .sort(function(a, b) { return FTC.norm(a.cat).localeCompare(FTC.norm(b.cat)) || FTC.norm(a.nom).localeCompare(FTC.norm(b.nom)); });
   const html = FTC.afficheHtml('Allergènes — Les Blés de Demain ' + ticketSiteNom(site), 'Les 14 allergènes réglementaires dans nos produits · mis à jour le ' + FTC.dateFr(new Date()), lignes);
   _printDocument(html, '@page { size: A4 portrait; margin: 10mm; }');

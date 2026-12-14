@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#2E3044">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="fiches-calcul.js?v=20.375"></script>
+<script src="fiches-calcul.js?v=20.390"></script>
 <style>
 :root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;
   --cream:#FAF6EE;--brown:#3D2B1F;--brown-mid:#6B4226;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A;--white:#fff;--violet:#6B4C9A}
@@ -523,6 +523,8 @@ const PV_CONSERV=['À conserver au frais (0 à 4 °C)','À conserver au sec, à 
 function prodVenduPar(p,site){if(!site)return true;const s=(p.supply_by_boutique||{})[site];return !!s&&s!=='none';}
 function composDe(pid){return compos.filter(c=>c.product_id===pid).sort((a,b)=>(a.position||0)-(b.position||0));}
 function pvCalc(pid,cs){return FTC.produit({compos:cs||composDe(pid),recs:recs,lignes:lignes,mats:mats,site:ftSite});}
+// v20.390 — ce que l'affiche des boutiques montrera (composition complète, sinon allergènes déclarés)
+function pvAllergenes(pid){const cs=composDe(pid);return FTC.allergenesProduit(cs.length?pvCalc(pid,cs):null,ftProd[pid]||null);}
 function renderPv(){
   if(pvManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.375 (composition des produits) n\'est pas encore lancé.</div>';return;}
   const vis=prods.filter(p=>prodVenduPar(p,ftSite));
@@ -532,7 +534,8 @@ function renderPv(){
     +'<button class="b sm" onclick="coExport()">⬇️ Fichier des compositions</button></div>'
     +'<div class="bar"><span class="chip'+(pvFiltre===''?' on':'')+'" onclick="pvFiltre=\'\';renderPv()">Tous ('+vis.length+')</span>'
     +'<span class="chip'+(pvFiltre==='sans'?' on':'')+'" onclick="pvFiltre=\'sans\';renderPv()">Sans composition ('+(vis.length-avec)+')</span>'
-    +'<span class="chip'+(pvFiltre==='avec'?' on':'')+'" onclick="pvFiltre=\'avec\';renderPv()">Avec composition ('+avec+')</span></div>'
+    +'<span class="chip'+(pvFiltre==='avec'?' on':'')+'" onclick="pvFiltre=\'avec\';renderPv()">Avec composition ('+avec+')</span>'
+    +'<span class="chip'+(pvFiltre==='noal'?' on':'')+'" onclick="pvFiltre=\'noal\';renderPv()">Sans allergènes ('+vis.filter(p=>!pvAllergenes(p.id)).length+')</span></div>'
     +'<div class="muted" style="margin-bottom:8px">Les produits vendus'+(ftSite?' par <b>'+esc(siteNom(ftSite))+'</b>':'')+' (fiches de l\'app). La composition donne les ingrédients et allergènes de l\'étiquette et de l\'affiche des boutiques.</div>'
     +'<div id="coRes"></div><div id="pvList"></div>';
   document.getElementById('main').innerHTML=h;renderPvList();if(coPlan)renderCoPlan();
@@ -542,22 +545,24 @@ function renderPvList(){
   let list=prods.filter(p=>prodVenduPar(p,ftSite)&&(!q||norm(p.name).indexOf(q)!==-1));
   if(pvFiltre==='sans')list=list.filter(p=>!composDe(p.id).length);
   if(pvFiltre==='avec')list=list.filter(p=>composDe(p.id).length);
+  if(pvFiltre==='noal')list=list.filter(p=>!pvAllergenes(p.id));
   const g={};list.forEach(p=>{(g[p.category||'Autres']=g[p.category||'Autres']||[]).push(p);});
   let h='';
   Object.keys(g).sort().forEach(c=>{
     h+='<div class="grp">'+esc(c)+'</div>';
     g[c].sort((a,b)=>norm(a.name).localeCompare(norm(b.name))).forEach(p=>{
-      const cs=composDe(p.id),res=cs.length?pvCalc(p.id,cs):null;
+      const cs=composDe(p.id),res=cs.length?pvCalc(p.id,cs):null,fp=ftProd[p.id]||null,dec=fp&&Array.isArray(fp.allergenes),ec=FTC.ecartDeclare(res,fp);
       h+='<div class="row" onclick="pvOpen(\''+esc(p.id)+'\')"><div class="n">'+esc(p.name)
-        +'<div class="s">'+(cs.length?cs.length+' composant'+(cs.length>1?'s':'')+' · '+fq(Math.round(res.poids))+' g':'<span style="color:var(--orange)">pas de composition</span>')+'</div></div>'
-        +'<div style="text-align:right;max-width:55%">'+(res?alChips(res.allergenes,res.inconnus.length):'')+'</div></div>';
+        +'<div class="s">'+(cs.length?cs.length+' composant'+(cs.length>1?'s':'')+' · '+fq(Math.round(res.poids))+' g':'<span style="color:var(--orange)">pas de composition</span>')
+        +(!res&&dec?' · 📋 allergènes '+(fp.allergenes_source==='catalogue'?'du catalogue':'déclarés'):'')+(ec?' · <b style="color:var(--red)">≠ allergènes déclarés</b>':'')+'</div></div>'
+        +'<div style="text-align:right;max-width:55%">'+(res?alChips(res.allergenes,res.inconnus.length):dec?alChips(fp.allergenes):'<span class="al unk">allergènes ?</span>')+'</div></div>';
     });
   });
   document.getElementById('pvList').innerHTML=h||'<div class="muted">Aucun produit.</div>';
 }
 function pvOpen(pid){
   const p=prods.find(x=>x.id===pid), f=ftProd[pid]||{};
-  pvEd={p:p,c:composDe(pid).map(x=>Object.assign({},x)),f:{denomination:f.denomination||'',poids_net_g:f.poids_net_g==null?null:+f.poids_net_g,dlc_jours:f.dlc_jours==null?null:+f.dlc_jours,conservation:f.conservation||''}};
+  pvEd={p:p,c:composDe(pid).map(x=>Object.assign({},x)),f:{denomination:f.denomination||'',poids_net_g:f.poids_net_g==null?null:+f.poids_net_g,dlc_jours:f.dlc_jours==null?null:+f.dlc_jours,conservation:f.conservation||'',allergenes:Array.isArray(f.allergenes)?f.allergenes.slice():null,allergenes_source:f.allergenes_source||null}};
   renderPvEd();
 }
 function renderPvEd(){
@@ -574,6 +579,7 @@ function renderPvEd(){
     +'<button class="b sm" onclick="pvEd.f.poids_net_g=Math.round(pvCalc(pvEd.p.id,pvEd.c).poids);renderPvEd()">= composition</button></div></div>'
     +'<div><label>À consommer dans (jours après fabrication)</label><input inputmode="numeric" value="'+esc(e.f.dlc_jours==null?'':e.f.dlc_jours)+'" placeholder="vide = pas de date" oninput="pvEd.f.dlc_jours=num(this.value);renderPvApercu()"></div>'
     +'<div><label>Conservation</label><input list="pvcons" value="'+esc(e.f.conservation)+'" oninput="pvEd.f.conservation=this.value;renderPvApercu()"><datalist id="pvcons">'+PV_CONSERV.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div></div>'
+    +pvDeclHtml()
     +'<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;align-items:flex-start"><div><label class="muted">Aperçu de l\'étiquette (62 mm)</label><div id="pvApercu" style="background:#fff;border:1px solid #ddd;padding:4px;margin-top:4px"></div></div>'
     +'<div style="flex:1;min-width:220px" id="pvAlerte"></div></div>'
     +'<div class="bar" style="margin-top:14px;justify-content:flex-end"><button class="b" onclick="ftClose()">Fermer</button><button class="b gold" onclick="pvSave()">Enregistrer</button></div>';
@@ -589,17 +595,32 @@ function renderPvApercu(){
   if(res.sansPoids.length)w.push('Poids inconnu (en pièces), rangé en dernier : '+res.sansPoids.map(esc).join(', '));
   if(res.vide.length)w.push('Recette sans ingrédients : '+res.vide.map(esc).join(', '));
   if(e.c.some(c=>(c.recette_id||c.ingredient_id)&&!c.grammes))w.push('Un composant n\'a pas de poids.');
+  const ec=FTC.ecartDeclare(res,{allergenes:e.f.allergenes});
+  if(ec)w.push('<b>La composition ne donne pas les mêmes allergènes que ceux déclarés</b>'+(ec.enPlus.length?' · en plus : '+esc(FTC.allergenesTexte(ec.enPlus)):'')+(ec.enMoins.length?' · déclarés mais absents de la composition : '+esc(FTC.allergenesTexte(ec.enMoins)):'')+'. L\'affiche prend la composition.');
   if(ftSite)w.push('Calculé avec les recettes de '+esc(siteNom(ftSite))+' (sa version quand elle en a une).');
   let cout='';
   if(!paManque&&e.c.length){const c=FTC.produitCout(Object.assign(coutCtx(ftSite),{compos:e.c}));
     cout='<div class="banner ref" id="pvCout">💶 Coût matière d\'une pièce ('+esc(socLbl(socDe(ftSite),true))+') : <b>'+(c.sansPrix.length?'≥ ':'')+fe(c.cout,3)+' € HT</b>'+(c.sansPrix.length?'<br>Prix d\'achat manquant : '+c.sansPrix.map(esc).join(', '):'')+'</div>';}
   document.getElementById('pvAlerte').innerHTML=(w.length?'<div class="banner warn">'+w.join('<br>')+'</div>':'<div class="banner ref">✓ Étiquette complète.</div>')+cout;
 }
+// v20.390 — allergènes déclarés sur le produit (catalogue de Phil) : servent à l'affiche tant qu'il n'y a pas de composition complète
+function pvDeclHtml(){
+  const e=pvEd,al=e.f.allergenes;
+  return '<div class="card" style="padding:10px;margin-top:10px" id="pvDecl"><b>Allergènes déclarés</b>'
+    +(al==null?' — <b style="color:var(--orange)">pas renseignés</b>':e.f.allergenes_source==='catalogue'?' <span class="muted">(repris du catalogue Excel)</span>':'')
+    +'<div class="muted" style="margin:4px 0 6px">Utilisés par l\'affiche A4 des boutiques tant que la composition n\'est pas complète.</div>'
+    +'<div>'+FT_ALL.map(a=>'<span class="chip'+(al&&al.indexOf(a[0])!==-1?' on':'')+'" onclick="pvDeclToggle(\''+a[0]+'\')">'+esc(a[1])+'</span>').join(' ')+'</div>'
+    +'<div style="margin-top:6px"><button class="b sm" onclick="pvDeclSet([])">Aucun allergène (vérifié)</button> <button class="b sm" onclick="pvDeclSet(null)">Je ne sais pas encore</button></div></div>';
+}
+function pvDeclToggle(k){const a=pvEd.f.allergenes?pvEd.f.allergenes.slice():[];const i=a.indexOf(k);if(i===-1)a.push(k);else a.splice(i,1);pvDeclSet(a);}
+function pvDeclSet(a){pvEd.f.allergenes=a;pvEd.f.allergenes_source=a==null?null:'backoffice';pvEd.declModif=true;const el=document.getElementById('pvDecl');if(el)el.outerHTML=pvDeclHtml();renderPvApercu();}
 function pvPick(i){pickIdx=i;pickExclu=null;pickCb=function(t,id){const c=pvEd.c[pickIdx];if(t==='m'){c.ingredient_id=id;c.recette_id=null;}else{c.recette_id=id;c.ingredient_id=null;}renderPvEd();};pickOuvrir();}
 async function pvSave(){
   const e=pvEd,pid=e.p.id;
   const rows=e.c.filter(c=>c.recette_id||c.ingredient_id).map((c,i)=>({id:nid('fc'),product_id:pid,recette_id:c.recette_id||null,ingredient_id:c.ingredient_id||null,grammes:c.grammes==null?null:+c.grammes,position:i+1}));
   const fp={product_id:pid,denomination:String(e.f.denomination||'').trim()||null,poids_net_g:e.f.poids_net_g,dlc_jours:e.f.dlc_jours==null?null:Math.round(e.f.dlc_jours),conservation:String(e.f.conservation||'').trim()||null,maj_le:new Date().toISOString(),maj_par:compte};
+  if(e.declModif){fp.allergenes=e.f.allergenes==null?null:FT_ALL.map(a=>a[0]).filter(k=>e.f.allergenes.indexOf(k)!==-1);fp.allergenes_source=e.f.allergenes==null?null:'backoffice';}
+  else{const o=ftProd[pid]||{};if('allergenes' in o){fp.allergenes=Array.isArray(o.allergenes)?o.allergenes:null;fp.allergenes_source=o.allergenes_source||null;}}
   let r=await supa.from('ft_compositions').delete().eq('product_id',pid);
   if(!r.error&&rows.length)r=await supa.from('ft_compositions').insert(rows);
   if(!r.error)r=await supa.from('ft_produits').upsert(fp,{onConflict:'product_id'});

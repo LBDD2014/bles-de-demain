@@ -133,6 +133,22 @@
     + '.ft-aff td.p{text-align:left;font-weight:700}.ft-aff td.x{font-size:11pt;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#ffd9b3}'
     + '.ft-aff tr.g td{background:#eee;text-align:left;font-weight:700;font-size:8pt;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '.ft-aff .pied{font-size:8pt;margin-top:3mm}';
+  /* v20.390 — allergènes d'un produit pour l'affiche : la composition quand elle est complète, sinon les allergènes
+     déclarés sur la fiche (catalogue Excel de Phil, ft_produits.allergenes), sinon la composition incomplète.
+     res = FTC.produit(...) ou null ; fp = ligne ft_produits ou null → { allergenes, inconnus, source } ou null. */
+  function allergenesProduit(res, fp) {
+    var dec = fp && Array.isArray(fp.allergenes) ? ALL.map(function (a) { return a[0]; }).filter(function (k) { return fp.allergenes.indexOf(k) !== -1; }) : null;
+    if (res && !res.inconnus.length) return { allergenes: res.allergenes, inconnus: false, source: 'composition', declares: dec };
+    if (dec) return { allergenes: dec, inconnus: false, source: 'declare', declares: dec };
+    if (res) return { allergenes: res.allergenes, inconnus: true, source: 'composition', declares: null };
+    return null;
+  }
+  // écart entre composition et allergènes déclarés : { enPlus: [clés calculées pas déclarées], enMoins: [déclarées pas calculées] }
+  function ecartDeclare(res, fp) {
+    if (!res || res.inconnus.length || !fp || !Array.isArray(fp.allergenes)) return null;
+    var p = res.allergenes.filter(function (k) { return fp.allergenes.indexOf(k) === -1; }), m = fp.allergenes.filter(function (k) { return res.allergenes.indexOf(k) === -1; });
+    return p.length || m.length ? { enPlus: p, enMoins: m } : null;
+  }
   // Affiche A4 : produits × 14 allergènes (lignes = { nom, cat, allergenes, inconnus })
   function afficheHtml(titre, sousTitre, lignes) {
     var h = '<div class="ft-aff"><h1>' + esc(titre) + '</h1><div class="sub">' + esc(sousTitre) + '</div><table><tr><th style="text-align:left">Produit</th>'
@@ -244,7 +260,7 @@
     return res;
   }
   window.FTC = { ALL: ALL, ALL_LBL: ALL_LBL, MOTS: MOTS, norm: norm, esc: esc, suggest: suggest, enKg: enKg, effective: effective,
-    produit: produit, ingredientsHtml: ingredientsHtml, allergenesTexte: allergenesTexte,
+    produit: produit, allergenesProduit: allergenesProduit, ecartDeclare: ecartDeclare, ingredientsHtml: ingredientsHtml, allergenesTexte: allergenesTexte,
     etiquetteHtml: etiquetteHtml, afficheHtml: afficheHtml, CSS: CSS, dateFr: dateFr,
     prixCourant: prixCourant, prixUnitaire: prixUnitaire, coutMatieres: coutMatieres, recetteCout: recetteCout, produitCout: produitCout };
 })();
