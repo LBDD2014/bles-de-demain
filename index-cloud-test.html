@@ -3048,7 +3048,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.386';
+const APP_VERSION  = 'v20.387';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -20964,14 +20964,14 @@ const NOEL_2025 = {
 };
 // v20.386 — feuilles de Tours 2025 (Phil, 14/12/2026) : prévu seulement ; objectif 2026 = les mêmes quantités.
 // Pain de mie : 60 rond + 50 carré le 24, 20 + 20 le 31 ; en 2026 carré seulement, 100 le 24 et 40 le 31 (Phil).
-// Brioche pépites : « 1 cadre » (pas de nombre de pièces : objectif laissé vide).
+// Brioche pépites : « 1 cadre » = 24 brioches (Phil).
 const NOEL_2025_TOURS = {
   '12-24': { vp_tra: [500], noel_pp_trad: [20], vp_trg: [100], noel_pp_graines: [20], vp_epe: [80], vp_fic: [20], vp_cia: [20], vp_fru: [9], baguette_epeautre_copie_m85uvj: [40],
     vp_mai: [40], noel_focaccia: [15], tourte_de_meule_copie_ocxdc5: [15], vp_tme: [15], vp_mat: [40], vp_bla: [40], integral_zc0rc2: [40], vp_aut: [30], vp_cha: [60], vp_pep: [30],
-    vp_kho: [30], vp_ide: [40], vp_ess: [40], vp_fig: [40], vp_noi: [60], vp_sei: [100], vp_sci: [40], vp_mie: [110, 100], vv_bca: [20], noel_brioche_pepites: [null, null, '1 cadre'], bgm: [30] },
+    vp_kho: [30], vp_ide: [40], vp_ess: [40], vp_fig: [40], vp_noi: [60], vp_sei: [100], vp_sci: [40], vp_mie: [110, 100], vv_bca: [20], noel_brioche_pepites: [24, null, '1 cadre'], bgm: [30] },
   '12-31': { vp_tra: [340], vp_trg: [80], vp_epe: [80], vp_fic: [20], vp_cia: [20], vp_fru: [5], baguette_epeautre_copie_m85uvj: [20], vp_mai: [20], noel_focaccia: [0],
     tourte_de_meule_copie_ocxdc5: [10], vp_tme: [10], vp_mat: [20], vp_bla: [20], integral_zc0rc2: [20], vp_aut: [10], vp_cha: [40], vp_pep: [20], vp_kho: [15], vp_ide: [20], vp_ess: [20],
-    vp_fig: [30], vp_noi: [30], vp_sei: [30], vp_sci: [20], vp_mie: [40, 40], vv_bca: [10], noel_brioche_pepites: [null, null, '1 cadre'], bgm: [24] }
+    vp_fig: [30], vp_noi: [30], vp_sei: [30], vp_sci: [20], vp_mie: [40, 40], vv_bca: [10], noel_brioche_pepites: [24, null, '1 cadre'], bgm: [24] }
 };
 // Objectif de départ à Tours : la feuille 2025 (2e chiffre = objectif 2026 donné par Phil quand il diffère)
 function noelDefautTours(k, md) { const r = (NOEL_2025_TOURS[md] || {})[k]; if (!r) return null; return r[1] != null ? r[1] : r[0]; }
@@ -21276,7 +21276,7 @@ function renderProdNoel() {
     let ec = '<span class="pn-na">—</span>';
     if (r.fait != null && r.p25 != null) { const dd = r.fait - r.p25; ec = Math.abs(dd) <= 3 ? '<span class="pn-ok">ok</span>' : (dd > 0 ? '<span class="pn-plus">+' + dd + '</span><small>trop produit</small>' : '<span class="pn-moins">' + dd + '</span><small>à enlever</small>'); }
     h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>';
-    if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) : r.p25txt ? escapeHtml(r.p25txt) : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
+    if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) + (r.p25txt ? '<small>' + escapeHtml(r.p25txt) + '</small>' : '') : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
     h += '<td class="pn-26">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
     h += '<td class="pn-26">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
     h += '<td class="pn-26 pn-mag">' + (editable ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';

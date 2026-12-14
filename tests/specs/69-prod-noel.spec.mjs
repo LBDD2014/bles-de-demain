@@ -59,7 +59,8 @@ export const tests = [
       let r = await ligne(page, 'vp_tra');
       assertEq([r[1], r[4], r[6], r[7]], ['500', '30', '470', '500'], 'ligne Tradition : 2025 / cmd / magasin / total');
       r = await ligne(page, 'noel_brioche_pepites');
-      assertEq(r[1], '1 cadre', 'brioche pépites : « 1 cadre » sur la feuille 2025');
+      assertEq(r[1].replace(/\s+/g, ' '), '24 1 cadre', 'brioche pépites : 1 cadre = 24');
+      assertEq(await obj(page, 'tours', 'noel_brioche_pepites'), 24, 'objectif brioche pépites 24');
       r = await ligne(page, 'vp_nor');
       assertEq(r[4], '2', '« Pain nordique » = Norvégien');
       const grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
