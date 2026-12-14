@@ -1,4 +1,4 @@
-// Edge Function : lire-facture (v20.379 → v20.381, 13/12/2026)
+// Edge Function : lire-facture (v20.379 → v20.384, 13-14/12/2026 ; v20.384 : lot et date limite lus par article)
 // Trois façons d'appeler :
 //  1. Depuis l'écran 🧾 Factures (session BackOffice / maître vérifiée, sinon 403) : lit une facture (photo ou PDF)
 //     et renvoie en-tête + lignes ; rien n'est écrit, Phil vérifie et valide à l'écran.
@@ -43,7 +43,7 @@ const SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: ["ref", "libelle", "qte", "unite_facture", "prix_unitaire_ht", "montant_ht", "tva_pct",
-          "ingredient_id", "contenance", "contenance_unite", "ignore", "confiance"],
+          "ingredient_id", "contenance", "contenance_unite", "ignore", "confiance", "lot", "dlc"],
         properties: {
           ref: str,
           libelle: str,
@@ -57,6 +57,8 @@ const SCHEMA = {
           contenance_unite: { type: ["string", "null"], enum: ["kg", "g", "L", "cl", "pièce", null] },
           ignore: { type: "boolean" },
           confiance: { type: "string", enum: ["haute", "moyenne", "basse"] },
+          lot: str,
+          dlc: str,
         },
       },
     },
@@ -113,7 +115,8 @@ Une entrée dans "lignes" par ligne d'article de la facture, dans l'ordre :
 - contenance + contenance_unite : ce que contient UNE unité facturée, dans l'unité de la matière. « Farine T65 sac 25 kg », 2 sacs : contenance 25, kg. « Beurre 10 × 1 kg », 1 colis : contenance 10, kg. « Œufs plateau de 30 » : 30, pièce. Facturé au kg : contenance 1, kg. Une colonne conditionnement (« COND' ») avec un tarif au kilo ou au litre donne la contenance : « MELANGE 5 GRAINES 25KG », COND' 25, 1 sac, tarif 2,204 €/kilo, montant 55,10 → qte 1, prix_unitaire_ht 55,10, contenance 25, kg ; « COULE D'OEUF 10L BIB », COND' 10, quantité 4, 3,40 €/litre, montant 136 → qte 4, prix_unitaire_ht 34, contenance 10, L. Seulement si c'est écrit ou évident d'après le libellé, sinon null.
 - ingredient_id : l'id de la matière du catalogue ci-dessous qui correspond, si tu en es sûr, sinon null. Un même produit sous une autre marque ou un autre conditionnement correspond quand même (« Beurre doux 82 % plaque 2 kg » = Beurre).
 - ignore : true pour ce qui n'est pas un article acheté : frais de port, consignes et déconsignes, éco-participation, taxe sucre et autres taxes, remise globale. Une taxe imprimée sous un article (« Taxe : taxe sucre … ») est une ligne à part avec son montant, ignore true, libellé « Taxe sucre – » + l'article.
-Ne sont PAS des lignes : les mentions de lot, DDM, DLC, DLUO, « Qte= », la composition détaillée d'un article (« MILLET 25% »), les horaires de livraison, les titres de bon de livraison ou de commande, « rupture », « montant de commande », les sous-totaux, le relevé des factures précédentes.
+- lot : numéro de lot de l'article s'il est imprimé (« Lot : 24312 », « L. A1234 »), sinon null ; dlc : sa date limite (DLC, DDM, DLUO, « à consommer jusqu'au », « à consommer de préférence avant ») au format AAAA-MM-JJ, sinon null. Plusieurs lots pour un même article : lot = les numéros séparés par « / », dlc = la plus proche.
+Ne sont PAS des lignes : les mentions de lot, DDM, DLC, DLUO (reportées dans lot / dlc de l'article concerné), « Qte= », la composition détaillée d'un article (« MILLET 25% »), les horaires de livraison, les titres de bon de livraison ou de commande, « rupture », « montant de commande », les sous-totaux, le relevé des factures précédentes.
 - confiance : "basse" quand la ligne est mal lisible ou que tu as dû deviner un chiffre.
 
 N'invente rien : un chiffre illisible vaut null. Ne recopie pas deux fois une ligne présente sur deux pages.

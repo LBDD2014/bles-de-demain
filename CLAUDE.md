@@ -925,6 +925,15 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     consigne = la liste des choses à faire (« (après usage) » pour ce qu'Octopus mettait après usage). Ids `oct_tours_*`.
   - **v20.383** : la pastille de l'onglet ne compte plus que les **températures à noter / sans réponse + produits à jeter** (le nettoyage
     garde sa pastille dans l'onglet). Règle : un site = une coche par zone et par fréquence, pas une coche par geste.
+- **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
+  une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
+  `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »
+  ouvert d'office ; sinon bouton « Il y a du frais ou du surgelé ». Température obligatoire (surgelé : 18 tapé = −18, pas de signe moins sur l'iPad),
+  camion propre et froid / emballages intacts Oui-Non ; hors norme ou Non → « Qu'avez-vous fait ? » obligatoire (`BL_RECEP_ACTIONS`).
+  `ach_documents.recep_type / recep_temp / recep_hors / recep_camion / recep_emballage / recep_action` ; `ach_lignes.lot / dlc` lus par `lire-facture`
+  (schéma + texte : lot et DLC reportés sur l'article). Registre BackOffice : « 📦 Réceptions contrôlées », détail du jour, tableau sur la feuille A4.
+  Sans la migration : le pointage passe, la température n'est pas gardée (message). Fonctions `blRecepInit`, `blRecepHtml`, `blRecepControle`,
+  `blLotHtml`, `hyAdminFroid`. Test : spec 80.
 
 ## Workflow déploiement
 

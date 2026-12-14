@@ -3036,7 +3036,7 @@ outline: none; border-color: var(--gold); background: white;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="fiches-calcul.js?v=20.375"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
-<script src="hygiene.js?v=20.383"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
+<script src="hygiene.js?v=20.384"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3048,7 +3048,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.383';
+const APP_VERSION  = 'v20.384';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -26349,11 +26349,13 @@ function blFourNom(id) { const f = blFour.find(function(x) { return x.id === id;
 function blDate(iso) { if (!iso) return ''; const d = new Date(iso); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + 'h' + ('0' + d.getMinutes()).slice(-2); }
 async function blLoad() {
   const depuis = new Date(Date.now() - 14 * 86400000).toISOString();
-  const [f, b, s] = await Promise.all([
-    supa.from('ach_fournisseurs').select('id,nom,actif').order('nom'),
+  const [f0, b, s] = await Promise.all([
+    supa.from('ach_fournisseurs').select('id,nom,actif,controle_froid').order('nom'),
     supa.from('ach_documents').select('*').eq('type', 'bon_livraison').eq('site', currentBoutique).gte('saisi_le', depuis).order('saisi_le', { ascending: false }),
     supa.from('ft_sites').select('site,societe'),
   ]);
+  // v20.384 : sans la migration, la colonne controle_froid n'existe pas encore → liste sans le contrôle
+  const f = f0.error ? await supa.from('ach_fournisseurs').select('id,nom,actif').order('nom') : f0;
   if (f.error || b.error) throw new Error((f.error || b.error).message || 'lecture impossible');
   blFour = (f.data || []).filter(function(x) { return x.actif !== false; });
   blBons = b.data || [];
@@ -26374,7 +26376,8 @@ async function openBonLivraison() {
 }
 function blEtatBon(b) {
   if (b.statut !== 'pointe') return '<span style="color:var(--orange);font-weight:700">à pointer</span>';
-  return b.avoir_note === 'manquant' ? '<span style="color:var(--red);font-weight:700">⚠️ manquant / abîmé</span>' : '<span style="color:var(--green);font-weight:700">✓ tout est bon</span>';
+  const t = b.recep_temp != null ? ' <span style="font-size:12px;color:' + (b.recep_hors ? 'var(--red)' : 'var(--blue)') + ';font-weight:700">🌡️ ' + String(b.recep_temp).replace('.', ',') + ' °C</span>' : '';
+  return (b.avoir_note === 'manquant' ? '<span style="color:var(--red);font-weight:700">⚠️ manquant / abîmé</span>' : '<span style="color:var(--green);font-weight:700">✓ tout est bon</span>') + t;
 }
 function blAccueil() {
   const el = blModal();
@@ -26447,11 +26450,18 @@ async function blEnvoyer(input) {
     const d = await supa.from('ach_documents').insert(doc).select('*').single();
     if (d.error) throw new Error(d.error.message || 'enregistrement impossible');
     const lignes = (lec.lignes || []).filter(function(l) { return !l.ignore; }).map(function(l, i) {
-      return { document_id: d.data.id, ordre: i, ref: l.ref || null, libelle: l.libelle || null, qte: l.qte, unite_facture: l.unite_facture || null, etat: 'ok', qte_recue: l.qte, ignore: false }; });
+      const o = { document_id: d.data.id, ordre: i, ref: l.ref || null, libelle: l.libelle || null, qte: l.qte, unite_facture: l.unite_facture || null, etat: 'ok', qte_recue: l.qte, ignore: false };
+      if (l.lot) o.lot = String(l.lot).slice(0, 80);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(l.dlc || ''))) o.dlc = l.dlc;
+      return o; });
     let lg = [];
-    if (lignes.length) { const r = await supa.from('ach_lignes').insert(lignes).select('*'); if (r.error) throw new Error(r.error.message || 'lignes'); lg = r.data || []; }
+    if (lignes.length) { let r = await supa.from('ach_lignes').insert(lignes).select('*');
+      if (r.error && lignes.some(function(x) { return 'lot' in x || 'dlc' in x; })) { // sans la migration v20.384 : sans lot / dlc
+        r = await supa.from('ach_lignes').insert(lignes.map(function(x) { const y = Object.assign({}, x); delete y.lot; delete y.dlc; return y; })).select('*'); }
+      if (r.error) throw new Error(r.error.message || 'lignes'); lg = r.data || []; }
     blBons.unshift(d.data);
     blEd = { d: d.data, l: lg.sort(function(a, b) { return (a.ordre || 0) - (b.ordre || 0); }), note: '', prenom: blPrenom() };
+    blRecepInit();
     blPointage();
   } catch (e) {
     showToast('Bon pas enregistré : ' + (e.message || e), 'error');
@@ -26462,12 +26472,84 @@ async function blOuvrir(id) {
   const d = blBons.find(function(x) { return String(x.id) === String(id); }); if (!d) return;
   const r = await supa.from('ach_lignes').select('*').eq('document_id', d.id).order('ordre');
   blEd = { d: d, l: r.data || [], note: d.note || '', prenom: d.pointe_par || blPrenom() };
+  blRecepInit();
   blPointage();
+}
+// ===================== v20.384 — 🧼 Contrôle à réception (Hygiène, étape 2) =====================
+// Phil (14/12/2026) : dans le 📸 Bon, une température par livraison (produit le plus fragile), camion et emballages,
+// lot et date limite facultatifs (lus sur le bon par l'IA). Fournisseurs à contrôler : BackOffice → 🧼 Hygiène → Réglages.
+const BL_RECEP = { frais: { max: 4, nom: 'Frais', lim: '+4 °C maximum' }, surgele: { max: -15, nom: 'Surgelé', lim: '−18 °C (−15 °C au plus)' } };
+const BL_RECEP_ACTIONS = ['Livraison refusée', 'Produits refusés, le reste accepté', 'Accepté avec réserve sur le bon', 'Fournisseur prévenu'];
+function blFourFroid(id) { const f = blFour.find(function(x) { return x.id === id; }); return f ? (f.controle_froid || null) : null; }
+function blRecepInit() {
+  const d = blEd.d, f = blFourFroid(d.fournisseur_id);
+  blEd.r = { actif: !!(d.recep_type || f), type: d.recep_type || (f === 'frais' || f === 'surgele' ? f : null), mixte: f === 'mixte',
+    temp: d.recep_temp != null ? +d.recep_temp : null, camion: d.recep_camion !== false, emb: d.recep_emballage !== false, action: d.recep_action || '' };
+}
+function blRecepHors(r) {
+  if (!r || !r.actif) return false;
+  const lim = BL_RECEP[r.type];
+  return (lim && r.temp != null && r.temp > lim.max) || r.camion === false || r.emb === false;
+}
+function blRecepActiver(on) { blEd.r.actif = on !== false; if (!on) { blEd.r.temp = null; blEd.r.action = ''; } blPointage(); }
+function blRecepType(t) { blEd.r.type = t; if (t === 'surgele' && blEd.r.temp > 0) blEd.r.temp = -blEd.r.temp; blPointage(); }
+function blRecepTemp(v) {
+  v = String(v || '').trim().replace(',', '.').replace('−', '-');
+  let x = v === '' ? null : parseFloat(v);
+  if (x != null && !isFinite(x)) x = null;
+  if (x != null && blEd.r.type === 'surgele' && x > 0) x = -x;   // pas de signe moins sur le clavier de l'iPad : un surgelé est sous zéro
+  blEd.r.temp = x; blPointage();
+}
+function blRecepOuiNon(k, v) { blEd.r[k] = v; blPointage(); }
+function blRecepAction(a) { blEd.r.action = a; blPointage(); }
+function blRecepHtml() {
+  const r = blEd.r; if (!r) return '';
+  const chip = function(on, txt, js, rouge) { return '<button onclick="' + js + '" style="padding:9px 12px;border-radius:8px;font-size:15px;font-weight:700;border:2px solid ' + (on ? (rouge ? 'var(--red)' : 'var(--blue)') : '#ddd') + ';background:' + (on ? (rouge ? '#fbe9e9' : '#e7f0f8') : '#fff') + '">' + txt + '</button>'; };
+  let h = '<div id="bl-recep" style="border:2px solid ' + (blRecepHors(r) ? 'var(--red)' : '#b9d3e8') + ';border-radius:10px;padding:10px 12px;margin:10px 0;background:#f5f9fc">'
+    + '<div style="font-weight:700;font-size:16px;margin-bottom:6px">🌡️ Contrôle à réception</div>';
+  if (!r.actif) return h + '<button class="btn-grey" style="width:100%;padding:11px" onclick="blRecepActiver(true)">Il y a du frais ou du surgelé dans cette livraison</button></div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + chip(r.type === 'frais', '❄️ Frais', "blRecepType('frais')") + chip(r.type === 'surgele', '🧊 Surgelé', "blRecepType('surgele')")
+    + (blFourFroid(blEd.d.fournisseur_id) ? '' : '<button onclick="blRecepActiver(false)" style="margin-left:auto;background:none;border:none;color:var(--grey-light);text-decoration:underline">pas de frais ni de surgelé</button>') + '</div>';
+  if (r.type) {
+    const lim = BL_RECEP[r.type], tHors = r.temp != null && r.temp > lim.max;
+    h += '<div style="margin-top:10px;font-size:15px"><b>Température</b> du produit le plus fragile (' + lim.lim + ') :<br>'
+      + '<input id="bl-temp" inputmode="decimal" placeholder="' + (r.type === 'surgele' ? '-18' : '3') + '" value="' + (r.temp == null ? '' : String(r.temp).replace('.', ',')) + '" onchange="blRecepTemp(this.value)" style="width:90px;padding:8px;font-size:18px;margin-top:4px"> °C'
+      + (r.temp == null ? '' : tHors ? ' <b style="color:var(--red)">hors norme</b>' : ' <b style="color:var(--green)">✓ bon</b>')
+      + (r.type === 'surgele' ? '<div style="font-size:12px;color:var(--grey-light)">Tape 18 pour −18 : le signe moins se met tout seul.</div>' : '') + '</div>';
+  }
+  [['camion', 'Camion propre et froid'], ['emb', 'Emballages intacts']].forEach(function(q) {
+    h += '<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap"><span style="flex:1;min-width:160px;font-size:15px">' + q[1] + '</span>'
+      + chip(r[q[0]] !== false, 'Oui', "blRecepOuiNon('" + q[0] + "',true)") + chip(r[q[0]] === false, 'Non', "blRecepOuiNon('" + q[0] + "',false)", true) + '</div>';
+  });
+  if (blRecepHors(r)) {
+    h += '<div style="margin-top:10px;font-weight:700;color:var(--red)">Qu\'avez-vous fait ?</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'
+      + BL_RECEP_ACTIONS.map(function(a) { return chip(r.action === a, escapeHtml(a), "blRecepAction('" + a.replace(/'/g, "\\'") + "')", true); }).join('') + '</div>';
+  }
+  if (blEd.l.length) h += '<div style="font-size:12px;color:var(--grey-light);margin-top:8px">Lot et date limite : sous chaque produit, remplis quand ils sont lus sur le bon. Facultatif.</div>';
+  return h + '</div>';
+}
+function blLotHtml(l, i) {
+  if (!(blEd.r && blEd.r.actif) && !l.lot && !l.dlc) return '';
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--grey-light);align-items:center">'
+    + '<label>Lot <input value="' + escapeHtml(l.lot || '') + '" onchange="blSetLot(' + i + ',\'lot\',this.value)" style="width:120px;padding:5px;font-size:14px"></label>'
+    + '<label>Date limite <input type="date" value="' + escapeHtml(l.dlc || '') + '" onchange="blSetLot(' + i + ',\'dlc\',this.value)" style="padding:4px;font-size:14px"></label></div>';
+}
+function blSetLot(i, k, v) { const l = blEd.l[i]; if (!l) return; l[k] = String(v || '').trim() || null; blEd.lotTouche = true; }
+function blRecepControle() {   // { err } ou { patch } à enregistrer sur le bon
+  const r = blEd.r, d = blEd.d;
+  if (!r || !r.actif) return { patch: d.recep_type ? { recep_type: null, recep_temp: null, recep_hors: null, recep_camion: null, recep_emballage: null, recep_action: null } : {} };
+  if (!r.type) return { err: 'Contrôle à réception : choisis Frais ou Surgelé' };
+  if (r.temp == null) return { err: 'Contrôle à réception : note la température' };
+  const hors = blRecepHors(r);
+  if (hors && !r.action) return { err: 'Hors norme : dis ce que vous avez fait' };
+  return { patch: { recep_type: r.type, recep_temp: r.temp, recep_hors: hors, recep_camion: r.camion !== false, recep_emballage: r.emb !== false, recep_action: hors ? r.action : null } };
 }
 function blSetL(i, etat) { const l = blEd.l[i]; if (!l) return; l.etat = etat; l.qte_recue = etat === 'ok' ? l.qte : (etat === 'manquant' ? 0 : l.qte_recue != null && l.qte_recue < l.qte ? l.qte_recue : 0); blPointage(); }
 function blSetQ(i, v) { const l = blEd.l[i]; if (!l) return; const x = parseFloat(String(v).replace(',', '.')); l.qte_recue = isFinite(x) ? x : null; }
 function blPointage() {
-  if (!blEd) return; const d = blEd.d, lec = d.lecture || {}, pp = peopleOf(currentBoutique);
+  if (!blEd) return;
+  const nEl = document.getElementById('bl-note'), pEl = document.getElementById('bl-prenom');
+  if (nEl) blEd.note = nEl.value; if (pEl) blEd.prenom = pEl.value; const d = blEd.d, lec = d.lecture || {}, pp = peopleOf(currentBoutique);
   const btn = function(i, l, e, t) { const on = (l.etat || 'ok') === e;
     return '<button onclick="blSetL(' + i + ',\'' + e + '\')" style="padding:8px 10px;border-radius:7px;border:2px solid ' + (on ? (e === 'ok' ? 'var(--green)' : 'var(--red)') : '#ddd') + ';background:' + (on ? (e === 'ok' ? '#e6f2e9' : '#fbe9e9') : '#fff') + ';font-weight:700">' + t + '</button>'; };
   let h = '<div class="modal" style="max-width:640px"><div class="modal-title">📸 ' + escapeHtml(blFourNom(d.fournisseur_id) || d.fournisseur_nom || 'Bon de livraison') + (d.numero ? ' · n° ' + escapeHtml(d.numero) : '') + '</div>';
@@ -26480,9 +26562,11 @@ function blPointage() {
         + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>' + escapeHtml(l.libelle || l.ref || 'Ligne') + '</b>'
         + '<div style="font-size:12px;color:var(--grey-light)">livré : ' + (l.qte != null ? escapeHtml(String(l.qte).replace('.', ',')) : '?') + (l.unite_facture ? ' ' + escapeHtml(l.unite_facture) : '') + (l.ref ? ' · réf. ' + escapeHtml(l.ref) : '') + '</div></div>'
         + btn(i, l, 'ok', '✓') + btn(i, l, 'manquant', 'Manquant') + btn(i, l, 'abime', 'Abîmé') + '</div>'
+        + blLotHtml(l, i)
         + (e !== 'ok' ? '<div style="margin-top:6px;font-size:14px">Reçu en bon état : <input inputmode="decimal" style="width:70px;padding:6px;font-size:16px" value="' + escapeHtml(l.qte_recue != null ? String(l.qte_recue).replace('.', ',') : '') + '" onchange="blSetQ(' + i + ',this.value)"> sur ' + escapeHtml(String(l.qte != null ? l.qte : '?').replace('.', ',')) + '</div>' : '')
         + '</div>'; });
   }
+  h += blRecepHtml();
   h += '<label style="display:block;font-weight:700;margin:8px 0 4px">Note (facultatif)</label><textarea id="bl-note" rows="2" style="width:100%;font-size:15px;padding:8px" placeholder="Ex : carton écrasé, 2 seaux de crème au lieu de 3…">' + escapeHtml(blEd.note || '') + '</textarea>';
   if (pp.length) h += '<label style="display:block;font-weight:700;margin:8px 0 4px">Qui a reçu ?</label><select id="bl-prenom" style="width:100%;padding:10px;font-size:16px"><option value="">—</option>'
     + pp.map(function(n) { n = n.prenom || n; return '<option' + (n === blEd.prenom ? ' selected' : '') + '>' + escapeHtml(n) + '</option>'; }).join('') + '</select>';
@@ -26499,17 +26583,27 @@ async function blValider(toutBon, noteSeule) {
   const note = ((document.getElementById('bl-note') || {}).value || '').trim();
   const sel = document.getElementById('bl-prenom'); const prenom = sel ? sel.value : blEd.prenom;
   if (noteSeule && !note) { showToast('Écris dans la note ce qui manque', 'error'); return; }
+  const rc = blRecepControle(); if (rc.err) { showToast(rc.err, 'error'); blPointage(); return; }
   blBusy = true;
   try {
     if (toutBon) blEd.l.forEach(function(l) { l.etat = 'ok'; l.qte_recue = l.qte; });
     for (let i = 0; i < blEd.l.length; i++) { const l = blEd.l[i];
-      const r = await supa.from('ach_lignes').update({ etat: l.etat || 'ok', qte_recue: l.qte_recue }).eq('id', l.id); if (r.error) throw new Error(r.error.message || 'ligne'); }
+      const up = { etat: l.etat || 'ok', qte_recue: l.qte_recue };
+      if (blEd.lotTouche) { up.lot = l.lot || null; up.dlc = l.dlc || null; }
+      const r = await supa.from('ach_lignes').update(up).eq('id', l.id); if (r.error) throw new Error(r.error.message || 'ligne'); }
     const pb = !toutBon && (noteSeule || blEd.l.some(function(l) { return (l.etat || 'ok') !== 'ok'; }));
-    const patch = { statut: 'pointe', pointe_par: prenom || null, pointe_le: new Date().toISOString(), note: note || null, avoir_note: pb ? 'manquant' : null };
-    const r = await supa.from('ach_documents').update(patch).eq('id', blEd.d.id); if (r.error) throw new Error(r.error.message || 'bon');
+    const patch = Object.assign({ statut: 'pointe', pointe_par: prenom || null, pointe_le: new Date().toISOString(), note: note || null, avoir_note: pb ? 'manquant' : null }, rc.patch);
+    let r = await supa.from('ach_documents').update(patch).eq('id', blEd.d.id);
+    if (r.error && 'recep_type' in patch) { // v20.384 pas encore lancée : le pointage passe, le contrôle attendra
+      Object.keys(patch).forEach(function(k) { if (/^recep_/.test(k)) delete patch[k]; });
+      r = await supa.from('ach_documents').update(patch).eq('id', blEd.d.id);
+      if (!r.error) blEd.avert = 'Bon pointé, mais la température n\'est pas encore enregistrée (préviens Philippe)';
+    }
+    if (r.error) throw new Error(r.error.message || 'bon');
     Object.assign(blEd.d, patch);
     if (prenom) { try { rememberPerson(prenom); } catch (e) {} }
-    showToast(pb ? 'Noté : Philippe verra le manquant à la facture' : 'Bon pointé ✓');
+    if (blEd.avert) showToast(blEd.avert, 'error');
+    else showToast(pb ? 'Noté : Philippe verra le manquant à la facture' : (patch.recep_hors ? 'Bon pointé, hors norme noté au registre d\'hygiène' : 'Bon pointé ✓'));
     blEd = null; blAccueil();
   } catch (e) { showToast('Pas enregistré : ' + (e.message || e), 'error'); }
   finally { blBusy = false; }

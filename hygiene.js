@@ -366,7 +366,24 @@ async function hyAdminCharger() {
     hyTout(supa.from('hy_produits').select('*').order('ordre')),
     hyTout(supa.from('hy_ouverts').select('*').gte('ouvert_le', hyAdd(lun, -60).toISOString()).order('ouvert_le')),
   ]);
-  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou };
+  // v20.384 — contrôle à réception (📸 Bon) : bons de la semaine + fournisseurs ; sans ces tables, le registre marche quand même
+  let four = [], bons = [], lb = [];
+  try {
+    four = await hyTout(supa.from('ach_fournisseurs').select('*').order('nom'));
+    bons = (await hyTout(supa.from('ach_documents').select('*').eq('type', 'bon_livraison').gte('saisi_le', lun.toISOString()).lt('saisi_le', dim.toISOString()).order('saisi_le')))
+      .filter(function (b) { return b.recep_type; });
+    if (bons.length) lb = await hyTout(supa.from('ach_lignes').select('*').in('document_id', bons.map(function (b) { return b.id; })));
+  } catch (e) {}
+  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou, four: four, bons: bons, bl: lb };
+}
+function hyFourNom(D, b) { const f = (D.four || []).find(function (x) { return x.id === b.fournisseur_id; }); return (f && f.nom) || b.fournisseur_nom || 'Fournisseur ?'; }
+function hyRecepTxt(D, b) {
+  return (b.recep_type === 'surgele' ? 'surgelé' : 'frais') + ' à ' + hyTemp(b.recep_temp) + (b.recep_camion === false ? ' · camion pas conforme' : '') + (b.recep_emballage === false ? ' · emballages abîmés' : '')
+    + ' · ' + (b.pointe_par || '') + ' ' + hyHm(b.pointe_le || b.saisi_le) + (b.recep_hors ? ' · HORS NORME → ' + (b.recep_action || '?') : '');
+}
+function hyLots(D, b) {
+  return (D.bl || []).filter(function (l) { return l.document_id === b.id && (l.lot || l.dlc); })
+    .map(function (l) { return (l.libelle || 'article') + (l.lot ? ' lot ' + l.lot : '') + (l.dlc ? ' DLC ' + hyJM(hyD(l.dlc)) : ''); });
 }
 async function openHygieneAdmin() {
   if (!hyA) hyA = { vue: 'reg', site: 'veigne', semaine: hyISO(hyLundi(new Date())), jour: null, err: null, data: null };
@@ -394,6 +411,9 @@ function hyBilanJour(D, site, d) {
     const f = D.faits.find(function (x) { return x.tache_id === t.id && x.periode === hyCle(t, d); });
     out.attendu++; if (f) out.fait++;
     out.lignes.push({ k: 'net', nom: t.nom, ok: !!f, txt: f ? (f.par || '') + ' le ' + hyJM(new Date(f.fait_le)) + ' ' + hyHm(f.fait_le) : 'pas fait' });
+  });
+  (D.bons || []).filter(function (b) { return b.site === site && hyISO(new Date(b.saisi_le)) === iso; }).forEach(function (b) {
+    out.lignes.push({ k: 'rec', nom: hyFourNom(D, b) + (b.numero ? ' · bon n° ' + b.numero : ''), ok: true, hors: !!b.recep_hors, txt: hyRecepTxt(D, b) });
   });
   D.ouv.filter(function (o) { return o.site === site && hyISO(new Date(o.ouvert_le)) === iso; }).forEach(function (o) {
     out.lignes.push({ k: 'etq', nom: o.nom, ok: true, txt: 'ouvert ' + hyHm(o.ouvert_le) + ' par ' + (o.par || '') + ', jusqu\'au ' + hyJM(hyD(o.limite)) + (o.clos ? ' · ' + (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : '') });
@@ -427,7 +447,7 @@ function hyAdminRegistre() {
     const b = hyBilanJour(D, hyA.jour.site, hyD(hyA.jour.date)) || { lignes: [] };
     h += '<div class="hy-grp">' + escapeHtml(hySiteNom(hyA.jour.site)) + ' · ' + hyJour(hyD(hyA.jour.date)) + '</div>';
     h += b.lignes.length ? b.lignes.map(function (l) {
-      return '<div class="hy-row"><div class="tx"><b>' + (l.k === 'temp' ? '🌡 ' : l.k === 'net' ? '🧽 ' : '🏷 ') + escapeHtml(l.nom) + '</b><span>' + escapeHtml(l.txt) + '</span></div><span class="hy-tag ' + (l.hors ? 'r' : l.ok ? 'g' : 'r') + '">' + (l.hors ? 'hors norme' : l.ok ? 'ok' : 'oubli') + '</span></div>';
+      return '<div class="hy-row"><div class="tx"><b>' + (l.k === 'temp' ? '🌡 ' : l.k === 'net' ? '🧽 ' : l.k === 'rec' ? '📦 ' : '🏷 ') + escapeHtml(l.nom) + '</b><span>' + escapeHtml(l.txt) + '</span></div><span class="hy-tag ' + (l.hors ? 'r' : l.ok ? 'g' : 'r') + '">' + (l.hors ? 'hors norme' : l.ok ? 'ok' : 'oubli') + '</span></div>';
     }).join('') : '<div style="color:var(--grey-light)">Rien de prévu ce jour-là.</div>';
   }
   const hors = D.rel.filter(function (r) { return r.hors_norme; });
@@ -436,6 +456,12 @@ function hyAdminRegistre() {
     const a = D.app.find(function (x) { return x.id === r.appareil_id; }) || { nom: '?' };
     return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(r.site)) + ' · ' + escapeHtml(a.nom) + ' à ' + hyTemp(r.temp) + ', ' + hyJour(new Date(r.pris_le)) + ' ' + hyHm(r.pris_le) + '</b><span>' + (r.action ? escapeHtml(r.action) + ' · ' + escapeHtml(r.action_par || '') : 'Pas de réponse') + '</span></div><span class="hy-tag ' + (r.action ? 'o' : 'r') + '">' + (r.action ? 'réglé' : 'sans réponse') + '</span></div>';
   }).join('') : '<div style="color:var(--grey-light)">Aucun.</div>';
+  const bons = D.bons || [];
+  h += '<div class="hy-grp">📦 Réceptions contrôlées (frais / surgelé) · ' + bons.length + (bons.filter(function (b) { return b.recep_hors; }).length ? ', dont ' + bons.filter(function (b) { return b.recep_hors; }).length + ' hors norme' : '') + '</div>';
+  h += bons.length ? bons.map(function (b) {
+    const lots = hyLots(D, b);
+    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(b.site)) + ' · ' + escapeHtml(hyFourNom(D, b)) + ', ' + hyJour(new Date(b.saisi_le)) + '</b><span>' + escapeHtml(hyRecepTxt(D, b)) + (lots.length ? '<br>' + escapeHtml(lots.join(' · ')) : '') + '</span></div><span class="hy-tag ' + (b.recep_hors ? 'r' : 'g') + '">' + (b.recep_hors ? 'hors norme' : 'conforme') + '</span></div>';
+  }).join('') : '<div style="color:var(--grey-light)">Aucune cette semaine. Le contrôle se fait dans 📸 Bon, pour les fournisseurs réglés dans Réglages.</div>';
   const jetes = D.ouv.filter(function (o) { return o.clos === 'jete' && o.clos_le && new Date(o.clos_le) >= lun && new Date(o.clos_le) < hyAdd(lun, 7); });
   if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>ouvert le ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');
   return h;
@@ -448,7 +474,7 @@ function hyAdminRegistreHtml() {
   HY_SITES.forEach(function (s, i) {
     const apps = D.app.filter(function (a) { return a.site === s && a.actif !== false; });
     const taches = D.taches.filter(function (t) { return t.site === s && t.actif !== false; });
-    if (!apps.length && !taches.length) return;
+    if (!apps.length && !taches.length && !(D.bons || []).some(function (b) { return b.site === s; })) return;
     h += '<div style="' + (i ? 'page-break-before:always;' : '') + 'margin-top:4mm"><h1 style="font-size:14pt">' + escapeHtml(hySiteNom(s)) + '</h1>';
     if (apps.length) {
       h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Températures</h2><table><thead><tr><th>Jour</th>' + apps.map(function (a) { return '<th>' + escapeHtml(a.nom) + '<br><small>' + escapeHtml(hyLimites(a)) + '</small></th>'; }).join('') + '</tr></thead><tbody>';
@@ -472,6 +498,11 @@ function hyAdminRegistreHtml() {
         }).join('') + '</tr>';
       });
       h += '</tbody></table>';
+    }
+    const rb = (D.bons || []).filter(function (b) { return b.site === s; });
+    if (rb.length) {
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Contrôle à réception</h2><table><thead><tr><th>Jour</th><th>Fournisseur</th><th>Bon</th><th>Type</th><th>Temp.</th><th>Camion</th><th>Emballages</th><th>Lots / DLC</th><th>Par</th><th>Décision</th></tr></thead><tbody>'
+        + rb.map(function (b) { return '<tr><td>' + hyJM(new Date(b.saisi_le)) + ' ' + hyHm(b.pointe_le || b.saisi_le) + '</td><td>' + escapeHtml(hyFourNom(D, b)) + '</td><td>' + escapeHtml(b.numero || '') + '</td><td>' + (b.recep_type === 'surgele' ? 'surgelé' : 'frais') + '</td><td>' + (b.recep_hors ? '<b>' : '') + hyTemp(b.recep_temp) + (b.recep_hors ? '</b>' : '') + '</td><td>' + (b.recep_camion === false ? '<b>non</b>' : 'ok') + '</td><td>' + (b.recep_emballage === false ? '<b>non</b>' : 'ok') + '</td><td><small>' + escapeHtml(hyLots(D, b).join(' ; ')) + '</small></td><td>' + escapeHtml(b.pointe_par || '') + '</td><td>' + (b.recep_hors ? '<b>' + escapeHtml(b.recep_action || '?') + '</b>' : 'accepté') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     const ou = D.ouv.filter(function (o) { return o.site === s && new Date(o.ouvert_le) >= lun && new Date(o.ouvert_le) < hyAdd(lun, 7); });
     if (ou.length) {
@@ -523,7 +554,22 @@ function hyAdminReglages() {
       + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_produits\',\'' + id + '\')">Retirer</button></div>';
   }).join('');
   h += '<button class="hy-btn" onclick="hyAdminAjouterProduit()">+ Produit</button>';
+  // v20.384 — fournisseurs dont la livraison se contrôle à réception (tous les sites)
+  const four = (D.four || []).filter(function (f) { return f.actif !== false; });
+  h += '<div class="hy-grp">📦 Contrôle à réception · fournisseurs (tous les sites)</div>';
+  h += '<p style="margin:0 0 8px;color:var(--grey-light);font-size:14px">Frais ou surgelé = le 📸 Bon demande la température, l\'état du camion et des emballages. « Les deux » = l\'équipe choisit à chaque livraison. Rien = pas de contrôle (farines, emballages…).</p>';
+  h += four.length ? four.map(function (f) {
+    const id = escapeHtml(f.id);
+    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(f.nom) + '</b></div><select class="hy-in" onchange="hyAdminFroid(\'' + id + '\',this.value)">'
+      + [['', 'Pas de contrôle'], ['frais', 'Frais (+4 °C max)'], ['surgele', 'Surgelé (−18 °C)'], ['mixte', 'Les deux']].map(function (o) { return '<option value="' + o[0] + '"' + ((f.controle_froid || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+  }).join('') : '<div style="color:var(--grey-light)">Aucun fournisseur (ils se créent dans Fiches → 🧾 Factures).</div>';
   return h;
+}
+async function hyAdminFroid(id, v) {
+  const r = await supa.from('ach_fournisseurs').update({ controle_froid: v || null }).eq('id', id);
+  if (r.error) { showToast(/controle_froid|column/i.test(r.error.message || '') ? 'Pas encore installé : migration v20.384 à lancer' : 'Pas enregistré : ' + hyErr(r.error), 'error'); return; }
+  const f = (hyA.data.four || []).find(function (x) { return x.id === id; }); if (f) f.controle_froid = v || null;
+  showToast('Enregistré');
 }
 function hyNum(v) { v = String(v || '').trim().replace(',', '.').replace('−', '-'); if (!v) return null; const n = parseFloat(v); return isFinite(n) ? n : null; }
 function hyTableData(t) { return { hy_appareils: 'app', hy_taches: 'taches', hy_produits: 'prods' }[t]; }
