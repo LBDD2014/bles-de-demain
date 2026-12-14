@@ -906,9 +906,9 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   renseigné, `[]` = vérifié sans) + `allergenes_source` (`catalogue` / `backoffice`). **145 fiches remplies depuis le catalogue Excel OneDrive** (cases
   grisées des feuilles Pains / Viennoiseries / Pâtisseries / Traiteur / bûches de Noël). Affiche A4 des boutiques = composition complète, sinon allergènes
   déclarés (`FTC.allergenesProduit`) ; l'étiquette produit exige toujours la composition. Fiches → 🥐 Produits vendus : chips, filtre « Sans allergènes »,
-  bloc « Allergènes déclarés » sur la fiche, écart composition ≠ déclaré en rouge (`FTC.ecartDeclare`). **Laissés vides, à trancher par Phil** : Forêt Noire
-  (pas de gluten au catalogue), Rouge Plaisir et Croque d'amour (ni gluten ni lait), bûches Fraîcheur (gluten au catalogue mais « sans gluten » sur la carte),
-  les 4 quiches (une seule ligne au catalogue, avec poisson), produits absents du catalogue. Test : spec 83.
+  bloc « Allergènes déclarés » sur la fiche, écart composition ≠ déclaré en rouge (`FTC.ecartDeclare`). **Tranché par Phil le 14/12** : Forêt Noire sans gluten,
+  Rouge Plaisir et Croque d'amour ni gluten ni lait, bûches Fraîcheur **sans gluten** (le catalogue Excel se trompe), quiches = gluten, lait, œufs (+ poisson
+  pour saumon-épinard) → 157 fiches. Restent vides : les produits absents du catalogue (à compléter sur leur fiche). Test : spec 83.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
