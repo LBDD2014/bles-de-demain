@@ -3069,7 +3069,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.395';
+const APP_VERSION  = 'v20.396';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -21227,12 +21227,63 @@ const NOEL_LIGNES = [
   { k: 'vp_sei', n: 'Seigle' },
   { k: 'vp_sci', n: 'Seigle citron' },
   { k: 'vp_mie', n: 'Pain de mie', tours: true },
-  { k: 'vv_bca', n: 'Brioche cannelle' },
-  { k: 'vv_bga', n: 'Brioche Gabriel' },
-  { k: 'noel_brioche_pepites', n: 'Brioche pépites de chocolat', re: /brioche.*p[ée]pite/i },
-  { k: 'bgm', n: 'Brioche grand-mère' },
-  { k: 'pde', n: 'Pain d\'épices' }
+  // v20.396 — 🥐 Touriers (Phil, 14/12 : « le même visuel pour les touriers et la pâtisserie ») : les brioches passent chez les touriers
+  { k: 'vv_bca', n: 'Brioche cannelle', fam: 't' },
+  { k: 'vv_bga', n: 'Brioche Gabriel', fam: 't' },
+  { k: 'noel_brioche_pepites', n: 'Brioche pépites de chocolat', re: /brioche.*p[ée]pite/i, fam: 't' },
+  { k: 'bgm', n: 'Brioche grand-mère', fam: 't' },
+  { k: 'pde', n: 'Pain d\'épices', re: /pain d.[ée]pices/i, fam: 't' },
+  // v20.396 — lignes ajoutées sans chiffres 2025 (« on part de zéro ») : objectif tapé ici seulement, jamais lu ni écrit dans le Prévis
+  { k: 'vv_bfe', n: 'Brioche feuilletée', fam: 't', zero: true },
+  { k: 'vv_bfg', n: 'Brioche feuilletée garnie', fam: 't', zero: true },
+  { k: 'vv_cro', n: 'Croissant', fam: 't', zero: true },
+  { k: 'vv_pch', n: 'Pain au chocolat', fam: 't', zero: true },
+  { k: 'vv_pra', n: 'Pain aux raisins', fam: 't', zero: true },
+  { k: 'psu', n: 'Pain suisse', fam: 't', zero: true },
+  { k: 'croissant_copie_xdnqbw', n: 'Croissant amandes', fam: 't', zero: true },
+  { k: 'chap_c', n: 'Chausson aux pommes cassonade', fam: 't', zero: true },
+  { k: 'chap_r', n: 'Chausson aux pommes rayées', fam: 't', zero: true },
+  { k: 'chouquette', n: 'Chouquette', fam: 't', zero: true },
+  { k: 'vv_kou', n: 'Kouign Amann', fam: 't', zero: true },
+  // v20.396 — 🍰 Pâtisserie : tout est fait à Veigné. Bûches = fiches vitrine (Indiv. = bûchette), commandes de la carte rattachées par le nom
+  { k: 'noel_buchette_tourangelle', n: 'Bûchette Tourangelle', re: /^(?=.*tourangelle)(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_tourangelle', n: 'Bûche Tourangelle (grande)', re: /^(?=.*b[ûu]che.*tourangelle)/i, fam: 'p', zero: true },
+  { k: 'noel_buchette_fraicheur', n: 'Bûchette Fraîcheur fruitée', re: /^(?=.*fra[iî]cheur)(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_fraicheur', n: 'Bûche Fraîcheur fruitée (grande)', re: /^(?=.*b[ûu]che.*fra[iî]cheur)/i, fam: 'p', zero: true },
+  { k: 'noel_buchette_ecureuil', n: 'Bûchette Écureuil', re: /^(?=.*[ée]cureuil)(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_ecureuil', n: 'Bûche Écureuil (grande)', re: /^(?=.*b[ûu]che.*[ée]cureuil)/i, fam: 'p', zero: true },
+  { k: 'noel_buchette_trad_praline', n: 'Bûchette trad. praliné', re: /^(?=.*tradition.*pralin)(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_trad_praline', n: 'Bûche trad. praliné (grande)', re: /^(?=.*b[ûu]che.*tradition.*pralin)/i, fam: 'p', zero: true },
+  { k: 'noel_buchette_trad_chocolat', n: 'Bûchette trad. chocolat', re: /^(?=.*tradition.*chocolat)(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_trad_chocolat', n: 'Bûche trad. chocolat (grande)', re: /^(?=.*b[ûu]che.*tradition.*chocolat)/i, fam: 'p', zero: true },
+  { k: 'noel_buchette_trad_cafe', n: 'Bûchette trad. café', re: /^(?=.*tradition.*caf[ée])(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
+  { k: 'noel_buche_trad_cafe', n: 'Bûche trad. café (grande)', re: /^(?=.*b[ûu]che.*tradition.*caf[ée])/i, fam: 'p', zero: true },
+  { k: 'noel_mignardises_16', n: 'Mignardises sucrées x16', re: /mignardise.*16/i, fam: 'p', zero: true, g: 'Autres douceurs' },
+  { k: 'noel_mignardises_9', n: 'Mignardises sucrées x9', re: /mignardise.*(^|[^0-9])9([^0-9]|$)/i, fam: 'p', zero: true, g: 'Autres douceurs' },
+  { k: 'noel_plateau_douceurs', n: 'Plateau douceurs', re: /plateau.*douceur/i, fam: 'p', zero: true, g: 'Autres douceurs' },
+  { k: 'noel_mont_blanc', n: 'Mont-Blanc', re: /mont.?blanc/i, fam: 'p', zero: true, g: 'Autres douceurs' },
+  { k: 'noel_truffettes', n: 'Sachet truffettes (150 g)', re: /truffette/i, fam: 'p', zero: true, g: 'Autres douceurs' },
+  { k: 'noel_mini_feuilletes', n: 'Mini feuilletés x25', re: /mini.?feuillet/i, fam: 'p', zero: true, g: 'Salé' },
+  { k: 'noel_bouchees_reine', n: 'Bouchées à la reine', re: /bouch[ée]es? (à|a) la reine/i, fam: 'p', zero: true, g: 'Salé' }
 ];
+const NOEL_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
+function noelFam(l) { return l.fam || 'pains'; }
+function noelFamCourante() { let f = null; try { f = localStorage.getItem('lbdd_pn_fam'); } catch (e) {} return NOEL_FAMS.some(function(x) { return x[0] === f; }) ? f : 'pains'; }
+// Où une ligne est fabriquée pour un site : 'v' Veigné, 'l' Local, 't' Tours
+function noelAtSite(l, site, md) {
+  const f = noelFam(l);
+  if (f === 'p') return 'v';
+  if (f === 't') {
+    if (NOEL_BRIO.indexOf(l.k) !== -1) return 'l';
+    const p = (products || []).find(function(x) { return x.id === l.k; });
+    const sup = p && site !== 'amboise' ? getProductSupply(p, site) : 'local';
+    return sup === 'veigne' ? 'v' : sup === 'on_site' ? (site === 'veigne' ? 'v' : site === 'tours' ? 't' : 'l') : 'l';
+  }
+  if (l.marche) return 'l';
+  if (site === 'veigne') return noelAtelier(l.k, md);
+  if (site === 'tours') return noelToursLocal(l.k) ? 'l' : 't';
+  return 'l';
+}
 const NOEL_BRIO = ['vv_bca', 'vv_bga', 'noel_brioche_pepites', 'bgm', 'pde'];
 const NOEL_LOCAL_24 = ['vp_fig', 'vp_noi', 'vp_sei', 'vp_sci', 'vp_mie', 'vp_sar'].concat(NOEL_BRIO);
 const NOEL_LOCAL = {
@@ -21310,11 +21361,15 @@ function noelDefaut2025(k, md) { const r = (NOEL_2025[md] || {})[k]; if (!r) ret
 // Une ligne de commande → clé Prod Noël (fiche d'abord, sinon le nom)
 function noelCleItem(it) {
   if (it.product_id && noelLigne(it.product_id)) return it.product_id;
-  if (it.product_id) return null;
+  if (it.product_id) {   // v20.396 — une autre viennoiserie commandée : une ligne de plus chez les touriers
+    const p = (products || []).find(function(x) { return x.id === it.product_id; });
+    return p && p.category === 'viennoiserie' ? p.id : null;
+  }
   const nom = String(it.product_name_custom || '');
-  if (/b[ûu]che|mignardise|mont-blanc/i.test(nom)) return null;   // la carte de la fête : bûches et douceurs ne sont pas du pain
-  const l = NOEL_LIGNES.find(function(x) { return x.re && x.re.test(nom); });
-  return l ? l.k : null;
+  const l = NOEL_LIGNES.filter(function(x) { return noelFam(x) === 'p'; }).concat(NOEL_LIGNES.filter(function(x) { return noelFam(x) !== 'p'; }))
+    .find(function(x) { return x.re && x.re.test(nom); });   // la pâtisserie d'abord (« Fraîcheur fruitée » n'est pas du fruité)
+  if (l) return l.k;
+  return null;   // bûche ou douceur inconnue : rien
 }
 function noelItemTranche(it) { return !!it.tranche || /tranch/i.test(String(it.product_name_custom || '')); }
 // Commandes (non annulées) d'un ou plusieurs jours → { site: { date: { clé: [entières, tranchées] } } }
@@ -21374,7 +21429,7 @@ function noelApresCommande(lieux) {
 }
 // Prévis tapé à la main un jour de Noël (Ventes, Prévis…) = le magasin → l'objectif suit (magasin + commandes)
 async function noelPrevisSaisi(pid, site, date, qty) {
-  if (NOEL_SITES_PREVIS.indexOf(site) === -1 || !noelJourDe(date) || !noelLigne(pid)) return;
+  if (NOEL_SITES_PREVIS.indexOf(site) === -1 || !noelJourDe(date) || !noelLigne(pid) || noelLigne(pid).zero) return;
   if (site === 'tours' && noelToursLocal(pid)) return;
   try {
     const cmd = await noelChargeCommandes([date], [site]);
@@ -21400,7 +21455,7 @@ async function loadProdNoel() {
   s.tableOk = !ro.error;
   if (ro.error) {
     // Sans la migration : lecture seule, le Prévis de chaque boutique tient lieu d'objectif
-    NOEL_SITES_PREVIS.forEach(function(site) { dates.forEach(function(d) { const p = (s.prev[site] || {})[d] || {}; Object.keys(p).forEach(function(k) { if (noelLigne(k)) ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[k] = p[k]; }); }); });
+    NOEL_SITES_PREVIS.forEach(function(site) { dates.forEach(function(d) { const p = (s.prev[site] || {})[d] || {}; Object.keys(p).forEach(function(k) { if (noelLigne(k) && !noelLigne(k).zero) ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[k] = p[k]; }); }); });
     s.loaded = true; return;
   }
   (ro.data || []).forEach(function(o) { ((s.obj[o.site] = s.obj[o.site] || {})[o.service_date] = s.obj[o.site][o.service_date] || {})[o.product_id] = o.objectif == null ? null : parseQty(o.objectif); });
@@ -21410,7 +21465,7 @@ async function loadProdNoel() {
     dates.forEach(function(d) {
       const md = d.slice(5, 10), have = ((s.obj[site] || {})[d]) || {}, p = ((s.prev[site] || {})[d]) || {};
       NOEL_LIGNES.forEach(function(l) {
-        if (Object.prototype.hasOwnProperty.call(have, l.k)) return;
+        if (l.zero || Object.prototype.hasOwnProperty.call(have, l.k)) return;   // v20.396 — touriers / pâtisserie : on part de zéro
         let v = (p[l.k] != null && p[l.k] > 0) ? p[l.k] : null;
         if (v == null && site === 'veigne') v = noelDefaut2025(l.k, md);
         if (v == null && site === 'tours') v = noelDefautTours(l.k, md);
@@ -21441,9 +21496,29 @@ function noelLignesMarche(d) {
   Object.keys(m).forEach(function(pid) {
     if (noelLigne(pid)) return;
     const p = (products || []).find(function(x) { return x.id === pid; });
-    out.push({ k: pid, n: p ? p.name : pid, marche: true });
+    const cat = p ? String(p.category || '') : '';
+    out.push({ k: pid, n: p ? p.name : pid, marche: true, fam: cat === 'viennoiserie' || cat === 'brioches_special' ? 't' : /patis|g[âa]teau/i.test(cat) ? 'p' : undefined });
   });
   return out.sort(function(a, b) { return a.n.localeCompare(b.n, 'fr'); });
+}
+// v20.396 — viennoiseries commandées qui ne sont pas dans la liste (ligne de plus chez les touriers)
+function noelLignesCmd(d) {
+  const vus = {}, out = [];
+  Object.keys(prodNoel.cmd || {}).forEach(function(site) {
+    Object.keys(((prodNoel.cmd[site] || {})[d]) || {}).forEach(function(k) {
+      if (vus[k] || noelLigne(k)) return; vus[k] = 1;
+      const p = (products || []).find(function(x) { return x.id === k; });
+      if (p) out.push({ k: k, n: p.name, fam: 't', zero: true, extra: true });
+    });
+  });
+  return out.sort(function(a, b) { return a.n.localeCompare(b.n, 'fr'); });
+}
+// Les lignes de la famille affichée
+function noelLignesFam(d) {
+  const f = prodNoel.fam || 'pains';
+  const mk = {}; noelLignesMarche(d).forEach(function(l) { mk[l.k] = l; });
+  return NOEL_LIGNES.concat(noelLignesCmd(d)).concat(Object.keys(mk).map(function(k) { return mk[k]; }))
+    .filter(function(l) { return noelFam(l) === f; });
 }
 function prodNoelLignes() {
   const s = prodNoel, md = s.md, d = noelDate(md), v = s.vue;
@@ -21464,24 +21539,25 @@ function prodNoelLignes() {
     const objs = parts.map(function(x) { return x.obj; }).filter(function(x) { return x != null; });
     return { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }) };
   };
-  const out = [];
-  NOEL_LIGNES.concat(noelLignesMarche(d)).forEach(function(l) {
-    const atV = l.marche ? 'l' : noelAtelier(l.k, md);   // répartition du jour… pour le pain de VEIGNÉ seulement
-    const at = (v === 'veigne' || v === 'a-v') ? atV : v === 'tours' ? (noelToursLocal(l.k) ? 'l' : 't') : 'l';   // St-Avertin et le marché : tout au Local ; Tours : sur place sauf pain de mie et brioches
+  const out = [], neufF = (prodNoel.fam || 'pains') !== 'pains';
+  noelLignesFam(d).forEach(function(l) {
+    const neuf = neufF && !l.extra;   // touriers / pâtisserie : toutes les lignes, pour taper l'objectif
+    // atelier selon le site : pain de Veigné réparti par jour, St-Avertin et marché au Local, Tours sur place sauf pain de mie et brioches ;
+    // touriers selon l'origine de la fiche, pâtisserie toujours Veigné
+    const site = v === 'a-v' || v === 'a-l' || v === 'global' ? null : v;
+    const at = site ? noelAtSite(l, site, md) : (v === 'a-v' ? 'v' : 'l');
     let r;
-    if (v === 'veigne') { if (l.marche) return; r = ligneSite('veigne', l); }
-    else if (v === 'saint-avertin') { r = ligneSite('saint-avertin', l); if (vide(r)) return; }
-    else if (v === 'tours') { if (l.marche) return; r = ligneSite('tours', l); if (vide(r)) return; }
+    if (v === 'veigne' || v === 'tours') { if (l.marche) return; r = ligneSite(v, l); if ((v === 'tours' && !neuf || l.extra) && vide(r)) return; }
+    else if (v === 'saint-avertin') { if (l.marche) return; r = ligneSite('saint-avertin', l); if (!neuf && vide(r)) return; }
     else if (v === 'amboise') { r = ligneSite('amboise', l); if (vide(r)) return; }
-    else if (v === 'a-v') { if (atV !== 'v') return; r = ligneSite('veigne', l); if (vide(r)) return; }
-    else {
-      const parts = [ligneSite('saint-avertin', l), ligneSite('amboise', l)];
-      if (atV === 'l') parts.push(ligneSite('veigne', l));
-      if (!l.marche && noelToursLocal(l.k)) parts.push(ligneSite('tours', l));
-      r = somme(parts);
-      if (r.obj == null && !r.c[0] && !r.c[1]) return;
+    else {   // vues atelier : la part de chaque site faite dans cet atelier
+      const want = v === 'a-v' ? 'v' : 'l';
+      const parts = ['veigne', 'saint-avertin', 'tours', 'amboise'].filter(function(st) { return noelAtSite(l, st, md) === want; }).map(function(st) { return ligneSite(st, l); });
+      if (!parts.length) return;
+      if (parts.length === 1) { r = parts[0]; if (vide(r)) return; }
+      else { r = somme(parts); if (r.obj == null && !r.c[0] && !r.c[1]) return; }
     }
-    out.push(Object.assign({ k: l.k, n: l.n, at: at }, r));
+    out.push(Object.assign({ k: l.k, n: l.n, at: at, g: l.g }, r));
   });
   return out.sort(function(a, b) { return (a.at === 'l' ? 1 : 0) - (b.at === 'l' ? 1 : 0); });
 }
@@ -21490,8 +21566,7 @@ function prodNoelGlobal(on) {
   const s = prodNoel, md = s.md, d = noelDate(md);
   const cols = NOEL_SOURCES.filter(function(x) { return on[x[0]]; });
   const saveVue = s.vue, rows = [];
-  NOEL_LIGNES.concat(noelLignesMarche(d)).forEach(function(l) {
-    const atV = l.marche ? 'l' : noelAtelier(l.k, md);
+  noelLignesFam(d).forEach(function(l) {
     const cells = cols.map(function(c) {
       let r;
       if (c[0] === 'amboise') { const m = (s.mkt[d] || {})[l.k]; r = m ? { obj: m[0] + m[1] + m[2], c: [m[1], m[2]] } : null; }
@@ -21499,7 +21574,7 @@ function prodNoelGlobal(on) {
       else { const o = ((s.obj[c[0]] || {})[d] || {})[l.k]; const cm = noelCmd(s.cmd, c[0], d, l.k); r = (o == null && !cm[0] && !cm[1]) ? null : { obj: o, c: cm }; }
       if (!r) return null;
       r.tot = Math.max(r.obj || 0, r.c[0] + r.c[1]);
-      r.at = (c[0] === 'veigne') ? atV : (c[0] === 'tours' && !noelToursLocal(l.k)) ? 't' : 'l';
+      r.at = noelAtSite(l, c[0], md);
       return r.tot || r.c[0] || r.c[1] ? r : null;
     });
     if (!cells.some(Boolean)) return;
@@ -21514,15 +21589,20 @@ function renderProdNoel() {
   if (!mc) return;
   if (!s.loaded) { mc.innerHTML = '<div class="loading">Chargement...</div>'; return; }
   const md = s.md, jour = md.slice(3);
+  if (!s.fam) s.fam = noelFamCourante();
+  const fam = s.fam;
   const nomJour = function(m) { const dt = new Date(noelDate(m) + 'T12:00'); return ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'][dt.getDay()] + ' ' + m.slice(3); };
-  const vues = [['veigne', 'Veigné'], ['saint-avertin', 'St-Avertin'], ['tours', 'Tours'], ['amboise', '🧺 Marché Amboise'], ['a-v', '🟣 Atelier Veigné'], ['a-l', '🟡 Atelier Local'], ['global', '🌍 Vue globale']];
+  const vues = [['veigne', 'Veigné'], ['saint-avertin', 'St-Avertin'], ['tours', 'Tours'], ['amboise', '🧺 Marché Amboise'], ['a-v', '🟣 Atelier Veigné'], ['a-l', '🟡 Atelier Local'], ['global', '🌍 Vue globale']]
+    .filter(function(x) { return !(fam === 'p' && x[0] === 'a-l'); });   // la pâtisserie est toute faite à Veigné
+  if (!vues.some(function(x) { return x[0] === s.vue; })) s.vue = 'veigne';
   const editable = s.tableOk && ['veigne', 'saint-avertin', 'tours'].indexOf(s.vue) !== -1;
   const f = function(n) { return n == null ? '' : formatQty(n); };
   let h = '<div class="pn">';
-  h += '<div class="pn-head"><button type="button" class="pn-print" onclick="prodNoelPrint()">🖨 Imprimer A4</button><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste (écrit dans le Prévis de la boutique).</span></div>';
+  h += '<div class="pn-head"><button type="button" class="pn-print" onclick="prodNoelPrint()">🖨 Imprimer A4</button><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste' + (fam === 'pains' ? ' (écrit dans le Prévis de la boutique)' : '') + '.</span></div>';
   if (!s.tableOk) h += '<div class="pn-warn">⚠️ La mise à jour de la base (migration v20.370) n\'est pas encore lancée : lecture seule, l\'objectif affiché est le Prévis de chaque boutique.</div>';
+  h += '<div class="pn-tabs pn-fam">' + NOEL_FAMS.map(function(x) { return '<button class="' + (x[0] === fam ? 'on' : '') + '" onclick="prodNoelFam(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
   h += '<div class="pn-tabs pn-days">' + NOEL_JOURS.map(function(m) { return '<button class="' + (m === md ? 'on' : '') + '" onclick="prodNoelSet(\'md\',\'' + m + '\')">' + nomJour(m) + '</button>'; }).join('') + '</div>';
-  h += '<div class="pn-tabs">' + vues.map(function(x) { return '<button class="' + (x[0] === s.vue ? 'on' : '') + '" onclick="prodNoelSet(\'vue\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  h += '<div class="pn-tabs pn-vues">' + vues.map(function(x) { return '<button class="' + (x[0] === s.vue ? 'on' : '') + '" onclick="prodNoelSet(\'vue\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
   const infos = {
     veigne: 'Veigné : objectif de départ = prévu 2025, moins l\'écart quand il fallait enlever (écart −). Écart + = on avait trop produit.',
     'saint-avertin': 'St-Avertin : objectif = le prévis tapé (chiffre global). Tout est fait au Local.',
@@ -21532,12 +21612,19 @@ function renderProdNoel() {
     'a-l': 'Ce que le Local produit : la part jaune de Veigné + tout St-Avertin + le pain de mie et les brioches de Tours + le marché d\'Amboise.',
     global: 'Vue globale : une colonne par destination, coche ce que tu veux voir. Case violette = fait à Veigné, jaune = fait au Local, verte = fait à Tours. Chaque case = total (magasin + commandes), les commandes en petit.'
   };
-  h += '<div class="pn-info">' + (md === '12-31' && (s.vue === 'veigne' || s.vue === 'a-v') ? '<b>31/12/2025 : feuille à venir.</b> ' : '') + infos[s.vue] + '</div>';
+  if (fam !== 'pains') {   // v20.396 — touriers / pâtisserie : objectif tapé ici, rien dans le Prévis
+    const quoi = fam === 't' ? 'Touriers : brioches de Noël et viennoiserie.' : 'Pâtisserie : bûches (Indiv. = bûchette), douceurs et salé de la carte, tout fait à Veigné.';
+    infos.veigne = infos['saint-avertin'] = infos.tours = quoi + ' Tape le total voulu (vitrine + commandes) : chaque commande se déduit, le magasin est ce qui reste. Rien n\'est écrit dans le Prévis ni dans les réassorts.';
+    infos['a-v'] = 'Ce que Veigné fabrique pour toutes les boutiques ce jour-là.';
+    infos['a-l'] = 'Ce que les touriers du Local fabriquent pour toutes les boutiques ce jour-là.';
+    infos.global = 'Vue globale : une colonne par destination. Case violette = fait à Veigné, jaune = fait au Local, verte = fait à Tours.';
+  }
+  h += '<div class="pn-info">' + (fam === 'pains' && md === '12-31' && (s.vue === 'veigne' || s.vue === 'a-v') ? '<b>31/12/2025 : feuille à venir.</b> ' : '') + infos[s.vue] + '</div>';
   if (s.vue === 'global') {
     const on = noelSourcesOn(), G = prodNoelGlobal(on);
     h += '<div class="pn-checks">' + NOEL_SOURCES.map(function(x) { return '<label><input type="checkbox" data-src="' + x[0] + '"' + (on[x[0]] ? ' checked' : '') + ' onchange="prodNoelSource(\'' + x[0] + '\', this.checked)">' + x[1] + '</label>'; }).join('') + '</div>';
     if (!G.cols.length) { h += '<div class="pn-info">Coche au moins une colonne.</div></div>'; mc.innerHTML = h; return; }
-    h += '<div class="pn-scroll"><table class="pn-t pn-glob"><thead><tr><th>Pain</th>' + G.cols.map(function(c) { return '<th class="pn-26">' + c[1] + '</th>'; }).join('') + '<th class="pn-26">Total</th></tr></thead><tbody>';
+    h += '<div class="pn-scroll"><table class="pn-t pn-glob"><thead><tr><th>' + (fam === 'pains' ? 'Pain' : 'Produit') + '</th>' + G.cols.map(function(c) { return '<th class="pn-26">' + c[1] + '</th>'; }).join('') + '<th class="pn-26">Total</th></tr></thead><tbody>';
     const tc = G.cols.map(function() { return 0; });
     G.rows.forEach(function(r) {
       h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>' + r.cells.map(function(c, i) {
@@ -21557,13 +21644,13 @@ function renderProdNoel() {
   const tMag = sum(function(r) { return r.obj == null ? 0 : Math.max(0, r.obj - r.c[0] - r.c[1]); });
   const libMag = s.vue === 'amboise' ? 'Marché' : 'Magasin';
   h += '<div class="pn-kpis">' + [[f(tC), 'commandes'], [f(tT), 'commandes 🔪 tranchées'], [f(tMag), libMag.toLowerCase()], [f(tObj), 'total (objectif)']].map(function(x) { return '<div class="pn-kpi"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
-  const a25 = s.vue === 'veigne' || s.vue === 'a-v' || s.vue === 'a-l' || s.vue === 'tours', avec25 = a25 && noelVoir25();
+  const a25 = fam !== 'p' && (s.vue === 'veigne' || s.vue === 'a-v' || s.vue === 'a-l' || s.vue === 'tours'), avec25 = a25 && noelVoir25();
   if (a25) h += '<label class="pn-y"><input type="checkbox" data-y="1"' + (avec25 ? ' checked' : '') + ' onchange="prodNoelVoir25(this.checked)">Voir 2025</label>';
   h += '<div class="pn-scroll"><table class="pn-t"><thead><tr><th></th>' + (avec25 ? '<th colspan="3" class="pn-25">' + jour + '/12/2025</th>' : '') + '<th colspan="5" class="pn-26">' + jour + '/12/' + noelAnnee() + '</th></tr>';
-  h += '<tr><th>Pain</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">' + libMag + '</th><th class="pn-26">Total<small>(objectif)</small></th><th class="pn-26"></th></tr></thead><tbody>';
+  h += '<tr><th>' + (fam === 'pains' ? 'Pain' : 'Produit') + '</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">' + libMag + '</th><th class="pn-26">Total<small>(objectif)</small></th><th class="pn-26"></th></tr></thead><tbody>';
   let g = null;
   L.forEach(function(r) {
-    if (r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + (avec25 ? 9 : 6) + '">' + (g === 'v' ? '🟣 Fait à Veigné' : g === 't' ? '🟢 Fait à Tours' : '🟡 Fait au Local' + (s.vue === 'tours' ? ' (Tours le commande par réassort)' : '')) + '</td></tr>'; }
+    if (r.at + '|' + (r.g || '') !== g) { g = r.at + '|' + (r.g || ''); h += '<tr class="pn-grp pn-' + r.at + '"><td colspan="' + (avec25 ? 9 : 6) + '">' + (r.at === 'v' ? '🟣 Fait à Veigné' : r.at === 't' ? '🟢 Fait à Tours' : '🟡 Fait au Local' + (s.vue === 'tours' ? ' (Tours le commande par réassort)' : '')) + (r.g ? ' · ' + escapeHtml(r.g) : '') + '</td></tr>'; }
     const mag = r.obj == null ? null : r.obj - r.c[0] - r.c[1];
     const tot = Math.max(r.obj || 0, r.c[0] + r.c[1]) || 1;
     let ec = '<span class="pn-na">—</span>';
@@ -21581,6 +21668,7 @@ function renderProdNoel() {
   mc.innerHTML = h;
 }
 function prodNoelSet(k, v) { prodNoel[k] = v; renderProdNoel(); }
+function prodNoelFam(f) { prodNoel.fam = f; try { localStorage.setItem('lbdd_pn_fam', f); } catch (e) {} renderProdNoel(); }
 // v20.395 — Phil : « onglet prod noel je dois pouvoir imprimer sur feuille A4 ». Imprime l'écran affiché (jour + vue, « Voir 2025 »
 // respecté) : même tableau, cases de saisie remplacées par leur chiffre, colonne des barres retirée, couleurs gardées. Vue globale en paysage.
 const PN_PRINT_CSS = '.pn-sheet{font-family:Georgia,serif;color:#2E3044;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
@@ -21611,7 +21699,7 @@ function prodNoelSheetHtml() {
     t.querySelectorAll('.pn-grp td').forEach(function(td) { if (td.colSpan > 1) td.colSpan = td.colSpan - 1; });
   }
   const txt = function(sel) { const e = mc.querySelector(sel); return e ? e.textContent.trim() : ''; };
-  const vue = txt('.pn-tabs:not(.pn-days) button.on'), d = noelDate(prodNoel.md);
+  const vue = txt('.pn-fam button.on') + ' · ' + txt('.pn-vues button.on'), d = noelDate(prodNoel.md);
   const kpi = Array.prototype.map.call(mc.querySelectorAll('.pn-kpi'), function(k) { const b = k.querySelector('b'), sp = k.querySelector('span'); return '<b>' + escapeHtml(b ? b.textContent : '') + '</b> ' + escapeHtml(sp ? sp.textContent : ''); }).join(' · ');
   const leg = prodNoel.vue === 'global'
     ? '<i style="background:#E4DBF5"></i>Fait à Veigné<i style="background:#F8EDC4"></i>Fait au Local<i style="background:#DCEBDD"></i>Fait à Tours'

@@ -58,9 +58,11 @@ export const tests = [
       assertEq(await prev(page, 'tours', 'vv_bca'), null, 'brioche : pas dans le Prévis de Tours');
       let r = await ligne(page, 'vp_tra');
       assertEq([r[1], r[4], r[6], r[7]], ['500', '30', '470', '500'], 'ligne Tradition : 2025 / cmd / magasin / total');
+      await page.evaluate(() => prodNoelFam('t'));   // v20.396 — les brioches sont chez les touriers
       r = await ligne(page, 'noel_brioche_pepites');
       assertEq(r[1].replace(/\s+/g, ' '), '24 1 cadre', 'brioche pépites : 1 cadre = 24');
       assertEq(await obj(page, 'tours', 'noel_brioche_pepites'), 24, 'objectif brioche pépites 24');
+      await page.evaluate(() => prodNoelFam('pains'));
       r = await ligne(page, 'vp_nor');
       assertEq(r[4], '2', '« Pain nordique » = Norvégien');
       const grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
@@ -72,8 +74,10 @@ export const tests = [
       assertEq([r[1], r[7]], ['340', '340'], '31 : Tradition 340');
       // Atelier Local : le pain de mie et la brioche de Tours y sont, pas sa Tradition
       await page.evaluate(() => { prodNoelSet('md', '12-24'); prodNoelSet('vue', 'a-l'); });
+      await page.evaluate(() => prodNoelFam('t'));
       r = await ligne(page, 'vv_bca');
       assertEq(r[r.length - 2], '32', 'Atelier Local : brioche cannelle Veigné 12 + Tours 20');
+      await page.evaluate(() => prodNoelFam('pains'));
       r = await ligne(page, 'vp_tra');
       assertEq(r[r.length - 2], '770', 'Atelier Local : la Tradition de Tours n\'y est pas');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
@@ -218,6 +222,59 @@ export const tests = [
       const g = await page.evaluate(() => JSON.parse(localStorage.getItem('lbdd_print_job')));
       assert(/A4 landscape/.test(g.pageRule), 'vue globale en paysage');
       assert(/Vue globale/.test(g.html) && /pn-glob/.test(g.html), 'tableau de la vue globale');
+    }
+  },
+  {
+    name: 'Prod Noël — 🥐 Touriers et 🍰 Pâtisserie (v20.396) : sélecteur, commandes de la carte rattachées, objectif tapé ici sans Prévis',
+    fn: async (ctx) => {
+      const d = db();
+      const vien = (id, name, sup2) => ({ id, tenant_id: T, name, category: 'viennoiserie', actif: true, usage: 'ventes', supply_by_boutique: sup(sup2) });
+      d.products.push(vien('vv_cro', 'Croissant', { veigne: 'local', tours: 'local', 'saint-avertin': 'local' }),
+        vien('chouquette', 'Chouquette', { veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'local' }),
+        vien('vv_xyz', 'Briochette test', { veigne: 'local' }),
+        { id: 'noel_buchette_tourangelle', tenant_id: T, name: 'Bûchette Tourangelle (sans gluten)', category: 'patisserie_petits', actif: true, usage: 'both', supply_by_boutique: sup({ veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'veigne' }) });
+      const o = (id, shop, items) => {
+        d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: shop, customer_name: 'C ' + id, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J24, pickup_time: '10:00', status: 'confirmee', notes: null });
+        items.forEach((it, i) => d.special_order_items.push(Object.assign({ id: id + '-' + i, order_id: id, notes: null, tranche: false, position: i, product_id: null, product_name_custom: null }, it)));
+      };
+      o('p1', 'veigne', [{ product_name_custom: 'Bûche Tourangelle (sans gluten) Indiv.', qty: 3 }, { product_name_custom: 'Bûche traditionnelle praliné Grande', qty: 1 }, { product_name_custom: 'Mignardises sucrées x9', qty: 2 }]);
+      o('p2', 'saint-avertin', [{ product_id: 'vv_cro', qty: 30 }, { product_id: 'chouquette', qty: 2 }, { product_id: 'vv_xyz', qty: 5 }, { product_name_custom: 'Bouchées à la reine pièce', qty: 6 }]);
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => { noelUnlocked = true; setVue('prod_noel'); });
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => prodNoelSet('vue', 'veigne'));
+      assertEq(await page.evaluate(() => [...document.querySelectorAll('.pn-fam button')].map((b) => b.textContent)), ['🥖 Pains', '🥐 Touriers', '🍰 Pâtisserie'], 'sélecteur');
+      assert(!(await ligne(page, 'vv_bca')), 'Pains : plus de brioches');
+      assertEq((await ligne(page, 'vp_fru'))[4], '0', '« Fraîcheur fruitée » n\'est pas du fruité');
+      // Pâtisserie
+      await page.evaluate(() => prodNoelFam('p'));
+      assert(!(await page.evaluate(() => [...document.querySelectorAll('.pn-vues button')].some((b) => /Atelier Local/.test(b.textContent)))), 'pas d\'Atelier Local en pâtisserie');
+      let r = await ligne(page, 'noel_buchette_tourangelle');
+      assertEq([r[1], r[4]], ['3', ''], 'bûchette Tourangelle : 3 commandées, objectif vide');
+      assertEq((await ligne(page, 'noel_buche_trad_praline'))[1], '1', 'grande bûche praliné');
+      assertEq((await ligne(page, 'noel_buche_fraicheur'))[1], '3', 'grande Fraîcheur (commande v1)');
+      assertEq((await ligne(page, 'noel_mignardises_9'))[1], '2', 'mignardises x9');
+      assertEq((await ligne(page, 'noel_buchette_fraicheur'))[1], '0', 'pas de bûchette Fraîcheur');
+      await page.evaluate(() => prodNoelObjectif('noel_buchette_tourangelle', '20'));
+      await page.waitForFunction(() => { const tr = document.querySelector('.pn-t tr[data-k="noel_buchette_tourangelle"]'); return tr && tr.cells[3].innerText.trim() === '17'; });
+      assertEq(await obj(page, 'veigne', 'noel_buchette_tourangelle'), 20, 'objectif gardé');
+      assertEq(await prev(page, 'veigne', 'noel_buchette_tourangelle'), null, 'rien dans le Prévis');
+      await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
+      assertEq((await ligne(page, 'noel_bouchees_reine'))[1], '6', 'bouchées à la reine St-Av');
+      assert(await ligne(page, 'noel_buchette_ecureuil'), 'St-Av : toutes les lignes, pour taper l\'objectif');
+      // Touriers
+      await page.evaluate(() => { prodNoelFam('t'); prodNoelSet('vue', 'a-l'); });
+      assertEq((r = await ligne(page, 'vv_cro'))[r.length - 5], '30', 'Atelier Local : croissants de St-Av');
+      assertEq((await ligne(page, 'vv_xyz'))[0], 'Briochette test', 'viennoiserie hors liste commandée : ligne de plus');
+      await page.evaluate(() => prodNoelSet('vue', 'tours'));
+      const grp = await page.evaluate(() => [...document.querySelectorAll('.pn-grp')].map((g) => g.innerText.trim()));
+      assert(!(await ligne(page, 'vv_xyz')), 'Tours : la briochette commandée à St-Av n\'y est pas');
+      assert(grp.includes('🟣 Fait à Veigné'), 'Tours : chouquette faite à Veigné ' + grp);
+      assertEq(await page.evaluate(() => localStorage.getItem('lbdd_pn_fam')), 't', 'famille retenue sur la tablette');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
     }
   }
 ];

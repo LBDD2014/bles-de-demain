@@ -397,6 +397,16 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   imprime **le jour et la vue affichés** (« Voir 2025 » respecté) par l'onglet d'impression (`_printDocument`, imprimante A4) : même tableau, cases de
   saisie remplacées par leur chiffre, colonne des barres retirée, couleurs violet / jaune / vert gardées, chiffres clés en tête ; **vue globale en paysage**,
   les autres en portrait (`prodNoelSheetHtml`, `prodNoelPrint`, `PN_PRINT_CSS`). Test : spec 69.
+- **v20.396 (14/12) — 🥐 Touriers et 🍰 Pâtisserie** (Phil : « j'aime le visuel de la production boulangerie, le même pour les touriers et la
+  pâtisserie », choix : sélecteur en haut, visuel seulement, on part de zéro) : boutons **🥖 Pains / 🥐 Touriers / 🍰 Pâtisserie** en tête de l'onglet
+  (`NOEL_FAMS`, `prodNoelFam`, retenu par tablette `lbdd_pn_fam`), mêmes jours, vues, colonnes et 🖨 A4. Lignes = `NOEL_LIGNES` avec `fam` :
+  **Touriers** = les brioches (sorties des Pains, chiffres 2025 gardés) + croissant, pain au chocolat, pain aux raisins, suisse, croissant amandes,
+  chaussons ×2, chouquette, kouign amann, brioches feuilletées ; une autre viennoiserie commandée = ligne de plus (`noelLignesCmd`). Atelier selon la
+  fiche (`noelAtSite` : supply du site, chouquette = Veigné). **Pâtisserie** = 12 bûches (fiches vitrine `noel_buche(tte)_*`, Indiv. = bûchette),
+  6 douceurs, 2 salés, **tout fait à Veigné** (pas d'Atelier Local) ; commandes de la carte rattachées par le nom (`re`, la pâtisserie avant le pain :
+  « Fraîcheur fruitée » n'est pas du fruité). Lignes `zero` : **objectif tapé dans Prod Noël seulement, jamais lu ni écrit dans le Prévis** (graines,
+  `noelPrevisSaisi`, `noelRecalc` les ignorent) ; toutes les lignes affichées dans les vues boutique pour pouvoir taper. Pain d'épices reste avec les
+  brioches (Local). Test : spec 69.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
