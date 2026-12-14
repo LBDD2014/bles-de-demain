@@ -3068,7 +3068,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.392';
+const APP_VERSION  = 'v20.393';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -14768,7 +14768,8 @@ function renderAccessCodes() {
     ['veigne_pat_chef', '🧁 Chef pâtissier (gérer catalogue)'],
     ['local_tour_chef', '🥐 Chef tourier (gérer catalogue)'],
     ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)'],
-    ['backoffice', '🔒 BackOffice']   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
+    ['backoffice', '🔒 BackOffice'],   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
+    ['allergenes', '🥜 Page Allergènes (Élodie)']   // v20.393 — n'ouvre que allergenes.html
   ];
   let h = '<div class="info-banner"><strong>Codes d\'accès par boutique</strong><br>'
     + 'Code à taper pour entrer dans une boutique. L\'appareil se souvient ensuite de sa boutique (pas de code à re-taper). '
@@ -14784,7 +14785,10 @@ function renderAccessCodes() {
     h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #F5F0E8">'
       + '<div class="produit-name">' + escapeHtml(r[1]) + '</div>'
       + '<input type="text" inputmode="numeric" maxlength="8" value="' + escapeHtml(cur) + '" data-code-bid="' + r[0] + '" placeholder="—" style="width:120px;padding:9px;border:1px solid var(--gold);border-radius:8px;font-size:17px;text-align:center;font-weight:700" onchange="saveAccessCode(this)">'
-      + '</div>';
+      + '</div>'
+      + (r[0] === 'allergenes' ? '<div style="font-size:12.5px;color:var(--grey-light);padding:0 4px 10px">Ce code n\'ouvre <strong>que</strong> la page des allergènes (ni boutique, ni BackOffice). Lien à lui envoyer : '
+        + '<a href="' + ALLERGENES_URL + '" target="_blank" rel="noopener">' + escapeHtml(ALLERGENES_URL.replace(/^https:\/\//, '')) + '</a>'
+        + ' <button type="button" class="btn-gold-sm" style="padding:3px 8px;font-size:12px" onclick="copierLienAllergenes()">📋 Copier</button></div>' : '');
   });
   h += '</div>';
   // v20.305 — coupure matin / après-midi (tickets et récap du jour), par site
@@ -14802,6 +14806,12 @@ function renderAccessCodes() {
   mc.innerHTML = h;
 }
 
+// v20.393 — page Allergènes d'Élodie
+const ALLERGENES_URL = 'https://lbdd2014.github.io/bles-de-demain/allergenes.html';
+function copierLienAllergenes() {
+  try { navigator.clipboard.writeText(ALLERGENES_URL).then(function() { showToast('Lien copié', 'sync'); }, function() { prompt('Lien à copier :', ALLERGENES_URL); }); }
+  catch (e) { prompt('Lien à copier :', ALLERGENES_URL); }
+}
 // v20.378 — « Prêt pour le verrou ? » : chaque code obligatoire à 6 chiffres solides (Phil change les codes boutique par boutique)
 const VERROU_CODES = [['backoffice', '🔒 BackOffice'], ['master', '🔑 Code maître'], ['local', 'Le Local'], ['veigne', 'Veigné'], ['tours', 'Tours'],
   ['saint-avertin', 'St-Avertin'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés']];

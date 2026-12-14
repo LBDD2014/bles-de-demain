@@ -259,6 +259,9 @@
       .sort(function (a, b) { return String(a.date_livraison).localeCompare(String(b.date_livraison)); })
       .map(function (o) { const c = clone(o); c.pro_order_items = tableRows('pro_order_items').filter(function (i) { return String(i.pro_order_id) === String(o.id); }).map(clone); return c; });
   }
+  function allergenesOk(code) {
+    return tableRows('boutique_codes').some(function (r) { return r.boutique_id === 'allergenes' && String(r.code || '').trim() !== '' && String(r.code).trim() === String(code || '').trim(); });
+  }
   const RPC = {
     pro_page_bootstrap: function (a) {
       const any = tableRows('pros').find(function (p) { return p.magic_token && p.magic_token === a.p_token; });
@@ -314,6 +317,28 @@
         o.statut = 'annule'; n++;
       });
       return n;
+    },
+    // v20.393 — page Allergènes d'Élodie (mêmes règles que migration-v20.393) : seul le code de la ligne 'allergenes'
+    allergenes_page_liste: function (a) {
+      if (!allergenesOk(a.p_code)) return { erreur: 'code' };
+      const fp = {}; tableRows('ft_produits').forEach(function (r) { fp[r.product_id] = r; });
+      return { produits: tableRows('products').filter(function (p) { return p.actif !== false && (p.usage === 'ventes' || p.usage === 'both'); })
+        .sort(function (x, y) { return String(x.category).localeCompare(String(y.category)) || String(x.name).localeCompare(String(y.name)); })
+        .map(function (p) { const f = fp[p.id] || {}; return { id: p.id, nom: p.name, cat: p.category, allergenes: f.allergenes == null ? null : f.allergenes, source: f.allergenes_source || null, maj_le: f.maj_le || null }; }) };
+    },
+    allergenes_page_enregistrer: function (a) {
+      if (!allergenesOk(a.p_code)) return { erreur: 'code' };
+      const p = tableRows('products').find(function (x) { return x.id === a.p_product_id && x.actif !== false && (x.usage === 'ventes' || x.usage === 'both'); });
+      if (!p) return { erreur: 'produit' };
+      const ordre = ['gluten','crustaces','oeufs','poissons','arachides','soja','lait','fruits_coque','celeri','moutarde','sesame','sulfites','lupin','mollusques'];
+      const propre = a.p_allergenes == null ? null : ordre.filter(function (k) { return a.p_allergenes.indexOf(k) !== -1; });
+      const rows = tableRows('ft_produits'); let f = rows.find(function (r) { return r.product_id === p.id; });
+      const avant = f ? (f.allergenes == null ? null : f.allergenes) : null;
+      if (!f) { f = { product_id: p.id }; rows.push(f); }
+      f.allergenes = propre; f.allergenes_source = propre == null ? null : 'page_allergenes'; f.maj_le = new Date().toISOString(); f.maj_par = 'page allergènes';
+      if (JSON.stringify(avant) !== JSON.stringify(propre)) tableRows('ft_allergenes_journal').push({ product_id: p.id, avant: avant, apres: propre, par: 'page allergènes' });
+      LOG.push({ table: 'ft_produits', action: 'rpc_allergenes', id: p.id });
+      return { ok: true, allergenes: propre };
     },
     // v20.373 — vérifier un code sans le lire (lbdd_code_ok / lbdd_code_boutique)
     lbdd_code_ok: function (a) {

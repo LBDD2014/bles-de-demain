@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Allergènes — Les Blés de Demain</title>
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<!-- v20.393 — Page « Allergènes » d'Élodie (Phil, 14/12/2026). Son code n'ouvre que cette page : la base ne lui répond que par
+     allergenes_page_liste / allergenes_page_enregistrer (migration-v20.393-allergenes-elodie.sql). Ce qu'elle coche part tout de
+     suite sur l'affiche allergènes des boutiques (FTC.allergenesProduit : allergènes déclarés quand il n'y a pas de composition). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-light:#5A5C66;--cream:#FAF6EE;--brown:#3D2B1F;--brown-mid:#6B4226;--green:#4A7C59;--red:#B83232;--orange:#D4701A}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Georgia,serif;background:var(--cream);color:var(--brown);font-size:16px}
+header{background:var(--grey);color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-family:'Playfair Display',Georgia,serif;font-size:19px;margin:0;flex:1}
+header button{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:6px 10px;font-family:inherit;font-size:13px}
+main{max-width:720px;margin:0 auto;padding:14px}
+.carte{background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:16px;margin-bottom:12px}
+.login{max-width:360px;margin:40px auto;text-align:center}
+.login h2{font-family:'Playfair Display',Georgia,serif;margin:0 0 6px}
+.login p{color:var(--grey-light);font-size:14px;margin:0 0 16px}
+.login input{width:100%;font-size:28px;letter-spacing:8px;text-align:center;padding:12px;border:2px solid var(--gold);border-radius:12px;font-family:inherit}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:17px;font-family:inherit;background:var(--gold);color:#fff;font-weight:bold;margin-top:12px;cursor:pointer}
+.btn:disabled{opacity:.5}.btn.sec{background:#fff;color:var(--grey);border:1px solid #ccc;font-weight:normal}
+.err{color:var(--red);font-size:14px;margin-top:10px;min-height:18px}
+.resume{display:flex;gap:8px;margin-bottom:10px}
+.resume div{flex:1;background:#fff;border-radius:12px;padding:10px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.resume b{display:block;font-size:22px}.resume small{color:var(--grey-light);font-size:12px}
+.cherche{width:100%;padding:12px 14px;border:1px solid #ccc;border-radius:12px;font-size:16px;font-family:inherit;margin-bottom:10px}
+.puces{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.puce{flex:none;border:1px solid #ccc;background:#fff;border-radius:18px;padding:7px 12px;font-size:14px;font-family:inherit;white-space:nowrap;cursor:pointer}
+.puce.on{background:var(--grey);border-color:var(--grey);color:#fff}
+.puce.orange{border-color:var(--orange);color:var(--orange)}.puce.orange.on{background:var(--orange);color:#fff}
+.cat{font-family:'Playfair Display',Georgia,serif;font-size:15px;color:var(--gold-dark);margin:16px 4px 6px}
+.ligne{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:6px;box-shadow:0 1px 3px rgba(0,0,0,.06);cursor:pointer}
+.ligne .nom{font-weight:bold}
+.chips{margin-top:5px;display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:12px;border-radius:10px;padding:2px 8px;background:#F3EAD3;color:var(--brown-mid)}
+.chip.vide{background:#FCE9D9;color:var(--orange)}.chip.aucun{background:#E3EFE6;color:var(--green)}
+.voile{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.feuille{background:#fff;width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:18px 16px;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.feuille h3{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;font-size:20px}
+.feuille .sous{color:var(--grey-light);font-size:13px;margin-bottom:12px}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.al{border:2px solid #ddd;background:#fff;border-radius:12px;padding:12px 8px;font-size:15px;font-family:inherit;cursor:pointer;text-align:center}
+.al.on{border-color:var(--red);background:#FBEAEA;color:var(--red);font-weight:bold}
+.al.on::before{content:'✓ '}
+.etat{margin:12px 0 0;padding:10px;border-radius:10px;font-size:14px;text-align:center}
+.boutons{display:flex;gap:8px;margin-top:8px}.boutons .btn{margin-top:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--grey);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
+.vide-liste{text-align:center;color:var(--grey-light);padding:30px 10px}
+</style>
+</head>
+<body>
+<header><h1>🥜 Allergènes</h1><button id="b-sortir" style="display:none" onclick="sortir()">Se déconnecter</button></header>
+<main id="app"></main>
+<script>
+const SUPABASE_URL = 'https://utavpdhphdztvrmzyeeo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_yZEruV2rXCf3J8Al_nkavQ_610QCELB';
+const CLE = 'lbdd_allergenes_code';
+const AL = [['gluten', 'Gluten'], ['crustaces', 'Crustacés'], ['oeufs', 'Œufs'], ['poissons', 'Poissons'], ['arachides', 'Arachides'], ['soja', 'Soja'],
+  ['lait', 'Lait'], ['fruits_coque', 'Fruits à coque'], ['celeri', 'Céleri'], ['moutarde', 'Moutarde'], ['sesame', 'Sésame'], ['sulfites', 'Sulfites'],
+  ['lupin', 'Lupin'], ['mollusques', 'Mollusques']];
+const AL_LBL = {}; AL.forEach(a => AL_LBL[a[0]] = a[1]);
+const CATS = { pains: 'Pains', viennoiserie: 'Viennoiseries', brioches_special: 'Brioches', patisserie_petits: 'Petits gâteaux', patisserie_gros: 'Gros gâteaux',
+  gateaux_secs: 'Gâteaux secs', traiteur: 'Traiteur', sec_traiteur: 'Sec traiteur' };
+const catNom = c => CATS[c] || (c ? c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' ') : 'Autres');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+let supa = null, code = null, produits = [], filtre = 'tous', recherche = '', ed = null, enCours = false;
+
+function toast(t) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+function ecranCode(msg) {
+  document.getElementById('b-sortir').style.display = 'none';
+  document.getElementById('app').innerHTML = '<div class="carte login"><h2>Bonjour 👋</h2>'
+    + '<p>Tape ton code pour ouvrir la liste des allergènes des produits.</p>'
+    + '<input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••••" onkeydown="if(event.key===\'Enter\')entrer()">'
+    + '<button class="btn" id="b-entrer" onclick="entrer()">Entrer</button><div class="err" id="err">' + esc(msg || '') + '</div></div>';
+  setTimeout(() => { const i = document.getElementById('code'); if (i) i.focus(); }, 50);
+}
+
+async function charger(c) {
+  const r = await supa.rpc('allergenes_page_liste', { p_code: c });
+  if (r.error) throw new Error(r.error.message);
+  if (!r.data || r.data.erreur) return null;
+  return r.data.produits || [];
+}
+
+async function entrer() {
+  if (enCours) return;
+  const i = document.getElementById('code'); const c = String(i.value || '').trim();
+  if (!c) return;
+  enCours = true; const b = document.getElementById('b-entrer'); b.disabled = true; b.textContent = '⏳';
+  try {
+    const l = await charger(c);
+    if (!l) { enCours = false; return ecranCode('Code refusé.'); }
+    code = c; produits = l;
+    try { localStorage.setItem(CLE, c); } catch (e) {}
+    afficher();
+  } catch (e) { ecranCode('Connexion impossible : ' + e.message); }
+  enCours = false;
+}
+
+function sortir() {
+  try { localStorage.removeItem(CLE); } catch (e) {}
+  code = null; produits = []; ecranCode();
+}
+
+const vide = p => !Array.isArray(p.allergenes);
+function chipsHtml(p) {
+  if (vide(p)) return '<span class="chip vide">pas renseigné</span>';
+  if (!p.allergenes.length) return '<span class="chip aucun">aucun allergène ✓</span>';
+  return p.allergenes.map(a => '<span class="chip">' + esc(AL_LBL[a] || a) + '</span>').join('');
+}
+
+function afficher() {
+  document.getElementById('b-sortir').style.display = '';
+  const nbVides = produits.filter(vide).length;
+  const cats = [...new Set(produits.map(p => p.cat || ''))];
+  let h = '<div class="resume"><div><b>' + produits.length + '</b><small>produits vendus</small></div>'
+    + '<div><b style="color:' + (nbVides ? 'var(--orange)' : 'var(--green)') + '">' + nbVides + '</b><small>pas renseignés</small></div></div>'
+    + '<input class="cherche" type="search" placeholder="🔍 Chercher un produit…" value="' + esc(recherche) + '" oninput="recherche=this.value;afficherListe()">'
+    + '<div class="puces"><button class="puce' + (filtre === 'tous' ? ' on' : '') + '" onclick="filtrer(\'tous\')">Tous</button>'
+    + (nbVides ? '<button class="puce orange' + (filtre === 'vides' ? ' on' : '') + '" onclick="filtrer(\'vides\')">Pas renseignés (' + nbVides + ')</button>' : '')
+    + cats.map(c => '<button class="puce' + (filtre === c ? ' on' : '') + '" onclick="filtrer(\'' + esc(c) + '\')">' + esc(catNom(c)) + '</button>').join('') + '</div>'
+    + '<div id="liste"></div>';
+  document.getElementById('app').innerHTML = h;
+  afficherListe();
+}
+function filtrer(f) { filtre = f; afficher(); }
+function afficherListe() {
+  const q = norm(recherche);
+  const liste = produits.filter(p => (filtre === 'tous' || (filtre === 'vides' ? vide(p) : (p.cat || '') === filtre)) && (!q || norm(p.nom).includes(q)));
+  let h = '', cat = null;
+  liste.forEach(p => {
+    if ((p.cat || '') !== cat) { cat = p.cat || ''; h += '<div class="cat">' + esc(catNom(cat)) + '</div>'; }
+    h += '<div class="ligne" data-id="' + esc(p.id) + '" onclick="ouvrir(this.dataset.id)"><div class="nom">' + esc(p.nom) + '</div><div class="chips">' + chipsHtml(p) + '</div></div>';
+  });
+  document.getElementById('liste').innerHTML = h || '<div class="vide-liste">Aucun produit.</div>';
+}
+
+function ouvrir(id) {
+  const p = produits.find(x => x.id === id); if (!p) return;
+  ed = { p: p, sel: vide(p) ? [] : p.allergenes.slice() };
+  dessinerFeuille();
+}
+function dessinerFeuille() {
+  let v = document.getElementById('voile');
+  if (!v) { v = document.createElement('div'); v.id = 'voile'; v.className = 'voile'; v.onclick = e => { if (e.target === v) fermer(); }; document.body.appendChild(v); }
+  const p = ed.p;
+  const etat = ed.sel.length ? '<div class="etat" style="background:#FBEAEA;color:var(--red)">Contient : <b>' + ed.sel.map(a => esc(AL_LBL[a])).join(', ') + '</b></div>'
+    : '<div class="etat" style="background:#E3EFE6;color:var(--green)">Aucun allergène coché</div>';
+  v.innerHTML = '<div class="feuille"><h3>' + esc(p.nom) + '</h3>'
+    + '<div class="sous">' + esc(catNom(p.cat)) + (p.maj_le && !vide(p) ? ' · modifié le ' + esc(new Date(p.maj_le).toLocaleDateString('fr-FR')) : '') + (vide(p) ? ' · <b style="color:var(--orange)">pas encore renseigné</b>' : '') + '</div>'
+    + '<div class="grille">' + AL.map(a => '<button class="al' + (ed.sel.includes(a[0]) ? ' on' : '') + '" onclick="basculer(\'' + a[0] + '\')">' + esc(a[1]) + '</button>').join('') + '</div>'
+    + etat
+    + '<div class="boutons"><button class="btn sec" onclick="fermer()">Annuler</button><button class="btn" id="b-enr" onclick="enregistrer()">Enregistrer</button></div></div>';
+}
+function basculer(k) {
+  const i = ed.sel.indexOf(k); if (i === -1) ed.sel.push(k); else ed.sel.splice(i, 1);
+  ed.sel = AL.map(a => a[0]).filter(x => ed.sel.includes(x));
+  dessinerFeuille();
+}
+function fermer() { ed = null; const v = document.getElementById('voile'); if (v) v.remove(); }
+
+async function enregistrer() {
+  if (!ed || enCours) return;
+  if (!ed.sel.length && !confirm('« ' + ed.p.nom + ' » ne contient aucun allergène ?')) return;
+  enCours = true; const b = document.getElementById('b-enr'); b.disabled = true; b.textContent = '⏳';
+  try {
+    const r = await supa.rpc('allergenes_page_enregistrer', { p_code: code, p_product_id: ed.p.id, p_allergenes: ed.sel });
+    if (r.error) throw new Error(r.error.message);
+    if (!r.data || r.data.erreur === 'code') { enCours = false; fermer(); return sortirAvec('Ton code a changé : retape-le.'); }
+    if (r.data.erreur) throw new Error('produit introuvable');
+    ed.p.allergenes = r.data.allergenes || []; ed.p.maj_le = new Date().toISOString(); ed.p.source = 'page_allergenes';
+    fermer(); afficher(); toast('✓ Enregistré');
+  } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; alert('Pas enregistré : ' + e.message); }
+  enCours = false;
+}
+function sortirAvec(msg) { try { localStorage.removeItem(CLE); } catch (e) {} code = null; ecranCode(msg); }
+
+(async function () {
+  try { supa = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }); }
+  catch (e) { return ecranCode('Connexion impossible : ' + e.message); }
+  let c = null; try { c = localStorage.getItem(CLE); } catch (e) {}
+  if (!c) return ecranCode();
+  document.getElementById('app').innerHTML = '<div class="vide-liste">⏳ Chargement…</div>';
+  try {
+    const l = await charger(c);
+    if (!l) return sortirAvec('Ton code a changé : retape-le.');
+    code = c; produits = l; afficher();
+  } catch (e) { ecranCode('Connexion impossible : ' + e.message); }
+})();
+</script>
+</body>
+</html>

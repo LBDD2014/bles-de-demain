@@ -934,6 +934,14 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   bloc « Allergènes déclarés » sur la fiche, écart composition ≠ déclaré en rouge (`FTC.ecartDeclare`). **Tranché par Phil le 14/12** : Forêt Noire sans gluten,
   Rouge Plaisir et Croque d'amour ni gluten ni lait, bûches Fraîcheur **sans gluten** (le catalogue Excel se trompe), quiches = gluten, lait, œufs (+ poisson
   pour saumon-épinard) → 157 fiches. Restent vides : les produits absents du catalogue (à compléter sur leur fiche). Test : spec 83.
+- **v20.393 — page « Allergènes » d'Élodie (14/12, `migration-v20.393-allergenes-elodie.sql`, lancée par Phil le 14/12)** : Élodie (communication,
+  site, réseaux) garde Canva + son Excel, mais coche les allergènes dans l'app : **`allergenes.html`** (téléphone), son code = ligne
+  **`allergenes`** de `boutique_codes` (BackOffice → Codes et accès, « 🥜 Page Allergènes (Élodie) », lien 📋 Copier). **Pas de compte de connexion**
+  pour cette ligne (le déclencheur `lbdd_boutique_codes_sync` la saute) : son code n'ouvre que deux fonctions `allergenes_page_liste` /
+  `allergenes_page_enregistrer` (SECURITY DEFINER, ouvertes à la clé publique même après le verrou, comme `pro_page_*`) ; liste = produits actifs
+  usage ventes / both ; écrit `ft_produits.allergenes` (source `page_allergenes`, « par Élodie » dans Fiches) et `ft_allergenes_journal` (avant / après).
+  0,5 s sur un mauvais code, blocage 15 min après 20 essais faux (`allergenes_page_echecs`). Code retenu sur son téléphone (`lbdd_allergenes_code`),
+  redemandé s'il change. Test : spec 86.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 

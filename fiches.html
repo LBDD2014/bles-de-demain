@@ -554,7 +554,7 @@ function renderPvList(){
       const cs=composDe(p.id),res=cs.length?pvCalc(p.id,cs):null,fp=ftProd[p.id]||null,dec=fp&&Array.isArray(fp.allergenes),ec=FTC.ecartDeclare(res,fp);
       h+='<div class="row" onclick="pvOpen(\''+esc(p.id)+'\')"><div class="n">'+esc(p.name)
         +'<div class="s">'+(cs.length?cs.length+' composant'+(cs.length>1?'s':'')+' · '+fq(Math.round(res.poids))+' g':'<span style="color:var(--orange)">pas de composition</span>')
-        +(!res&&dec?' · 📋 allergènes '+(fp.allergenes_source==='catalogue'?'du catalogue':'déclarés'):'')+(ec?' · <b style="color:var(--red)">≠ allergènes déclarés</b>':'')+'</div></div>'
+        +(!res&&dec?' · 📋 allergènes '+(fp.allergenes_source==='catalogue'?'du catalogue':fp.allergenes_source==='page_allergenes'?'d\'Élodie (page Allergènes)':'déclarés'):'')+(ec?' · <b style="color:var(--red)">≠ allergènes déclarés</b>':'')+'</div></div>'
         +'<div style="text-align:right;max-width:55%">'+(res?alChips(res.allergenes,res.inconnus.length):dec?alChips(fp.allergenes):'<span class="al unk">allergènes ?</span>')+'</div></div>';
     });
   });
@@ -607,7 +607,7 @@ function renderPvApercu(){
 function pvDeclHtml(){
   const e=pvEd,al=e.f.allergenes;
   return '<div class="card" style="padding:10px;margin-top:10px" id="pvDecl"><b>Allergènes déclarés</b>'
-    +(al==null?' — <b style="color:var(--orange)">pas renseignés</b>':e.f.allergenes_source==='catalogue'?' <span class="muted">(repris du catalogue Excel)</span>':'')
+    +(al==null?' — <b style="color:var(--orange)">pas renseignés</b>':e.f.allergenes_source==='catalogue'?' <span class="muted">(repris du catalogue Excel)</span>':e.f.allergenes_source==='page_allergenes'?' <span class="muted">(par Élodie, page Allergènes)</span>':'')
     +'<div class="muted" style="margin:4px 0 6px">Utilisés par l\'affiche A4 des boutiques tant que la composition n\'est pas complète.</div>'
     +'<div>'+FT_ALL.map(a=>'<span class="chip'+(al&&al.indexOf(a[0])!==-1?' on':'')+'" onclick="pvDeclToggle(\''+a[0]+'\')">'+esc(a[1])+'</span>').join(' ')+'</div>'
     +'<div style="margin-top:6px"><button class="b sm" onclick="pvDeclSet([])">Aucun allergène (vérifié)</button> <button class="b sm" onclick="pvDeclSet(null)">Je ne sais pas encore</button></div></div>';
