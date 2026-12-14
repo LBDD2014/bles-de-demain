@@ -90,6 +90,11 @@ par Phil : **le code boutique devient la clé**, sans rien distribuer de nouveau
   4 chiffres) ; 0,5 s d'attente sur un mauvais code ; refusées à la clé publique dès le verrou. **BackOffice → Codes** : ligne 🔒 BackOffice,
   nouveau code = **6 chiffres**, ni évident (000000, 123456, 121212…) ni déjà pris (`codeTropFaible`). Phil passe tous les codes à
   6 chiffres après la mise en ligne, **jamais l'ancien code maître** (public pour toujours dans l'historique GitHub).
+- **v20.394 — même code pour plusieurs boutiques (14/12/2026)** : Phil : « pouvoir mettre le même code à 6 chiffres si je le souhaite », choix
+  « Boutiques seulement ». `codeTropFaible` ne refuse plus un code déjà pris par une autre ligne **boutique** (boutiques, livreur, marchés, chefs,
+  page Allergènes) ; le **BackOffice et le code maître ne peuvent jamais être égaux à un code boutique** (`CODES_PERSO`), mais peuvent l'être entre eux.
+  Fabrication (`fabCodeSites`, `pinChoisirSite`) : un code qui ouvre plusieurs sites affiche **« Quel site ? »** (un bouton par site), le site choisi
+  est retenu sur la tablette (`fabUnlockBoutique`). Pas de SQL. Test : spec 70.
 - Tests : `tests/specs/43-connexion-equipe.spec.mjs` ; le faux Supabase simule auth, les fonctions
   `pro_page_*` et le verrou (`preparePage(ctx, { strict: true })`).
 

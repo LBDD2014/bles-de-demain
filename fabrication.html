@@ -3373,7 +3373,7 @@ async function pinLoadCodes(){
     if(q.error){_codesFail=true;return;}
     if(q.data&&q.data.length){
       _pinCodes=q.data.map(r=>String(r.code).trim());
-      _codeToBoutique={};q.data.forEach(r=>{_codeToBoutique[String(r.code).trim()]=r.boutique_id;});
+      _codeToBoutique={};_codeSites={};q.data.forEach(r=>{const c=String(r.code).trim();if(!_codeToBoutique[c])_codeToBoutique[c]=r.boutique_id;(_codeSites[c]=_codeSites[c]||[]).push(r.boutique_id);});
     }}catch(e){_codesFail=true;}
 }
 function pinDots(){const d=document.getElementById('pinDots');let h='';for(let i=0;i<Math.max(4,_pin.length);i++)h+='<span class="dot'+(i<_pin.length?' on':'')+'"></span>';d.innerHTML=h;}
@@ -3411,6 +3411,24 @@ let _pinBusy=false;
 // v20.373 — à quelle boutique est ce code ? La base répond (lbdd_code_boutique) sans révéler les codes ; le code maître
 // n'est plus lisible depuis une boutique. Sans la fonction et sans session : on essaie la connexion compte par compte.
 const FAB_CODE_IDS=['fabrication','local','veigne','tours','master'];
+// v20.394 — le même code peut servir à plusieurs boutiques : on demande à la base les sites suivants, un par un
+let _codeSites={};
+async function fabCodeSites(code){
+  const out=[];let reste=FAB_CODE_IDS.slice();
+  for(let i=0;i<FAB_CODE_IDS.length;i++){
+    let b=null;try{const r=await supa.rpc('lbdd_code_boutique',{p_code:String(code).trim(),p_ids:reste});if(r.error)break;b=r.data||null;}catch(e){break;}
+    if(!b)break;out.push(b);reste=reste.filter(x=>x!==b);if(!reste.length)break;
+  }
+  if(!out.length){const b=await fabCodeBoutique(code);if(b)out.push(b);}
+  return out;
+}
+const FAB_SITE_NOMS={local:'Le Local',veigne:'Veigné',tours:'Tours',fabrication:'Tous les sites',master:'Tous les sites (maître)'};
+function pinChoisirSite(code,sites){
+  const e=document.getElementById('pinErr');
+  e.innerHTML='<div style="margin:6px 0 4px;color:#fff;font-weight:bold">Quel site ?</div>'+sites.map(b=>'<button class="pin-site" onclick="pinSiteChoisi(\''+b+'\')" style="margin:4px;padding:12px 18px;font-size:17px;border-radius:10px;border:2px solid var(--gold);background:#fff;color:var(--grey-dark);font-weight:bold;cursor:pointer">'+(FAB_SITE_NOMS[b]||b)+'</button>').join('');
+  window._pinChoix={code:code};
+}
+function pinSiteChoisi(b){const c=window._pinChoix&&window._pinChoix.code;if(!c)return;window._pinChoix=null;_codeToBoutique[c]=b;document.getElementById('pinErr').textContent='';pinUnlock(c);if(_codesFail&&typeof loadAll==='function')loadAll();}
 async function fabCodeBoutique(code){
   try{const r=await supa.rpc('lbdd_code_boutique',{p_code:String(code).trim(),p_ids:FAB_CODE_IDS});if(!r.error)return r.data||null;}catch(e){}
   let sess=null;try{const s=await supa.auth.getSession();sess=s&&s.data&&s.data.session;}catch(e){}
@@ -3422,13 +3440,14 @@ function pinKey(k){
   if(_pinBusy)return;
   if(k==='del')_pin=_pin.slice(0,-1);else if(k!=='ok'&&_pin.length<6)_pin+=k;
   pinDots();document.getElementById('pinErr').textContent='';
-  if(_pinCodes.includes(_pin)){pinUnlock(_pin);return;}
+  if(_pinCodes.includes(_pin)){const ss=_codeSites[_pin]||[];if(ss.length>1){pinChoisirSite(_pin,ss);return;}pinUnlock(_pin);return;}
   // code à vérifier par la base : au 6e chiffre, ou sur ✓ (codes à 4 chiffres pendant la transition)
   if(_pin.length===6||(k==='ok'&&_pin.length>=4)){
     _pinBusy=true;document.getElementById('pinErr').textContent='…';
     const code=_pin;
-    (async function(){const b=await fabCodeBoutique(code);
+    (async function(){const ss=await fabCodeSites(code);const b=ss[0]||null;
       _pinBusy=false;document.getElementById('pinErr').textContent='';
+      if(ss.length>1){_codeSites[code]=ss;pinChoisirSite(code,ss);return;}
       if(b){_codeToBoutique[code]=b;pinUnlock(code);if(_codesFail&&typeof loadAll==='function')loadAll();}
       else{document.getElementById('pinErr').textContent='Code incorrect';_pin='';pinDots();}
     })();
@@ -3469,9 +3488,10 @@ async function pinInit(){
   // → si tu changes/supprimes un code (employé parti), son appareil redemande le code = rebloqué.
   // Anti-lockout : si la base est injoignable (Supabase en pause), on garde l'accès d'un appareil déjà connu.
   // v20.373 — code mémorisé absent de la liste (code maître, caché) : la base dit s'il est toujours bon
-  if(saved&&!_pinCodes.includes(saved)&&!_codesFail){const b=await fabCodeBoutique(saved);if(b){_codeToBoutique[saved]=b;_pinCodes.push(saved);}}
+  if(saved&&!_pinCodes.includes(saved)&&!_codesFail){const ss=await fabCodeSites(saved);if(ss.length){_codeToBoutique[saved]=ss[0];_codeSites[saved]=ss;_pinCodes.push(saved);}}
   if(saved&&(_pinCodes.includes(saved)||_codesFail)){
     let sb=null;try{sb=localStorage.getItem('fabUnlockBoutique');}catch(e){}
+    if(sb&&(_codeSites[saved]||[]).indexOf(sb)!==-1)_codeToBoutique[saved]=sb;   // v20.394 — même code pour plusieurs sites
     applyLock(_codeToBoutique[saved]||sb);document.getElementById('pinov').classList.add('hidden');
     // v20.289 — si la session a sauté, on la rouvre avec le code mémorisé ; impossible → on redemande le code
     const ok=await fabSignIn(_codeToBoutique[saved]||sb,saved);

@@ -77,6 +77,14 @@ export const tests = [
       }));
       assert(r.quatre && r.memes && r.suite && r.envers && r.motif && r.doublon, 'codes faibles refusés : ' + JSON.stringify(r));
       assert(r.bon === null, 'un bon code passe');
+      // v20.394 — même code permis entre boutiques ; jamais entre une boutique et le BackOffice / maître ; BackOffice = maître permis
+      const r2 = await page.evaluate(() => { boutiqueCodes.tours = '604917'; return {
+        deuxBoutiques: codeTropFaible('604917', 'veigne'), boEgalBoutique: codeTropFaible('604917', 'backoffice'),
+        maitreEgalBoutique: codeTropFaible('604917', 'master'), boEgalMaitre: codeTropFaible(boutiqueCodes.master, 'backoffice') }; });
+      assert(r2.deuxBoutiques === null, 'Veigné peut avoir le code de Tours');
+      assert(r2.boEgalBoutique && r2.maitreEgalBoutique, 'BackOffice / maître = code boutique refusé : ' + JSON.stringify(r2));
+      assert(r2.boEgalMaitre === null, 'BackOffice = code maître permis');
+      await page.evaluate(() => { delete boutiqueCodes.tours; });
       await page.evaluate(() => { renderAccessCodes(); });
       assert(await page.locator('input[data-code-bid="backoffice"]').count() === 1, 'ligne BackOffice présente');
       await page.evaluate(() => { const el = document.querySelector('input[data-code-bid="veigne"]'); el.value = '123456'; saveAccessCode(el); });
@@ -117,6 +125,33 @@ export const tests = [
       await p2.evaluate(() => pinKey('ok'));
       await p2.waitForFunction(() => document.getElementById('pinov').classList.contains('hidden'), null, { timeout: 5000 });
       await p2.close();
+    },
+  },
+  {
+    name: 'Codes — v20.394 : un même code pour Veigné et Tours → Fabrication demande « Quel site ? », le site choisi est gardé',
+    fn: async (ctx) => {
+      const db = dbCodes();
+      db.boutique_codes.find((c) => c.boutique_id === 'veigne').code = '604917';
+      db.boutique_codes.push({ tenant_id: T, boutique_id: 'tours', code: '604917' });
+      const page = await preparePage(ctx, { db });
+      await page.goto('http://127.0.0.1:8787/fabrication.html');
+      await page.waitForFunction(() => typeof pinKey === 'function' && typeof fabCodeSites === 'function');
+      await page.waitForTimeout(500);
+      for (const d of '604917') await page.evaluate((x) => pinKey(x), d);
+      await page.waitForSelector('.pin-site', { timeout: 5000 });
+      const choix = await page.evaluate(() => [...document.querySelectorAll('.pin-site')].map((b) => b.textContent).join(','));
+      assert(choix === 'Veigné,Tours', 'les deux sites proposés : ' + choix);
+      assert(!(await page.evaluate(() => document.getElementById('pinov').classList.contains('hidden'))), 'pas encore ouvert');
+      await page.evaluate(() => pinSiteChoisi('tours'));
+      await page.waitForFunction(() => document.getElementById('pinov').classList.contains('hidden'), null, { timeout: 5000 });
+      assert((await page.evaluate(() => _lockedSite)) === 'tours', 'verrouillé sur Tours');
+      assert((await page.evaluate(() => localStorage.getItem('fabUnlockBoutique'))) === 'tours', 'site retenu sur la tablette');
+      // un code propre à un seul site s'ouvre sans question
+      await page.evaluate(() => pinLogout());
+      for (const d of '7777') await page.evaluate((x) => pinKey(x), d);
+      await page.waitForFunction(() => document.getElementById('pinov').classList.contains('hidden'), null, { timeout: 5000 });
+      assert((await page.evaluate(() => _lockedSite)) === 'local', 'code du Local : ouvert directement');
+      await page.close();
     },
   },
 ];

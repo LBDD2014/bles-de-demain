@@ -3068,7 +3068,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.393';
+const APP_VERSION  = 'v20.394';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -14776,7 +14776,7 @@ function renderAccessCodes() {
     + 'Le code maître ouvre toutes les boutiques. Les marchés restent libres tant qu\'aucun code « Marchés » n\'est réglé.<br>'
     + 'Depuis la v20.289, le code ouvre aussi la <strong>session</strong> de l\'appareil : c\'est lui qui donne accès à la base. '
     + 'Un code changé ici s\'applique tout de suite (les appareils qui l\'ont déjà tapé restent connectés).<br>'
-    + '<strong>Nouveau code : 6 chiffres</strong>, pas un code évident (000000, 123456…), pas le même qu\'une autre ligne. '
+    + '<strong>Nouveau code : 6 chiffres</strong>, pas un code évident (000000, 123456…). Plusieurs boutiques peuvent avoir le même code ; le BackOffice et le code maître, jamais celui d\'une boutique. '
     + 'Ne réutilise jamais un ancien code : les anciens codes maître / BackOffice étaient lisibles par tous.</div>';
   h += '<div id="verrou-pret">' + verrouPretHtml() + '</div>';   // v20.378
   h += '<div class="section reappro-section" style="padding:6px 14px">';
@@ -14840,7 +14840,8 @@ function verrouPretHtml() {
     + (manque ? 'Quand tout est vert, on pourra poser le verrou de la base.' : 'Tablettes reconnectées ? Alors préviens Claude : on pose le verrou de la base (fichier v20.289b).') + '</div></div>';
   return h;
 }
-// v20.373 — un code est la clé de la base : 6 chiffres, pas évident, pas déjà pris par une autre ligne
+// v20.373 — un code est la clé de la base : 6 chiffres, pas évident ; v20.394 : jamais celui du BackOffice / maître pour une boutique
+const CODES_PERSO = ['master', 'backoffice'];
 function codeTropFaible(code, bid) {
   const c = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(c)) return 'Le code doit faire 6 chiffres';
@@ -14848,8 +14849,14 @@ function codeTropFaible(code, bid) {
   const up = '01234567890', down = '09876543210';
   if (up.indexOf(c) !== -1 || down.indexOf(c) !== -1) return 'Code trop simple (une suite)';
   if (/^(\d\d)\1\1$/.test(c) || /^(\d\d\d)\1$/.test(c)) return 'Code trop simple (un motif répété)';
-  const autre = Object.keys(boutiqueCodes || {}).find(function(k) { return k !== bid && String(boutiqueCodes[k] || '').trim() === c; });
-  if (autre) return 'Ce code est déjà celui d\'une autre ligne';
+  // v20.394 — Phil (14/12) : le même code peut servir à plusieurs boutiques ; seuls BackOffice et maître restent à part
+  // (un code boutique égal au BackOffice ouvrirait le BackOffice à l'équipe). BackOffice = maître reste permis (ses codes à lui).
+  const perso = CODES_PERSO.indexOf(bid) !== -1;
+  const autre = Object.keys(boutiqueCodes || {}).find(function(k) {
+    return k !== bid && String(boutiqueCodes[k] || '').trim() === c && (CODES_PERSO.indexOf(k) !== -1) !== perso;
+  });
+  if (autre) return perso ? 'Ce code est déjà celui d\'une boutique : le BackOffice et le code maître doivent rester à toi seul'
+    : 'Ce code est celui du BackOffice ou du code maître : choisis-en un autre';
   return null;
 }
 async function saveAccessCode(el) {
