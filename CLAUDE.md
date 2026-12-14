@@ -308,7 +308,7 @@ chiffre ce jour-là** (`marketRowActive`) ; aucun produit coché pour un marché
 filtre, **code maître** via `askCodeModal`) = une case par produit, enregistrée à chaque tap (`marketChoixToggle`), liste à part par marché. Mêmes
 cases « Marchés » sur la fiche produit en BackOffice (édition + création). Test : spec 58.
 
-**🧺 Feuille de marché (v20.397, 14/12/2026, maquette `marche-prod-mockup.html`, migration `migration-v20.397-feuille-marche.sql` à lancer)** :
+**🧺 Feuille de marché (v20.397, 14/12/2026, maquette `marche-prod-mockup.html`, migration `migration-v20.397-feuille-marche.sql` **lancée par Phil le 14/12/2026**)** :
 Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / Cmd tranchées / Marché / Total / Retour / X ou rectifié),
 « mêmes mises en page qu'à Noël ». Constat 14/12 : le Tableau marché n'avait servi que 2 jours depuis octobre (l'équipe est sur l'Excel).
 - **Tableau marché** : sous chaque pain qui a un chiffre, **BC / PTC par boutons − N +** pour chaque case (Marché, Cmd, Cmd 🔪), plafonnés au
