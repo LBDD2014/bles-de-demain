@@ -942,6 +942,15 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   usage ventes / both ; écrit `ft_produits.allergenes` (source `page_allergenes`, « par Élodie » dans Fiches) et `ft_allergenes_journal` (avant / après).
   0,5 s sur un mauvais code, blocage 15 min après 20 essais faux (`allergenes_page_echecs`). Code retenu sur son téléphone (`lbdd_allergenes_code`),
   redemandé s'il change. Test : spec 86.
+- **Fiches traiteur de Tours (14/12/2026, données seulement, d'après les 5 fiches recettes de Tours envoyées par Phil)** : (A) allergènes déclarés
+  corrigés sur 6 produits (Thon crudités sans lait + poissons / moutarde, Grec, Norvégien + mollusques, Rosette + sulfites, Wrap mexicain + moutarde,
+  Plateau minis ; sauvegarde `data-backups/2026-12-14-allergenes-traiteur-avant.json`, journal `ft_allergenes_journal`). (B) **66 matières** `ft_*`
+  (catégorie traiteur, `fiches_seul`), **9 sauces / préparations** + **16 sandwichs et salades** en recettes de référence `trt_*` (famille traiteur),
+  **16 compositions** `cmp_<product_id>` (une pièce = la recette). Pain sandwich = **160 g cuit** (Phil : 200-220 g cru, 150-170 g cuit), pains = recettes
+  de Fabrication (Tradition graines, Baguette épeautre, Sandwichs, Ciabatta, Pain burger, burger encre de seiche, Focaccia ; L'Italien = 1 cadre pour
+  12). Quantités absentes des fiches laissées vides (jamais inventées) ; **produits achetés composés à allergènes vides** (mayonnaise, pesto, jambons,
+  rosette, coppa, croûtons, wrap, pain bagnat, tomates confites…) → tant qu'ils ne sont pas cochés, l'affiche garde les allergènes déclarés.
+  Retour arrière : supprimer `ft_compositions` `cmp_*`, `ft_lignes` / `ft_recettes` `trt_*` et les 66 matières `ft_*` créées ce jour-là.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
