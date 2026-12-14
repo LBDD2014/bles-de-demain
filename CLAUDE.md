@@ -789,7 +789,8 @@ pas de total € fiable), détail jour par jour en cartes avec le **bouton 💶*
 aussi dans `mecData`) : une mise en compte faite ici est signée `mise_en_compte_by = 'backoffice'` → « 🔧 rattrapée en BackOffice ». CSV
 (`mecCsvText`). Rappel orange sur novembre 2026 : avant le 10/11 le bouton 💶 n'enregistrait rien (migration v20.293 lancée le 09/11).
 Constat du 01/12 sur novembre : 389 commandes, 170 sans 💶 (Local 102/168 dont les 19-21 et 24/11 ; Tours 29/179 ; Veigné 39/42, Veigné
-n'utilise pas le bouton). Lecture paginée (`oublisFetchAll`). Pas de SQL. Test : spec 62.
+n'utilise pas le bouton). **14/12/2026** : Phil : « Veigné met en compte » (en caisse) → les 94 commandes de Veigné jusqu'au 13/12 cochées « rattrapées en BackOffice »
+(`data-backups/2026-12-14-veigne-mises-en-compte-avant.json`) ; à partir de là Veigné appuie sur 💶 comme Tours et le livreur. Lecture paginée (`oublisFetchAll`). Pas de SQL. Test : spec 62.
 **v20.353 — vue Par pro** (Phil, 01/12 : « je veux pouvoir voir et modifier par pro et avoir un visuel sur le mois ») : boutons **Par produit /
 Par pro** au-dessus du calendrier ; vue Par pro = un tableau un pro par ligne (commandes, pas en compte, pièces, €) ; un appui sur un pro (ou sur
 son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, calendrier, total par produit, cartes avec le 💶, et **« 💶 Tout mettre
