@@ -3113,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.402';
+const APP_VERSION  = 'v20.403';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22723,7 +22723,34 @@ return o;
 }).filter(function(o) { return orderConcernsShop(o, b); });
 }
 
+// v20.403 — anti-doublons (Phil, 15/12 : commande Rayo créée deux fois à 3 s d'écart ; aussi Jannie, Berthault, Prin) :
+// « ✓ Créer » n'avait aucun verrou, un 2e appui pendant l'enregistrement créait une 2e commande.
+// (1) verrou : un seul enregistrement à la fois, bouton grisé « ⏳ Enregistrement… » ;
+// (2) une nouvelle commande identique (même boutique, client, téléphone, jour de retrait) créée par cette tablette il y a
+//     moins de 2 minutes → on demande avant d'en faire une deuxième.
+let specialSaving = false;
+let specialDerniereCreation = null;   // { cle, at }
+function specialCleDoublon(d) {
+  return [d.origin_shop || currentBoutique, String(d.customer_name || '').trim().toLowerCase(), String(d.customer_phone || '').replace(/\D/g, ''), d.pickup_date].join('|');
+}
 async function upsertSpecialOrder() {
+  if (specialSaving) return;
+  const d0 = specialFormDraft;
+  if (d0 && !d0.id && specialDerniereCreation && specialDerniereCreation.cle === specialCleDoublon(d0) && Date.now() - specialDerniereCreation.at < 120000) {
+    if (!confirm('Cette commande pour ' + (d0.customer_name || '').trim() + ' vient d\'être créée il y a moins de 2 minutes.\n\nEn créer une DEUXIÈME ?')) return;
+  }
+  specialSaving = true;
+  const btn = document.querySelector('.sp-bar .btn-gold');
+  const lbl = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Enregistrement…'; }
+  try { await upsertSpecialOrderInner(); }
+  finally {
+    specialSaving = false;
+    const b2 = document.querySelector('.sp-bar .btn-gold');
+    if (b2 && b2 === btn && document.body.contains(b2)) { b2.disabled = false; b2.innerHTML = lbl; }
+  }
+}
+async function upsertSpecialOrderInner() {
 const d = specialFormDraft;
 if (!d) return;
 if (!d.customer_name || !d.customer_name.trim()) { showToast('Nom client obligatoire', 'error'); return; }
@@ -22795,6 +22822,7 @@ if (brotherBranchee()) printWindowOpen();   // v20.349 — le ticket client part
 const { data, error } = await supa.from('special_orders').insert(orderRow).select('id').single();
 if (error) { setSyncStatus('error'); showToast(error.message, 'error'); printWindowCancel(); return; }
 orderId = data.id;
+specialDerniereCreation = { cle: specialCleDoublon(d), at: Date.now() };   // v20.403
 await assignOrderNum('special_orders', { id: orderId, origin_shop: orderRow.origin_shop, pickup_date: orderRow.pickup_date });   // v20.305 — numéro du jour
 }
 

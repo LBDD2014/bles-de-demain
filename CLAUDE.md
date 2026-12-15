@@ -610,6 +610,10 @@ Acompte ». Boutons **Remise** entre le Total et le Paiement (dès qu'il y a un 
 montant remisé (`specialDraftNet`, `setSpecialRemise`, `SP_REMISES`). Produits sans prix : la remise ne porte que sur ce qui a un prix (« remise à faire
 en caisse »). Ticket client / A4 : « Sous-total · Remise 10 % · Total » (`ticketPaiement`) ; ticket retrait inchangé ; badge « 💶 45,00 € (−10 %) ».
 Sans la migration : remise appliquée au total, pas gardée à part (toast, `speRemiseReady`). Pas recopiée par 📑 Refaire / 🔁. Test : spec 88.
+**v20.403 — anti-doublons « ✓ Créer » (15/12/2026)** : commande Rayo (Tours, 18/12) créée deux fois à 3 s d'écart par la même tablette (aussi Prin 28/10,
+Jannie et Berthault 12/12) : le bouton n'avait aucun verrou. (1) **verrou** `specialSaving` + bouton « ⏳ Enregistrement… » (`upsertSpecialOrder` = verrou,
+`upsertSpecialOrderInner` = le travail) ; (2) **même commande refaite dans les 2 min** sur la tablette (boutique, client, téléphone, jour de retrait,
+`specialCleDoublon`) → « En créer une DEUXIÈME ? ». Pas de SQL. Test : spec 88.
 **v20.330** : l'avertissement d'un produit tapé à la main nomme le **vrai atelier** (atelier principal de la commande, ex. St-Avertin + bûches → Veigné) au lieu de toujours « restera à <boutique> ».
 
 **Écrans de production (v20.333, 31/10/2026, après le tour des écrans sur les vraies données)** :

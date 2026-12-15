@@ -52,4 +52,31 @@ export const tests = [
       await page.close();
     },
   },
+  {
+    name: 'v20.403 — Anti-doublons : deux appuis sur « Créer » = une seule commande ; la même commande refaite dans les 2 min demande confirmation',
+    fn: async (ctx) => {
+      const page = await preparePage(ctx, { db: makeDB() });
+      await gotoApp(page); await enterBoutique(page, 'tours');
+      const r = await page.evaluate(async () => {
+        const remplir = () => { openNewSpecialOrder(); specialSearchPick('vt_trad'); Object.assign(specialFormDraft, { customer_name: 'Rayo', customer_phone: '0600000000', pickup_date: '2026-07-25', pickup_time: '10:15' }); renderSpecials(); };
+        remplir();
+        const p1 = upsertSpecialOrder(); const grise = document.querySelector('.sp-bar .btn-gold').textContent; const p2 = upsertSpecialOrder();
+        await Promise.all([p1, p2]);
+        const n1 = window.__mockDB.special_orders.filter((x) => x.customer_name === 'Rayo').length;
+        let question = '';
+        window.confirm = (m) => { question = m; return false; };
+        remplir(); await upsertSpecialOrder();
+        const n2 = window.__mockDB.special_orders.filter((x) => x.customer_name === 'Rayo').length;
+        window.confirm = () => true;
+        await upsertSpecialOrder();
+        const n3 = window.__mockDB.special_orders.filter((x) => x.customer_name === 'Rayo').length;
+        return { grise, n1, n2, n3, question };
+      });
+      assert(/Enregistrement/.test(r.grise), 'bouton grisé pendant l\'enregistrement : ' + r.grise);
+      assert(r.n1 === 1, 'double appui = 1 commande : ' + r.n1);
+      assert(r.n2 === 1 && /DEUXIÈME/.test(r.question), 'refaite dans les 2 min : question, rien créé si Annuler : ' + r.n2 + ' ' + r.question);
+      assert(r.n3 === 2, 'confirmée = 2e commande : ' + r.n3);
+      await page.close();
+    },
+  },
 ];
