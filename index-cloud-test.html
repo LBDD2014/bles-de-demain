@@ -486,6 +486,10 @@ text-transform: uppercase; color: #fff; border-radius: 6px; margin: 8px 8px 4px;
 .sp-total { background: var(--grey-dark); color: #fff; border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
 .sp-total-l { display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; }
 .sp-total small { display: block; opacity: .75; font-size: 12px; margin-top: 3px; }
+.sp-total-s { display: flex; justify-content: space-between; font-size: 14px; opacity: .85; }
+.sp-remises { display: flex; gap: 6px; flex-wrap: wrap; }
+.sp-remise { flex: 1; min-width: 60px; padding: 9px 6px; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; border: 2px solid #E0D8C8; background: #FAF8F4; color: var(--grey); font-family: inherit; }
+.sp-remise.on { border-color: var(--green); background: #E6F0E8; color: var(--green); }
 .sp-fete-badge { background: #F7EBED; color: #7C1F2E; border-radius: 10px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; margin-left: 6px; white-space: nowrap; }
 /* v20.334 — tiroirs au-dessus de la grille de production */
 .prod-tiroirs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
@@ -3109,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.401';
+const APP_VERSION  = 'v20.402';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5081,6 +5085,7 @@ let realtimeChannelFetes = null;
 // Les anciennes fete_orders restent lues par la vue Production et les tickets.
 // Prêt pour une commande en ligne plus tard (Phil, 31/10) : special_orders.canal, total et prix enregistrés.
 let feteSpecialOrders = [];     // commandes de la fête en cours (toutes boutiques), pour la vue Production
+let speRemiseReady = false;     // v20.402 — migration-v20.402 lancée (special_orders.remise_pct)
 let speFeteReady = false;       // migration-v20.328 lancée (colonnes fete_product_id, total, event_id, canal)
 function feteRemplaceSpecial(b) { return !!feteActive && ['veigne', 'tours', 'saint-avertin', 'local'].indexOf(b) !== -1; }
 function subscribeRealtimeFetes() {
@@ -5120,6 +5125,8 @@ async function loadFetes() {
     // v20.328 — la carte dans les Spéciales n'apparaît que si la migration a tourné
     const chk = await supa.from('special_order_items').select('fete_product_id').limit(1);
     speFeteReady = !chk.error;
+    const chkR = await supa.from('special_orders').select('remise_pct').limit(1);   // v20.402
+    speRemiseReady = !chkR.error;
   } catch (e) { feteActive = null; }
 }
 async function loadFeteOrders() {
@@ -22763,7 +22770,10 @@ if (orderRow.taken_by) rememberPerson(orderRow.taken_by);  // mémorisé sur cet
 if (speFeteReady) {
   // v20.329 — + les produits hors carte dont le prix a été tapé à la main
   const tot = carteItems.concat(cleanItems).reduce(function(s2, l) { return s2 + (parseQty(l.qty) || 0) * (parseQty(l.unit_price) || 0); }, 0);
-  orderRow.total = tot > 0 ? Math.round(tot * 100) / 100 : null;
+  const remP = tot > 0 ? (+d.remise_pct || 0) : 0;   // v20.402 — total = ce que le client paie, après remise
+  orderRow.total = tot > 0 ? Math.round((tot - specialRemiseMontant(tot, remP)) * 100) / 100 : null;
+  if (speRemiseReady) orderRow.remise_pct = remP || null;
+  else if (remP) showToast('Remise appliquée au total, mais pas enregistrée à part : migration v20.402 à lancer', 'error');
   orderRow.event_id = carteItems.length ? (d.event_id || (feteActive && feteActive.id) || null) : null;
   if (!d.id) orderRow.canal = 'boutique';
 }
@@ -23789,7 +23799,10 @@ function ticketPaiement(o, kind) {
   if (o.total != null && +o.total > 0) {
     const total = +o.total, ac = +o.acompte_montant || 0;
     const hors = (o.items || []).some(function(it) { return it.unit_price == null || it.unit_price === ''; });
-    const lignes = ['Total : ' + feteEUR(total) + (hors ? ' + produits sans prix, en caisse' : '')];
+    const rp = +o.remise_pct || 0;   // v20.402 — remise : sous-total, remise, puis ce que le client paie
+    const brut = rp ? (o.items || []).reduce(function(s2, it) { return s2 + (+it.unit_price > 0 ? (+it.unit_price) * (parseQty(it.qty) || 0) : 0); }, 0) : 0;
+    const lignes = (rp && brut > total ? ['Sous-total : ' + feteEUR(brut), 'Remise ' + rp + ' % : −' + feteEUR(brut - total)] : [])
+      .concat(['Total : ' + feteEUR(total) + (hors ? ' + produits sans prix, en caisse' : '')]);
     if (o.paiement === 'regle') return { lignes: lignes, big: 'Réglé ✓' };
     if (o.paiement === 'acompte') return { lignes: lignes.concat(['Acompte versé : ' + feteEUR(ac)]), big: 'Reste au retrait : ' + feteEUR(total - ac) };
     return { lignes: lignes, big: 'À régler au retrait' };
@@ -25067,7 +25080,7 @@ return '<span class="sp-line-other">' + txt + ' <em>&rarr; ' + escapeHtml(BOUTIQ
 const editAttr = isMine ? ' onclick="openEditSpecialOrder(\'' + o.id + '\')"' : '';
 let html = '<div class="sp-card status-' + o.status + (isMine ? '' : ' sp-readonly') + '"' + editAttr + '>';
 html += '<div class="sp-card-hdr"><strong>' + escapeHtml(o.customer_name) + '</strong>';
-if (o.total != null && +o.total > 0) html += '<span class="sp-fete-badge">' + (o.event_id ? escapeHtml(feteLabelOf(o)) + ' · ' : '💶 ') + feteEUR(o.total) + '</span>';   // v20.328 — carte de la fête ; v20.329 — ou prix tapés à la main
+if (o.total != null && +o.total > 0) html += '<span class="sp-fete-badge">' + (o.event_id ? escapeHtml(feteLabelOf(o)) + ' · ' : '💶 ') + feteEUR(o.total) + (+o.remise_pct ? ' (−' + (+o.remise_pct) + ' %)' : '') + '</span>';   // v20.328 — carte de la fête ; v20.329 — ou prix tapés à la main
 if (o.serie_id) html += '<span class="sp-serie-badge">🔁 régulier</span>';
 if (!isMine) html += '<span class="sp-ro-badge">👁 lecture seule</span>';
 html += cmdDelaiBadgeHtml(o);   // v20.263 — prise hors délai
@@ -25112,6 +25125,7 @@ pickup_time: '',
 status: 'confirmee',
 notes: '',
 taken_by: rememberedPerson(),   // v20.237 — la personne du début de service, modifiable
+remise_pct: 0,                  // v20.402 — remise 5 / 10 / 15 / 20 %
 fete: {},                       // v20.328 — lignes de la carte de la fête { fete_product_id: { qty, tranche, nom, prix… } }
 // v20.329 — on part d'une commande vide : la recherche ajoute les produits (plus de ligne vide d'office)
 items: []
@@ -25137,6 +25151,7 @@ pickup_time: o.pickup_time || '',
 status: o.status || 'confirmee',
 notes: o.notes || '',
 taken_by: o.taken_by || '',   // v20.237
+remise_pct: +o.remise_pct || 0,   // v20.402
 event_id: o.event_id || null,   // v20.328
 fete: speCarteDepuisCommande(o),   // v20.328 — lignes de la carte, prix figés à la commande
 items: (o.items || []).filter(function(it) { return !it.fete_product_id; }).map(function(it) {
@@ -25547,9 +25562,19 @@ html += '<textarea class="sp-input sp-textarea" rows="3" placeholder="Allergie, 
 // juste dessous : on choisit l'acompte quand on connaît le montant.
 const tot = specialDraftTotal(d);
 const sansPrix = d.items.some(function(it) { return (it.product_id || (it.product_name_custom && it.product_name_custom.trim())) && !(parseQty(it.unit_price) > 0); });
+const remPct = tot > 0 ? (+d.remise_pct || 0) : 0;
 if (carteHtml || tot > 0) {
-  html += '<div class="sp-total"><div class="sp-total-l"><span>Total</span><span>' + feteEUR(tot) + '</span></div>'
-    + (sansPrix ? '<small>+ les produits sans prix, à régler en caisse au retrait</small>' : '') + '</div>';
+  const remM = specialRemiseMontant(tot, remPct);
+  html += '<div class="sp-total">'
+    + (remPct ? '<div class="sp-total-s"><span>Sous-total</span><span>' + feteEUR(tot) + '</span></div><div class="sp-total-s"><span>Remise ' + remPct + ' %</span><span>−' + feteEUR(remM) + '</span></div>' : '')
+    + '<div class="sp-total-l"><span>' + (remPct ? 'À payer' : 'Total') + '</span><span>' + feteEUR(tot - remM) + '</span></div>'
+    + (sansPrix ? '<small>+ les produits sans prix, à régler en caisse au retrait' + (remPct ? ' (remise à faire en caisse)' : '') + '</small>' : '') + '</div>';
+}
+// v20.402 — remise (Phil : « juste au-dessus de À régler / Réglé / Acompte »), un 2e appui la retire
+if (tot > 0) {
+  html += '<div class="sp-form-row"><label class="sp-lbl">Remise</label><div class="sp-remises">'
+    + SP_REMISES.map(function(r) { return '<button type="button" class="sp-remise' + (remPct === r ? ' on' : '') + '" onclick="setSpecialRemise(' + r + ')">' + r + ' %</button>'; }).join('')
+    + '</div></div>';
 }
 // v20.185 — paiement à la prise de commande
 html += '<div class="sp-form-row"><label class="sp-lbl">Paiement</label><div style="display:flex;gap:6px;flex-wrap:wrap">';
@@ -25645,7 +25670,7 @@ const nbArt = tousItems.filter(function(it) { return it.product_id || it.fete_pr
   .reduce(function(sm, it) { return sm + (parseQty(it.qty) || 0); }, 0);
 const barSub = !nbArt ? 'aucun produit' : (nbArt + ' article' + (nbArt > 1 ? 's' : '') + (sansPrix && tot > 0 ? ' · + sans prix en caisse' : '')
   + (d.paiement === 'acompte' ? ' · acompte ' + feteEUR(parseQty(d.acompte_montant)) : (d.paiement === 'regle' ? ' · réglé' : '')));
-html += '<div class="sp-bar"><div class="sp-bar-t"><b>' + (tot > 0 ? feteEUR(tot) : (nbArt ? nbArt + ' article' + (nbArt > 1 ? 's' : '') : '—')) + '</b><small id="sp-bar-sub">' + escapeHtml(tot > 0 || !nbArt ? barSub : (sansPrix ? 'prix en caisse' : '')) + '</small></div>'
+html += '<div class="sp-bar"><div class="sp-bar-t"><b>' + (tot > 0 ? feteEUR(specialDraftNet(d)) : (nbArt ? nbArt + ' article' + (nbArt > 1 ? 's' : '') : '—')) + '</b><small id="sp-bar-sub">' + escapeHtml(tot > 0 || !nbArt ? barSub : (sansPrix ? 'prix en caisse' : '')) + '</small></div>'
   + '<button class="btn-grey" onclick="cancelSpecialForm()">Annuler</button>'
   + '<button class="btn-gold"' + (nbArt ? '' : ' disabled') + ' onclick="upsertSpecialOrder()">' + (isEdit ? '✓ Enregistrer' : '✓ Créer' + (brotherBranchee() ? ' + 🖨' : '')) + '</button></div>';
 
@@ -25907,14 +25932,25 @@ function specialDraftTotal(d) {
     return s + ((it.product_id || (it.product_name_custom && it.product_name_custom.trim())) && pu > 0 ? pu * (parseQty(it.qty) || 0) : 0);
   }, 0);
 }
+// v20.402 — remise : ce que le client paie = total − remise (arrondi au centime)
+const SP_REMISES = [5, 10, 15, 20];
+function specialRemiseMontant(brut, pct) { return pct > 0 ? Math.round(brut * pct) / 100 : 0; }
+function specialDraftNet(d) { const b = specialDraftTotal(d); return Math.round((b - specialRemiseMontant(b, +d.remise_pct || 0)) * 100) / 100; }
+function setSpecialRemise(pct) {
+  if (!specialFormDraft) return;
+  specialFormDraft.remise_pct = (+specialFormDraft.remise_pct || 0) === pct ? 0 : pct;   // un 2e appui retire la remise
+  if (specialFormDraft.paiement === 'acompte' && specialFormDraft._acPart) specialFormDraft.acompte_montant = String(Math.round(specialDraftNet(specialFormDraft) * specialFormDraft._acPart)).replace('.', ',');
+  renderSpecials();
+}
 function specialResteTxt(d) {
-  const tot = specialDraftTotal(d);
+  const tot = specialDraftNet(d);
   return tot > 0 ? 'reste ' + feteEUR(tot - parseQty(d.acompte_montant)) : '';
 }
 function specialMajReste() { const r = document.getElementById('sp-reste'); if (r && specialFormDraft) r.textContent = specialResteTxt(specialFormDraft); }
 function setSpecialAcompte(part) {
   if (!specialFormDraft) return;
-  specialFormDraft.acompte_montant = String(Math.round(specialDraftTotal(specialFormDraft) * part)).replace('.', ',');
+  specialFormDraft.acompte_montant = String(Math.round(specialDraftNet(specialFormDraft) * part)).replace('.', ',');
+  specialFormDraft._acPart = part;   // v20.402 — refait si la remise change
   renderSpecials();
 }
 function specialItemQtyStep(idx, delta) {
