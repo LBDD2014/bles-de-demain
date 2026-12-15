@@ -604,7 +604,7 @@ l'orthographe » puis « ✏️ Autre ») et la note de commande était tout en 
 visible après les catégories (`specialLibreOuvrir` → case « Produit hors carte » + « + Ajouter », `specialLibreAjouter`, Entrée valide) ; recherche
 sans résultat = « Pas dans la liste ? Ajoute-le en hors carte » + « ✏️ Hors carte : « … » » ; bloc **« 📝 Note de commande »** (plaques comprises)
 remonté **juste sous les produits**, avant total et paiement. Règle : tout nouveau champ que la vendeuse doit trouver sans chercher reste au-dessus du paiement. Tests : specs 52 et 13.
-**v20.402 — remise 5 / 10 / 15 / 20 % (15/12/2026, `migration-v20.402-remise-commandes.sql`)** : Phil : « juste au-dessus de À régler / Réglé /
+**v20.402 — remise 5 / 10 / 15 / 20 % (15/12/2026, `migration-v20.402-remise-commandes.sql`, lancée par Phil le 15/12/2026)** : Phil : « juste au-dessus de À régler / Réglé /
 Acompte ». Boutons **Remise** entre le Total et le Paiement (dès qu'il y a un prix), **toute vendeuse**, un 2e appui retire. Total = « Sous-total · Remise
 10 % −X € · À payer » ; **`special_orders.total` = ce que le client paie (après remise)**, `remise_pct` = la remise ; acompte 30 / 50 % et reste sur le
 montant remisé (`specialDraftNet`, `setSpecialRemise`, `SP_REMISES`). Produits sans prix : la remise ne porte que sur ce qui a un prix (« remise à faire
