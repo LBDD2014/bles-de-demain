@@ -85,6 +85,18 @@ export const tests = [
       // températures notées, coulis jeté → pastille 0 (le nettoyage ne compte plus dans la pastille, v20.383)
       const badge = await page.evaluate(() => hyBadgeCount);
       assert(badge === 0, 'pastille ' + badge);
+      // v20.412 — appui long sur un frigo / un secteur = changer le nom (fonction hy_renommer)
+      await page.evaluate(() => { hy.onglet = 'temp'; renderHygiene(); });
+      const fr = page.locator('[data-hylong="a:a_frigo"] .n');
+      const bb = await fr.boundingBox();
+      await page.mouse.move(bb.x + 10, bb.y + 5); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+      await page.waitForSelector('#hy-ren-nom');
+      await page.fill('#hy-ren-nom', 'Frigo sandwichs');
+      await page.evaluate(async () => { await hyRenommerOk('appareil', 'a_frigo'); });
+      assert(await page.evaluate(() => window.__mockDB.hy_appareils.find((x) => x.id === 'a_frigo').nom) === 'Frigo sandwichs', 'frigo renommé');
+      assert((await page.locator('#main-content').innerText()).includes('Frigo sandwichs'), 'affiché');
+      await page.evaluate(async () => { hy.onglet = 'net'; renderHygiene(); hyRenommer('tache', 't_sols'); document.getElementById('hy-ren-nom').value = 'Sols du labo'; await hyRenommerOk('tache', 't_sols'); });
+      assert(await page.evaluate(() => window.__mockDB.hy_taches.find((x) => x.id === 't_sols').nom) === 'Sols du labo', 'secteur renommé');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     },

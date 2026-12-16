@@ -366,6 +366,16 @@
       c.last += 1;
       return c.last;
     },
+    // v20.412 — renommer un appareil / une tâche d'hygiène (le nom seulement)
+    hy_renommer: function (a) {
+      const t = a.p_quoi === 'appareil' ? 'hy_appareils' : a.p_quoi === 'tache' ? 'hy_taches' : null;
+      if (!t) throw new Error('Type inconnu');
+      const n = String(a.p_nom || '').trim(); if (!n || n.length > 80) throw new Error('Nom vide ou trop long');
+      const r = tableRows(t).find(function (x) { return String(x.id) === String(a.p_id); });
+      if (!r) throw new Error('Pas autorisé pour ce site');
+      r.nom = n; LOG.push({ table: t, action: 'rpc_renommer', id: r.id });
+      return true;
+    },
     pro_page_set_contacts: function (a) {
       const p = proEtabs(a.p_token).find(function (x) { return x.id === a.p_etab; });
       if (!p) return false;

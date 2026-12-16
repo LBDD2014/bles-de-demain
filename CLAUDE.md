@@ -1167,7 +1167,10 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
   Tourier = l'existant (croissants, viennoiserie, flans, cookies, coonies…) + crème pâtissière, tartes fines tomate / courgettes, gâteau basque, tarte rustique ;
   **Veigné** Boulanger = petits pains graines / blancs, viennoise nature / chocolat, pains burgers crus ; Pâtissier = l'existant + flans vanille, crème à chaud,
   crème au beurre, mousses ; **Tours** Boulanger = viennoise nature / chocolat / chocolat cranberries, pain sandwich ; Traiteur = quiche, tartes fines, flan.
-  Sauvegarde `data-backups/2026-12-16-hygiene-produits-metiers-avant.json`. Test : spec 92.
+  Sauvegarde `data-backups/2026-12-16-hygiene-produits-metiers-avant.json`. **Veigné** a aussi 🥪 Traiteur (famille traiteur d'Octopus + pain sandwich ; la quiche reste aux pâtissiers, Phil). Test : spec 92.
+  **v20.412 — renommer par appui long (16/12, `migration-v20.412-hygiene-renommer.sql`)** : appui long (0,55 s) sur un appareil (Températures) ou un secteur
+  (Nettoyage) → fenêtre « Nom de l'appareil / du secteur » ; fonction `hy_renommer(quoi, id, nom)` SECURITY DEFINER qui ne change **que le nom**, et seulement
+  pour le site de la tablette (BackOffice / maître : tous) : les boutiques n'ont toujours pas le droit de modifier les limites ni les fréquences. Test : spec 79.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »

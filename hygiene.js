@@ -253,12 +253,12 @@ function hyQui() { const p = hyPrenom(); if (!p) showToast('Choisis d\'abord ton
 
 function hyVueTemperatures(now) {
   if (!hy.app.length) return '<div class="hy-row"><div class="tx"><b>Aucun appareil réglé pour ce site.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
-  return '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Chaque appareil se note le matin (avant ' + HY_SOIR + 'h) et le soir. Ce que je dois noter maintenant est en orange.' + (hy.app.some(function (a) { return a.sonde_boitier; }) ? ' 📡 = mesuré tout seul par une sonde, rien à noter.' : '') + '</p><div class="hy-grid">'
+  return '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Chaque appareil se note le matin (avant ' + HY_SOIR + 'h) et le soir. Ce que je dois noter maintenant est en orange. Appui long sur un appareil : changer son nom.' + (hy.app.some(function (a) { return a.sonde_boitier; }) ? ' 📡 = mesuré tout seul par une sonde, rien à noter.' : '') + '</p><div class="hy-grid">'
     + hy.app.map(function (a) {
       const e = hyEtatAppareil(a, hy.rel, now), r = e.creneau || null;
       const so = hySondeDe(a, hy.sondes);
       const cls = e.sansReponse || (so && (so.hors || so.muette)) ? 'ko' : e.aNoter ? 'att' : r && r.hors_norme && !so ? 'ko' : 'ok';
-      let s = '<div class="hy-ap ' + cls + '"><div class="n">' + escapeHtml(a.nom) + '</div><div class="l">' + escapeHtml(hyLimites(a)) + '</div>';
+      let s = '<div class="hy-ap ' + cls + '" data-hylong="a:' + escapeHtml(a.id) + '"><div class="n">' + escapeHtml(a.nom) + '</div><div class="l">' + escapeHtml(hyLimites(a)) + '</div>';
       if (so) s += '<div class="t">' + (so.muette ? '📡 —' : hyTemp(so.temp)) + '</div><div class="s" style="font-weight:700;color:' + (so.muette ? 'var(--red)' : so.hors ? 'var(--red)' : 'var(--green)') + '">' + escapeHtml(so.txt) + '</div>';
       else s += '<div class="t">' + (e.aNoter ? 'À noter ce ' + e.cr : r ? hyTemp(r.temp) : '—') + '</div>';
       if (!so) s += '<div class="s">' + (r ? '✍️ ' + escapeHtml(r.par || '') + ' à ' + hyHm(r.pris_le) : e.dernier ? 'Dernier : ' + hyTemp(e.dernier.temp) + ' le ' + hyJM(new Date(e.dernier.pris_le)) + ' à ' + hyHm(e.dernier.pris_le) : 'Jamais noté') + '</div>';
@@ -272,7 +272,7 @@ function hyVueTemperatures(now) {
 function hyVueNettoyage(now) {
   if (!hy.taches.length) return '<div class="hy-row"><div class="tx"><b>Aucune tâche de nettoyage réglée pour ce site.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
   const G = [['jour', 'Chaque jour'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois']];
-  return '<p style="margin:0 0 4px;color:var(--grey-light);font-size:14px">Un appui = fait (prénom et heure). Un deuxième appui annule.</p>' + G.map(function (g) {
+  return '<p style="margin:0 0 4px;color:var(--grey-light);font-size:14px">Un appui = fait (prénom et heure). Un deuxième appui annule. Appui long : changer le nom du secteur.</p>' + G.map(function (g) {
     const L = hy.taches.filter(function (t) { return (t.frequence || 'jour') === g[0]; });
     if (!L.length) return '';
     return '<div class="hy-grp">' + g[1] + '</div>' + L.map(function (t) {
@@ -282,7 +282,7 @@ function hyVueNettoyage(now) {
         : t.frequence === 'semaine' ? (t.jour == null ? 'Dans la semaine' : (e.du ? 'Aujourd\'hui' : 'Le ' + HY_JOURS[+t.jour]))
         : t.frequence === 'mois' ? 'Avant le ' + hyJM(e.ech) : '';
       if (t.consigne && !e.fait) sous = escapeHtml(t.consigne) + (sous ? ' · ' + sous : ''); else sous = escapeHtml(sous);
-      return '<button class="hy-task' + (e.fait ? ' on' : '') + (e.retard ? ' late' : '') + (!e.fait && !e.du ? ' plus' : '') + '" onclick="hyCocher(\'' + escapeHtml(t.id) + '\')"><span class="bx">' + (e.fait ? '✓' : '') + '</span><span class="tx"><b>' + escapeHtml(t.nom) + '</b><span>' + sous + '</span></span></button>';
+      return '<button data-hylong="t:' + escapeHtml(t.id) + '" class="hy-task' + (e.fait ? ' on' : '') + (e.retard ? ' late' : '') + (!e.fait && !e.du ? ' plus' : '') + '" onclick="hyCocher(\'' + escapeHtml(t.id) + '\')"><span class="bx">' + (e.fait ? '✓' : '') + '</span><span class="tx"><b>' + escapeHtml(t.nom) + '</b><span>' + sous + '</span></span></button>';
     }).join('');
   }).join('');
 }
@@ -480,7 +480,25 @@ async function hyGarderDurees(S) {
   if (r.error) { showToast('Durée pas gardée (' + hyErr(r.error) + ')', 'error'); return; }
   Object.assign(p, patch); showToast('Durée gardée pour ' + p.nom, 'success');
 }
-function hyAppuiLong(v) { if (!hy) return; if (v.indexOf('p:') === 0) hyOuvrirProduit(v.slice(2), true); else if (v.indexOf('o:') === 0) hyModifierOuvert(v.slice(2)); }
+function hyAppuiLong(v) { if (!hy) return; if (v.indexOf('p:') === 0) hyOuvrirProduit(v.slice(2), true); else if (v.indexOf('o:') === 0) hyModifierOuvert(v.slice(2)); else if (v.indexOf('a:') === 0) hyRenommer('appareil', v.slice(2)); else if (v.indexOf('t:') === 0) hyRenommer('tache', v.slice(2)); }
+// v20.412 — appui long sur un frigo (Températures) ou un secteur (Nettoyage) = changer son nom (fonction hy_renommer : le nom seulement, son site seulement)
+function hyRenommer(quoi, id) {
+  const L = quoi === 'appareil' ? hy.app : hy.taches, x = L.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
+  hyModal('<div class="modal-title">✏️ ' + (quoi === 'appareil' ? 'Nom de l\'appareil' : 'Nom du secteur') + '</div>'
+    + '<input id="hy-ren-nom" class="hy-in" style="width:100%;font-size:18px" maxlength="80" value="' + escapeHtml(x.nom) + '" onkeydown="if(event.key===\'Enter\')hyRenommerOk(\'' + quoi + '\',\'' + escapeHtml(String(id)) + '\')">'
+    + '<div style="font-size:13px;color:var(--grey-light);margin-top:6px">Seul le nom change ; l\'historique et le registre suivent.</div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="hy-btn" onclick="hyFermer()">Annuler</button><button class="hy-btn p" onclick="hyRenommerOk(\'' + quoi + '\',\'' + escapeHtml(String(id)) + '\')">✓ Enregistrer</button></div>');
+  setTimeout(function () { const i = document.getElementById('hy-ren-nom'); if (i) { i.focus(); i.select(); } }, 50);
+}
+async function hyRenommerOk(quoi, id) {
+  const i = document.getElementById('hy-ren-nom'), nom = i ? i.value.trim() : '';
+  if (!nom) { showToast('Écris un nom', 'error'); return; }
+  const L = quoi === 'appareil' ? hy.app : hy.taches, x = L.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
+  if (nom === x.nom) { hyFermer(); return; }
+  const r = await supa.rpc('hy_renommer', { p_quoi: quoi, p_id: String(id), p_nom: nom });
+  if (r.error) { showToast(/hy_renommer|function/.test(r.error.message || '') ? 'Pas encore possible : la migration v20.412 n\'est pas lancée' : hyErr(r.error), 'error'); return; }
+  x.nom = nom; hyFermer(); showToast('✓ Renommé : ' + nom, 'success'); renderHygiene();
+}
 function hyRenderSel() {
   const S = hySel; if (!S) return;
   const o = hySelLigne();
