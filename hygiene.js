@@ -19,7 +19,8 @@ const HY_ACTIONS = ['Porte mal fermée, refermée', 'Thermostat réglé', 'Dégi
 const HY_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 // v20.404 — ce qu'on a fait au produit (le mot imprimé sur l'étiquette) et les familles
 const HY_ETATS = [['fabrique', 'Fabriqué le', 'Fabriqué'], ['ouvert', 'Ouvert le', 'Ouvert'], ['decongele', 'Décongelé le', 'Décongelé'], ['congele', 'Congelé le', 'Congelé'], ['sous_vide', 'Mis sous vide le', 'Sous vide']];
-const HY_METIERS = [['patissier', '🍰 Pâtissier'], ['tourier', '🥐 Tourier']];
+// v20.411 — 🥖 Boulanger et 🥪 Traiteur (Phil, 16/12 : une liste par défaut par métier et par site, surgélateur + étiquettes)
+const HY_METIERS = [['boulanger', '🥖 Boulanger'], ['tourier', '🥐 Tourier'], ['patissier', '🍰 Pâtissier'], ['traiteur', '🥪 Traiteur']];
 const HY_FAMILLES = [['cremerie', '🥛 Crèmerie et œufs'], ['fromages', '🧀 Fromages'], ['traiteur', '🥪 Traiteur et charcuterie'], ['patisserie', '🍰 Pâtisserie maison'], ['viennoiserie', '🥐 Viennoiserie et congelés'], ['pates', '🥣 Pâtes et préparations'], ['condiments', '🫙 Condiments et épicerie'], ['autre', '📦 Autres']];
 // v20.409 — ❄️ Surgélateur : mise / sortie, heure et durée, température à cœur à la sortie (facultative), alerte au bout de 2 h
 const HY_SURGEL_SITES = ['local', 'veigne', 'tours'];
@@ -641,7 +642,7 @@ function hySurgRecents() {   // les produits les plus souvent mis ici (7 dernier
 }
 function hySurgOuvrir(pid) {
   if (!hyQui()) return;
-  hySg = { pid: null, nom: '', libre: false, quantite: '', le: new Date(), duree: 90, unite: 'j', minutes: 60, q: '', filtre: hySurgRecents().length ? 'recents' : (hyMetier() || '') };
+  hySg = { pid: null, nom: '', libre: false, quantite: '', le: new Date(), duree: 90, unite: 'j', minutes: 60, q: '', filtre: hy.prods.some(function (p) { return hyMetier() && p.metier === hyMetier(); }) ? hyMetier() : hySurgRecents().length ? 'recents' : '' };   // v20.411 — le métier de la tablette d'abord
   if (pid) hySurgChoisir(pid); else hySurgRender();
 }
 function hySurgChoisir(pid) {
@@ -650,7 +651,7 @@ function hySurgChoisir(pid) {
   Object.assign(hySg, { pid: p.id, nom: p.nom, libre: false, duree: c.duree, unite: c.unite, minutes: hySurgDefautMin(p.nom) });
   hySurgRender();
 }
-function hySurgFiltre(f) { if (!hySg) return; hySg.filtre = f; if (f === 'libre') Object.assign(hySg, { pid: null, nom: '', libre: true, duree: 90, unite: 'j' }); hySurgRender(); if (f === 'libre') setTimeout(function () { const i = document.getElementById('hy-sg-nom'); if (i) i.focus(); }, 50); }
+function hySurgFiltre(f) { if (!hySg) return; hySg.filtre = f; hySg.q = ''; if (HY_METIERS.some(function (m) { return m[0] === f; })) { try { localStorage.setItem('lbdd_hy_metier', f); } catch (e) {} } if (f === 'libre') Object.assign(hySg, { pid: null, nom: '', libre: true, duree: 90, unite: 'j' }); hySurgRender(); if (f === 'libre') setTimeout(function () { const i = document.getElementById('hy-sg-nom'); if (i) i.focus(); }, 50); }
 function hySurgChercher(v) {
   if (!hySg) return; hySg.q = v;
   const el = document.getElementById('hy-sg-liste');

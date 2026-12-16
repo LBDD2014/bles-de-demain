@@ -19,6 +19,7 @@ function db() {
     { id: 'p_fond', site: 'veigne', nom: 'Fonds de tarte', jours: 3, famille: 'pates', ordre: 2, actif: true },
     { id: 'p_mousse', site: 'veigne', nom: 'Mousses', jours: 2, famille: 'pates', ordre: 3, actif: true },
     { id: 'p_cac', site: 'veigne', nom: 'Crème à chaud', jours: 2, famille: 'pates', ordre: 4, actif: true },
+    { id: 'p_ppg', site: 'veigne', nom: 'Petits pains graines', jours: 2, famille: 'pates', metier: 'boulanger', ordre: 5, actif: true },
   ];
   d.hy_surgel = [
     { id: 901, site: 'veigne', produit_id: 'p_fond', nom: 'Fonds de tarte', quantite: '2 plaques', entree_le: iso('2026-07-22T09:00:00'), entree_par: 'Zora', sortie_le: null, annule: false },
@@ -61,6 +62,13 @@ export const tests = [
       await page.evaluate(async () => { hySurgSet('minutes', 90); await hySurgMettre(false); });
       assert(await page.evaluate(() => window.__mockDB.hy_surgel.find((x) => x.produit_id === 'p_mousse').duree_min) === 90, 'modifiable');
       await page.evaluate(() => { const x = hy.surg.find((y) => y.produit_id === 'p_mousse'); hy.surg = hy.surg.filter((y) => y !== x); window.__mockDB.hy_surgel = window.__mockDB.hy_surgel.filter((y) => y.produit_id !== 'p_mousse'); });
+      // v20.411 — métier 🥖 Boulanger : seulement ses produits, retenu par la tablette, proposé d'office la fois suivante
+      await page.evaluate(() => { hySurgOuvrir(); hySurgFiltre('boulanger'); });
+      m = await page.locator('#hy-modal').innerText();
+      assert(m.includes('🥖 Boulanger') && m.includes('🍰 Pâtissier') && m.includes('Petits pains graines') && !m.includes('Éclair'), m);
+      await page.evaluate(() => { hyFermer(); hySurgOuvrir(); });
+      assert(await page.evaluate(() => hySg.filtre) === 'boulanger', 'métier retenu');
+      await page.evaluate(() => { hySg = null; hyFermer(); });
       // ✏️ Autre, sans étiquette
       await page.evaluate(async () => { hySurgOuvrir(); hySurgFiltre('libre'); hySurgSet('nom', 'Pâte à choux'); await hySurgMettre(false); });
       assert(await page.evaluate(() => window.__mockDB.hy_surgel.some((x) => x.nom === 'Pâte à choux' && !x.ouvert_id) && window.__printed.length === 1), 'sans étiquette');

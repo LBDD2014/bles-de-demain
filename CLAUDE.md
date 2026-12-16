@@ -1161,6 +1161,13 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
   (wake lock) et pas de rechargement automatique (`hySurgelOccupe` dans `autoRefreshBusy`). Tablette en veille / app fermée = pas de son.
   **Minuteur par entrée** (Phil, 16/12) : **2 h par défaut pour « Crème à chaud » et « Mousses »** (`hySurgDefautMin`, nom contenant mousse / crème (à) chaud),
   **1 h pour le reste**, modifiable à l'entrée (30 min / 1 h / 1 h 30 / 2 h / 3 h) → `hy_surgel.duree_min` (sans valeur = 2 h, lignes d'avant la v20.410). Test : spec 92.
+  **v20.411 — listes par métier (16/12, données + code)** : métiers **🥖 Boulanger / 🥐 Tourier / 🍰 Pâtissier / 🥪 Traiteur** (`HY_METIERS`), un bouton par
+  métier dans ENTRÉE et dans Étiquettes, le choix reste sur la tablette (`lbdd_hy_metier`) et ENTRÉE s'ouvre dessus. Listes de Phil : **Local** Boulanger = viennoise
+  nature / chocolat, pains burger 70 / 90, hot-dog (sortis des touriers) + les 39 pains commandés par les pros du Local sur 60 j (`met_bou_local_<product_id>`) ;
+  Tourier = l'existant (croissants, viennoiserie, flans, cookies, coonies…) + crème pâtissière, tartes fines tomate / courgettes, gâteau basque, tarte rustique ;
+  **Veigné** Boulanger = petits pains graines / blancs, viennoise nature / chocolat, pains burgers crus ; Pâtissier = l'existant + flans vanille, crème à chaud,
+  crème au beurre, mousses ; **Tours** Boulanger = viennoise nature / chocolat / chocolat cranberries, pain sandwich ; Traiteur = quiche, tartes fines, flan.
+  Sauvegarde `data-backups/2026-12-16-hygiene-produits-metiers-avant.json`. Test : spec 92.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »
