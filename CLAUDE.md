@@ -1028,7 +1028,7 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
-## 🗂 Fiche produit unique (v20.406, 16/12/2026, maquette `fiche-produit-mockup.html`, migration `migration-v20.406-fiche-produit-unique.sql` à lancer)
+## 🗂 Fiche produit unique (v20.406, 16/12/2026, maquette `fiche-produit-mockup.html`, migration `migration-v20.406-fiche-produit-unique.sql` **lancée par Phil le 16/12/2026**)
 
 Phil : « quand on crée un produit, va chercher les allergènes de la recette, le prix, où on le vend, où c'est produit et envoyé, le prix de revient,
 la marge, et mets tout à jour en une seule fois » + compatible avec n'importe quelle caisse (Menlog veut 1 000 € pour son API : export fichier).
