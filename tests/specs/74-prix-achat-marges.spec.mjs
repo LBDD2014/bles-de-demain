@@ -63,6 +63,13 @@ export const tests = [
     name: 'Prix d\'achat — par société : « à saisir », eau / levain auto ; un nouveau prix daté prend la suite (historique), écart > 15 % signalé ; coût de la recette',
     fn: async (ctx) => {
       const page = await ouvrir(ctx);
+      // v20.415 — Tours sans prix propre = prix de la société 1 ; un prix de Tours passe avant
+      const sec = await page.evaluate(() => { const mats = [{ id: 'm1', nom: 'Cheddar' }];
+        const P = [{ id: 1, societe: 'societe_1', ingredient_id: 'm1', prix: 10, qte: 1, unite: 'kg', date_effet: '2026-12-01' }];
+        const a = FTC.coutMatieres({ mats, prix: P, societe: 'societe_2' }).kg('m1');
+        const b = FTC.coutMatieres({ mats, prix: P.concat([{ id: 2, societe: 'societe_2', ingredient_id: 'm1', prix: 12, qte: 1, unite: 'kg', date_effet: '2026-11-01' }]), societe: 'societe_2' }).kg('m1');
+        return [a, b]; });
+      assert(sec[0] === 10 && sec[1] === 12, JSON.stringify(sec));
       await page.evaluate(() => { ftSetSite('veigne'); ftTab('pa'); });
       const txt = await page.locator('#paList').innerText();
       // farine 20 € / 25 kg = 0,80 €/kg ; levain = 0,80 / 2 = 0,40 ; eau = 0 ; pommes : à saisir
@@ -75,9 +82,9 @@ export const tests = [
       const rows = await page.evaluate(() => window.__mockDB.ft_prix_achat.filter((r) => r.ingredient_id === 'ing_farine'));
       assert(rows.length === 2 && rows.some((r) => r.prix === 25 && r.date_effet === '2026-12-13' && r.saisi_par === 'backoffice'), JSON.stringify(rows));
       assert((await page.locator('#paList').innerText()).includes('1,00 €/kg'), 'nouveau prix en cours');
-      // Tours (société 2) n'a pas de prix : à saisir
-      const soc2 = await page.evaluate(() => FTC.coutMatieres({ mats, prix: pa, societe: 'societe_2' }).kg('ing_farine'));
-      assert(soc2 === null, 'prix par société');
+      // Tours (société 2) n'a pas de prix : le coût prend celui de la société 1 (v20.415, « mêmes prix qu'à Veigné »)
+      const soc2 = await page.evaluate(() => [FTC.coutMatieres({ mats, prix: pa, societe: 'societe_2' }).kg('ing_farine'), FTC.coutMatieres({ mats, prix: pa, societe: 'societe_1' }).kg('ing_farine')]);
+      assert(soc2[0] != null && Math.abs(soc2[0] - soc2[1]) < 1e-9, 'Tours = prix de la société 1 ' + JSON.stringify(soc2));
       // coût de la recette : farine 1 kg × 1 + eau 0 + levain 0,1 × 0,5 + beurre 0,5 × 8 = 5,05 € pour 2 kg
       await page.evaluate(() => { ftTab('rec'); recOpen('r_pate'); });
       const c = await page.locator('#edCout').innerText();

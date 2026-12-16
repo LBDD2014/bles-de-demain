@@ -189,12 +189,15 @@
      prix tapé ÷ rendement % ; levain sans prix = sa farine ÷ (1 + eau) ; eau = 0 */
   function coutMatieres(d) {
     var mats = d.mats || [], memo = {};
+    // v20.415 — Phil (16/12) : « pour Tours c'est les mêmes prix qu'à Veigné » : une matière sans prix dans la société
+    // (Tours = société 2) prend le prix de la société 1 (Veigné, Local) ; un prix propre à la société passe toujours avant.
+    function cour(id) { return prixCourant(d.prix, d.societe, id) || (d.societe && d.societe !== 'societe_1' ? prixCourant(d.prix, 'societe_1', id) : null); }
     function matOf(id) { return mats.find(function (m) { return m.id === id; }); }
     function kg(id, prof) {
       if (memo[id] !== undefined) return memo[id];
       var m = matOf(id), v = null;
       if (m) {
-        var u = prixUnitaire(prixCourant(d.prix, d.societe, id));
+        var u = prixUnitaire(cour(id));
         if (u && u.parKg != null) v = u.parKg;
         else if (m.farine_levain_id && (prof || 0) < 4) { var f = kg(m.farine_levain_id, (prof || 0) + 1); if (f != null) v = f / (1 + (+m.eau_ratio || 0)); }
         else if (norm(m.categorie) === 'eau' || norm(m.nom) === 'eau') v = 0;
@@ -202,7 +205,7 @@
       }
       memo[id] = v; return v;
     }
-    function piece(id) { var u = prixUnitaire(prixCourant(d.prix, d.societe, id)); return u ? u.parPiece : null; }
+    function piece(id) { var u = prixUnitaire(cour(id)); return u ? u.parPiece : null; }
     return { kg: kg, piece: piece, matOf: matOf };
   }
   /* coût d'une recette (version de la boutique) : d = { recs, lignes, mats, prix, societe, site } →

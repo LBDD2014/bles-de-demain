@@ -1032,7 +1032,8 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   améliorant = Top Fournil, farine de maïs = maïs topping, beurre fondu / noisette = beurre doux. **Pâtes de base = sous-recettes** dans les fiches
   (Pâte de Tradition et pâte fermentée → Tradition, Pâte à viennoise → La Viennoise, Pâte Essentiel/Idéal → Essentiel/Idéal, Empois de maïs).
   **Pains : composition = poids de pâte crue d'une pièce** (bac ÷ 20, burgers ÷ 30 ; Tradition 340 g, ficelle = demi-tradition 170 g, tourte 500 g / 1 kg…),
-  ids `cmp_<product_id>` : 22 pains, 6 à 21 % de coût matière. **v20.408 — seuils de Phil** : coût matière **vert ≤ 25 %, orange ≤ 40 %, rouge au-delà = pas rentable**
+  ids `cmp_<product_id>` : 22 pains, 6 à 21 % de coût matière. **v20.415 — Tours = prix de Veigné** (Phil, 16/12) : dans le calcul du coût (`FTC.coutMatieres`), une matière
+  sans prix dans la société 2 prend le prix en cours de la société 1 ; un prix propre à Tours passe avant. L'écran 💶 Prix d'achat montre toujours « à saisir » par société. **v20.408 — seuils de Phil** : coût matière **vert ≤ 25 %, orange ≤ 40 %, rouge au-delà = pas rentable**
   (`MG_VERT`, `MG_ORANGE`, `mgCoulPct`, filtre « 🔴 Pas rentables » dans 📊 Marges ; `fpCoul` de la fiche produit, prix conseillé visé à 25 %).
   Brioche Feuilletée Garnie séparée en **Framboise** (`vv_bfg`, ancienne fiche, historique gardé) et **Praliné** (`vv_bfg_pra`, LBDD-0361, 4,20 € gardé par Phil : 50 %). En attente : burger rouge (cochenille), encre du burger noir, olives Kalamata / herbes
   (Metro), citrouille, recette du mélange fruité, allergènes du maïs topping, poids de vente des pains au kg.
