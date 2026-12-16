@@ -78,7 +78,7 @@ export const tests = [
       const o = await page.evaluate(() => window.__mockDB.hy_ouverts.find((x) => x.produit_id === 'p_creme'));
       assert(o && o.limite === '2026-07-25' && o.par === 'Zora', JSON.stringify(o));
       const pr = await page.evaluate(() => window.__printed[0] || '');
-      assert(pr.includes('Crème liquide') && pr.includes('25/07/2026') && pr.includes('Entamé'), pr);
+      assert(pr.includes('Crème liquide') && pr.includes('25/07/2026') && pr.includes('Ouvert le 22/07/2026') && pr.includes('SAMEDI'), pr);
       await page.evaluate(async () => { await hyClore(501, 'jete'); });
       const c = await page.evaluate(() => window.__mockDB.hy_ouverts.find((x) => x.id === 501));
       assert(c.clos === 'jete' && c.clos_par === 'Zora', JSON.stringify(c));

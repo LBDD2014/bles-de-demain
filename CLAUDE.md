@@ -1054,6 +1054,18 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     consigne = la liste des choses à faire (« (après usage) » pour ce qu'Octopus mettait après usage). Ids `oct_tours_*`.
   - **v20.383** : la pastille de l'onglet ne compte plus que les **températures à noter / sans réponse + produits à jeter** (le nettoyage
     garde sa pastille dans l'onglet). Règle : un site = une coche par zone et par fréquence, pas une coche par geste.
+  - **v20.404 — étiquettes par famille et par état (16/12/2026, `migration-v20.404-hygiene-familles-etats.sql`)** : Phil : « classe ça par famille »,
+    « sur tous les produits tu as écrit ouvert le, alors que les éclairs et la pâtisserie c'est fabriqué ; d'autres c'est décongelé le, congelé le, mis sous vide le »
+    (comparé à ePackPro / Komia / Traqfood), approche B + « jours et date modifiables avec un appui long ». `hy_produits.famille` (crèmerie, fromages, traiteur,
+    pâtisserie, viennoiserie et congelés, pâtes et préparations, condiments, autres : `HY_FAMILLES`) + `etats` jsonb `[{action, duree, unite j|h}]`
+    (`HY_ETATS` : fabriqué / ouvert / décongelé / congelé / mis sous vide ; vide = « ouvert » + `jours`) ; `hy_ouverts.action` + `limite_at` (durée en heures).
+    Onglet « Étiquettes » rangé par famille ; plusieurs états = boutons au moment d'imprimer ; étiquette « Décongelé le … », « À utiliser jusqu'au JEUDI 23/07 »
+    (jour en toutes lettres, + heure si durée en heures). **Appui long (0,55 s)** sur un produit ou une étiquette en cours (ou ✏️) = date / heure de l'action, durée,
+    date limite modifiables pour CETTE étiquette (`hySel`, `hyRenderSel`, `hySelSet`, `hyModifierOuvert`, `hyEnregistrerModif`). Réglages BackOffice : famille + états
+    par produit (`hyAdminEtat`, `jours` = premier état). Pré-remplissage : 121 produits, chacun garde SA durée, seul le mot change (pâtisserie Veigné = fabriqué,
+    viennoiserie / pains / nougats Veigné à 30-90 j = congelé, « Viennoiseries décongelées » = décongelé, pâtes / crèmes / dorure = fabriqué, traiteur cuit = fabriqué,
+    crèmerie / fromages / charcuterie / condiments = ouvert) ; les états en plus (ex. Éclair décongelé) sont à ajouter par Phil. Sans la migration : étiquette notée
+    sans état ni heure (toast). Test : spec 89 (+ spec 79).
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »

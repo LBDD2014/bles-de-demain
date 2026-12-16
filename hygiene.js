@@ -4,7 +4,8 @@
      · Températures : chaque appareil (frigo, vitrine, congélateur) noté à la main MATIN (avant 14h) et SOIR (à partir de 14h).
        Hors norme = « qu'avez-vous fait ? » (action corrective, obligatoire pour éteindre l'alerte). Sondes : étape 3.
      · Nettoyage : tâches du jour / de la semaine (jour prévu) / du mois, un appui = fait (prénom + heure), un 2e = annulé.
-     · Étiquettes « entamé » : on ouvre un produit → étiquette Brother (ouvert le…, à utiliser jusqu'au…) ; liste des produits
+     · Étiquettes : produit fabriqué / ouvert / décongelé / congelé / mis sous vide → étiquette Brother (« Décongelé le… », à utiliser jusqu'au…),
+       produits rangés par famille, appui long = changer la date ou la durée (v20.404) ; liste des produits
        ouverts jusqu'à « fini » ou « jeté » ; dernier jour / dépassé en couleur.
    BackOffice → 🧼 Hygiène : registre semaine × site (% de ce qui devait être fait), détail d'une journée, hors normes,
    feuille A4 pour un contrôle sanitaire ; réglages (appareils, tâches, produits) + modèle de départ à corriger.
@@ -16,6 +17,9 @@ const HY_SITES = ['local', 'veigne', 'tours', 'saint-avertin'];
 const HY_SOIR = 14;   // à partir de 14h, c'est le relevé du soir
 const HY_ACTIONS = ['Porte mal fermée, refermée', 'Thermostat réglé', 'Dégivrage en cours', 'Produits déplacés dans un autre frigo', 'Produits jetés', 'Réparateur appelé'];
 const HY_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+// v20.404 — ce qu'on a fait au produit (le mot imprimé sur l'étiquette) et les familles
+const HY_ETATS = [['fabrique', 'Fabriqué le', 'Fabriqué'], ['ouvert', 'Ouvert le', 'Ouvert'], ['decongele', 'Décongelé le', 'Décongelé'], ['congele', 'Congelé le', 'Congelé'], ['sous_vide', 'Mis sous vide le', 'Sous vide']];
+const HY_FAMILLES = [['cremerie', '🥛 Crèmerie et œufs'], ['fromages', '🧀 Fromages'], ['traiteur', '🥪 Traiteur et charcuterie'], ['patisserie', '🍰 Pâtisserie maison'], ['viennoiserie', '🥐 Viennoiserie et congelés'], ['pates', '🥣 Pâtes et préparations'], ['condiments', '🫙 Condiments et épicerie'], ['autre', '📦 Autres']];
 let hy = null;           // écran de la boutique
 let hyBadgeCount = 0;    // pastille de l'onglet
 let hyA = null;          // écran du BackOffice
@@ -102,7 +106,11 @@ async function hyTout(q) { const r = await q; if (r.error) throw r.error; return
     + '.hy-c{display:inline-block;min-width:52px;padding:4px 6px;border-radius:8px;font-weight:700;cursor:pointer;border:0;font:inherit;font-weight:700}'
     + '.hy-c.g{background:#E4EFE6;color:var(--green)}.hy-c.o{background:#FFF1D6;color:var(--orange)}.hy-c.r{background:#FBE3E3;color:var(--red)}.hy-c.n{background:#F2EEE6;color:var(--grey-light)}'
     + '.hy-in{font:inherit;font-size:16px;padding:7px 9px;border:1px solid #D8CFBE;border-radius:8px;background:#fff;min-width:0}'
-    + '.hy-scroll{overflow-x:auto}';
+    + '.hy-scroll{overflow-x:auto}'
+    + '[data-hylong]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}'
+    + '.hy-ed{background:#FAF6EE;border-radius:12px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:8px;font-size:15px}'
+    + '.hy-ed label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}'
+    + '.hy-et{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}';
   document.head.appendChild(st);
 })();
 
@@ -150,8 +158,9 @@ function hyEtatTache(t, faits, now) {
   return { fait: fait, ech: ech, du: !fait && ech <= auj, retard: !fait && ech < auj };
 }
 function hyEtatOuvert(o, now) {
+  if (o.limite_at && new Date(o.limite_at) < now) return { cls: 'r', txt: 'dépassé → à jeter', n: -1 };
   const n = Math.round((hyD(o.limite) - hyAdd(now, 0)) / 864e5);
-  return n < 0 ? { cls: 'r', txt: 'dépassé → à jeter', n: n } : n === 0 ? { cls: 'r', txt: 'dernier jour', n: n } : n === 1 ? { cls: 'o', txt: 'jusqu\'à demain', n: n } : { cls: 'g', txt: 'encore ' + n + ' j', n: n };
+  return n < 0 ? { cls: 'r', txt: 'dépassé → à jeter', n: n } : n === 0 ? { cls: 'r', txt: o.limite_at ? 'jusqu\'à ' + hyHm(o.limite_at) : 'dernier jour', n: n } : n === 1 ? { cls: 'o', txt: 'jusqu\'à demain', n: n } : { cls: 'g', txt: 'encore ' + n + ' j', n: n };
 }
 function hyCompte(s, now) {
   const t = s.app.filter(function (a) { const e = hyEtatAppareil(a, s.rel, now); return e.aNoter || e.sansReponse; }).length;
@@ -195,7 +204,7 @@ function renderHygiene() {
   h += '</div>';
   const sansRep = hy.app.map(function (a) { return { a: a, e: hyEtatAppareil(a, hy.rel, now) }; }).filter(function (x) { return x.e.sansReponse; });
   if (sansRep.length) h += '<div class="hy-alerte">⚠️ ' + sansRep.map(function (x) { return escapeHtml(x.a.nom) + ' à ' + hyTemp(x.e.sansReponse.temp); }).join(', ') + ' : dites ce que vous avez fait.</div>';
-  const T = [['temp', 'Températures', c.t], ['net', 'Nettoyage', c.n], ['etq', 'Étiquettes « entamé »', c.e]];
+  const T = [['temp', 'Températures', c.t], ['net', 'Nettoyage', c.n], ['etq', 'Étiquettes', c.e]];
   h += '<div class="hy-tabs">' + T.map(function (x) { return '<button class="hy-tab' + (hy.onglet === x[0] ? ' on' : '') + '" onclick="hy.onglet=\'' + x[0] + '\';renderHygiene()">' + x[1] + '<span class="hy-pill' + (x[2] ? '' : ' ok') + '">' + (x[2] || '✓') + '</span></button>'; }).join('') + '</div>';
   h += hy.onglet === 'net' ? hyVueNettoyage(now) : hy.onglet === 'etq' ? hyVueEtiquettes(now) : hyVueTemperatures(now);
   el.innerHTML = h + '</div>';
@@ -239,18 +248,22 @@ function hyVueNettoyage(now) {
   }).join('');
 }
 function hyVueEtiquettes(now) {
-  const L = hy.ouv.slice().sort(function (a, b) { return String(a.limite).localeCompare(String(b.limite)); });
-  let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">On ouvre un produit : un appui, l\'étiquette sort sur la Brother. Le jour où il faut le jeter, il passe en rouge.</p><div class="hy-cols"><div><div class="hy-grp" style="margin-top:0">J\'ouvre…</div>';
-  h += hy.prods.length ? '<div class="hy-prods">' + hy.prods.map(function (p) { return '<button onclick="hyOuvrirProduit(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>se garde ' + p.jours + ' jour' + (p.jours > 1 ? 's' : '') + '</span></button>'; }).join('') + '</div>'
-    : '<div class="hy-row"><div class="tx"><b>Aucun produit réglé.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
-  h += '</div><div><div class="hy-grp" style="margin-top:0">Ouverts en ce moment (' + L.length + ')</div>';
+  const L = hy.ouv.slice().sort(function (a, b) { return String(a.limite_at || a.limite).localeCompare(String(b.limite_at || b.limite)); });
+  let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Un appui : l\'étiquette sort sur la Brother. <b>Appui long : changer la date ou la durée.</b> Le jour où il faut jeter, il passe en rouge.</p><div class="hy-cols"><div><div class="hy-grp" style="margin-top:0">Nouvelle étiquette</div>';
+  h += hy.prods.length ? hyFamillesDe(hy.prods).map(function (g) {
+    return '<div class="hy-grp">' + escapeHtml(g.nom) + '</div><div class="hy-prods">' + g.prods.map(function (p) {
+      return '<button data-hylong="p:' + escapeHtml(p.id) + '" onclick="hyOuvrirProduit(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>' + escapeHtml(hyEtatsDe(p).map(function (e) { return hyEtatLib(e.action, true) + ' ' + hyDureeTxt(e); }).join(' · ')) + '</span></button>';
+    }).join('') + '</div>';
+  }).join('') : '<div class="hy-row"><div class="tx"><b>Aucun produit réglé.</b><span>À régler en BackOffice → 🧼 Hygiène → Réglages.</span></div></div>';
+  h += '</div><div><div class="hy-grp" style="margin-top:0">En cours (' + L.length + ')</div>';
   h += L.length ? L.map(function (o) {
     const e = hyEtatOuvert(o, now);
-    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(o.nom) + '</b><span>ouvert le ' + hyJM(new Date(o.ouvert_le)) + ' par ' + escapeHtml(o.par || '?') + ' · jusqu\'au ' + hyJM(hyD(o.limite)) + '</span></div><span class="hy-tag ' + e.cls + '">' + e.txt + '</span>'
+    return '<div class="hy-row"><div class="tx" data-hylong="o:' + o.id + '"><b>' + escapeHtml(o.nom) + '</b><span>' + escapeHtml(hyEtatLib(o.action).toLowerCase()) + ' ' + hyJM(new Date(o.ouvert_le)) + ' par ' + escapeHtml(o.par || '?') + ' · jusqu\'au ' + hyLimiteTxt(o) + '</span></div><span class="hy-tag ' + e.cls + '">' + e.txt + '</span>'
+      + '<button class="hy-btn" onclick="hyModifierOuvert(\'' + o.id + '\')" title="Changer la date ou la durée">✏️</button>'
       + '<button class="hy-btn" onclick="hyReimprimer(\'' + o.id + '\')" title="Réimprimer">🖨</button>'
       + '<button class="hy-btn' + (e.n <= 0 ? ' r' : '') + '" onclick="hyClore(\'' + o.id + '\',\'' + (e.n < 0 ? 'jete' : 'fini') + '\')">' + (e.n < 0 ? '🗑 Jeté' : 'Fini') + '</button>'
       + (e.n >= 0 ? '<button class="hy-btn r" onclick="hyClore(\'' + o.id + '\',\'jete\')" title="Jeté">🗑</button>' : '') + '</div>';
-  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien d\'ouvert.</div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien en cours.</div>';
   return h + '</div></div>';
 }
 
@@ -331,33 +344,141 @@ async function hyCocher(tid) {
   hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
 function hyLimite(jours, d) { return hyISO(hyAdd(d || new Date(), +jours || 0)); }
+// ---- v20.404 — états d'un produit (fabriqué / ouvert / décongelé / congelé / sous vide), familles
+function hyEtatLib(a, court) { const e = HY_ETATS.find(function (x) { return x[0] === a; }) || HY_ETATS[1]; return court ? e[2] : e[1]; }
+function hyFamilleDe(p) { return HY_FAMILLES.some(function (f) { return f[0] === p.famille; }) ? p.famille : 'autre'; }
+function hyFamillesDe(prods) {
+  return HY_FAMILLES.map(function (f) { return { id: f[0], nom: f[1], prods: prods.filter(function (p) { return hyFamilleDe(p) === f[0]; }) }; }).filter(function (g) { return g.prods.length; });
+}
+function hyEtatsDe(p) {
+  const L = Array.isArray(p.etats) ? p.etats.filter(function (e) { return e && e.action; }) : [];
+  return L.length ? L.map(function (e) { return { action: e.action, duree: Math.max(0, +e.duree || 0), unite: e.unite === 'h' ? 'h' : 'j' }; }) : [{ action: 'ouvert', duree: Math.max(0, +p.jours || 0), unite: 'j' }];
+}
+function hyDureeTxt(e) { return String(e.duree).replace('.', ',') + (e.unite === 'h' ? ' h' : ' j'); }
+function hyCalcLimite(le, duree, unite) {
+  const d = new Date(le);
+  if (unite === 'h') { const x = new Date(d.getTime() + (+duree || 0) * 3.6e6); return { limite: hyISO(x), limite_at: x.toISOString() }; }
+  return { limite: hyISO(hyAdd(d, Math.round(+duree || 0))), limite_at: null };
+}
+function hyLimiteTxt(o, an) { const d = o.limite_at ? new Date(o.limite_at) : hyD(o.limite); return hyJM(d) + (an ? '/' + d.getFullYear() : '') + (o.limite_at ? ' à ' + hyHm(o.limite_at) : ''); }
 function hyEtiquetteHtml(o) {
-  const ouv = new Date(o.ouvert_le);
-  return '<div class="lb"><div class="lb-site">Entamé · ' + escapeHtml(hySiteNom(o.site)) + '</div><div class="lb-cut"></div>'
+  const le = new Date(o.ouvert_le), lim = o.limite_at ? new Date(o.limite_at) : hyD(o.limite);
+  return '<div class="lb"><div class="lb-site">' + escapeHtml(hyEtatLib(o.action, true)) + ' · ' + escapeHtml(hySiteNom(o.site)) + '</div><div class="lb-cut"></div>'
     + '<div class="lb-client">' + escapeHtml(o.nom) + '</div>'
-    + '<div class="lb-tel">Ouvert le ' + hyJM(ouv) + '/' + ouv.getFullYear() + ' à ' + hyHm(o.ouvert_le) + '</div>'
-    + '<div class="lb-big">À utiliser jusqu\'au ' + hyJM(hyD(o.limite)) + '/' + hyD(o.limite).getFullYear() + '</div>'
+    + '<div class="lb-tel">' + escapeHtml(hyEtatLib(o.action)) + ' ' + hyJM(le) + '/' + le.getFullYear() + ' à ' + hyHm(o.ouvert_le) + '</div>'
+    + '<div class="lb-big">À utiliser jusqu\'au ' + HY_JOURS[hyDow(lim)].toUpperCase() + ' ' + hyLimiteTxt(o, true) + '</div>'
     + '<div class="lb-foot">Par ' + escapeHtml(o.par || '') + '</div></div>';
 }
-function hyOuvrirProduit(pid) {
-  const par = hyQui(); if (!par) return;
+// Fenêtre d'une étiquette : hySel = { mode: 'nouveau' | 'modif', pid, id, nom, etats, action, duree, unite, le (Date), limite, limite_at, edit }
+let hySel = null;
+function hySelCalc() { Object.assign(hySel, hyCalcLimite(hySel.le, hySel.duree, hySel.unite)); }
+function hySelNouveau(p, edit) {
+  const E = hyEtatsDe(p), e0 = E[0];
+  hySel = { mode: 'nouveau', pid: p.id, nom: p.nom, etats: E, action: e0.action, duree: e0.duree, unite: e0.unite, le: new Date(), edit: !!edit };
+  hySelCalc();
+}
+function hySelLigne() {
+  return { site: hy.site, produit_id: hySel.pid || null, nom: hySel.nom, action: hySel.action, jours: hySel.unite === 'h' ? Math.ceil(hySel.duree / 24) : Math.round(hySel.duree),
+    ouvert_le: hySel.le.toISOString(), limite: hySel.limite, limite_at: hySel.limite_at, par: hyPrenom() };
+}
+function hyOuvrirProduit(pid, edit) {
+  if (!hyQui()) return;
   const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p) return;
-  const o = { site: hy.site, produit_id: p.id, nom: p.nom, jours: p.jours, ouvert_le: new Date().toISOString(), limite: hyLimite(p.jours), par: par };
-  hyModal('<div class="modal-title">' + escapeHtml(p.nom) + '</div><div style="font-size:14px;color:var(--grey-light)">Se garde ' + p.jours + ' jour' + (p.jours > 1 ? 's' : '') + ' après ouverture. Étiquette Brother 62 mm :</div>'
-    + '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(o) + '</div>'
-    + '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hyFermer()">Annuler</button><button class="hy-btn" onclick="hyEnregistrerOuvert(\'' + escapeHtml(p.id) + '\',false)">Noter sans imprimer</button><button class="hy-btn p" onclick="hyEnregistrerOuvert(\'' + escapeHtml(p.id) + '\',true)">🖨 Imprimer</button></div>');
+  hySelNouveau(p, edit); hyRenderSel();
+}
+function hyModifierOuvert(id) {
+  if (!hyQui()) return;
+  const o = hy.ouv.find(function (x) { return String(x.id) === String(id); }); if (!o) return;
+  const p = hy.prods.find(function (x) { return x.id === o.produit_id; });
+  const le = new Date(o.ouvert_le), h = !!o.limite_at;
+  const duree = h ? Math.round((new Date(o.limite_at) - le) / 3.6e6) : Math.round((hyD(o.limite) - hyAdd(le, 0)) / 864e5);
+  hySel = { mode: 'modif', id: o.id, pid: o.produit_id, nom: o.nom, etats: p ? hyEtatsDe(p) : [], action: o.action || 'ouvert', duree: Math.max(0, duree), unite: h ? 'h' : 'j', le: le, limite: o.limite, limite_at: o.limite_at || null, edit: true };
+  hyRenderSel();
+}
+function hyAppuiLong(v) { if (!hy) return; if (v.indexOf('p:') === 0) hyOuvrirProduit(v.slice(2), true); else if (v.indexOf('o:') === 0) hyModifierOuvert(v.slice(2)); }
+function hyRenderSel() {
+  const S = hySel; if (!S) return;
+  const o = hySelLigne();
+  let h = '<div class="modal-title">' + escapeHtml(S.nom) + (S.mode === 'modif' ? ' · modifier' : '') + '</div>';
+  if (S.etats.length > 1) h += '<div class="hy-et">' + S.etats.map(function (e, i) { return '<button class="hy-chip' + (e.action === S.action ? ' on' : '') + '" onclick="hySelEtat(' + i + ')">' + escapeHtml(hyEtatLib(e.action, true)) + ' · ' + hyDureeTxt(e) + '</button>'; }).join('') + '</div>';
+  if (S.edit) {
+    h += '<div class="hy-ed">'
+      + '<label>' + escapeHtml(hyEtatLib(S.action)) + ' <input class="hy-in" type="date" value="' + hyISO(S.le) + '" onchange="hySelSet(\'jour\',this.value)"> à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySelSet(\'heure\',this.value)"></label>'
+      + '<label>Se garde <input class="hy-in" style="width:80px" inputmode="decimal" value="' + String(S.duree).replace('.', ',') + '" onchange="hySelSet(\'duree\',this.value)"> <select class="hy-in" onchange="hySelSet(\'unite\',this.value)"><option value="j"' + (S.unite === 'j' ? ' selected' : '') + '>jour(s)</option><option value="h"' + (S.unite === 'h' ? ' selected' : '') + '>heure(s)</option></select></label>'
+      + '<label>À utiliser jusqu\'au <input class="hy-in" type="date" value="' + S.limite + '" onchange="hySelSet(\'limite\',this.value)">' + (S.limite_at ? ' à ' + hyHm(S.limite_at) : '') + '</label>'
+      + '<div style="font-size:13px;color:var(--grey-light)">Ne change que cette étiquette. La durée habituelle du produit se règle en BackOffice → 🧼 Hygiène → Réglages.</div></div>';
+  } else {
+    h += '<div style="font-size:14px;color:var(--grey-light)">' + escapeHtml(hyEtatLib(S.action)) + ' maintenant, se garde ' + hyDureeTxt(S) + '. <button class="hy-btn" style="min-height:34px;padding:2px 10px" onclick="hySel.edit=true;hyRenderSel()">✏️ Changer la date ou la durée</button></div>';
+  }
+  h += '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(o) + '</div>';
+  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hySel=null;hyFermer()">Annuler</button>'
+    + (S.mode === 'modif'
+      ? '<button class="hy-btn" onclick="hyEnregistrerModif(false)">Enregistrer</button><button class="hy-btn p" onclick="hyEnregistrerModif(true)">🖨 Enregistrer et réimprimer</button>'
+      : '<button class="hy-btn" onclick="hyEnregistrerOuvert(\'' + escapeHtml(S.pid) + '\',false)">Noter sans imprimer</button><button class="hy-btn p" onclick="hyEnregistrerOuvert(\'' + escapeHtml(S.pid) + '\',true)">🖨 Imprimer</button>')
+    + '</div>';
+  hyModal(h);
+}
+function hySelEtat(i) { const e = hySel.etats[i]; if (!e) return; hySel.action = e.action; hySel.duree = e.duree; hySel.unite = e.unite; hySelCalc(); hyRenderSel(); }
+function hySelSet(k, v) {
+  const S = hySel; if (!S) return;
+  if (k === 'jour' && v) { const d = hyD(v); d.setHours(S.le.getHours(), S.le.getMinutes()); S.le = d; }
+  else if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(S.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); S.le = d; }
+  else if (k === 'duree') { S.duree = Math.max(0, parseFloat(String(v).replace(',', '.')) || 0); }
+  else if (k === 'unite') { S.unite = v === 'h' ? 'h' : 'j'; }
+  else if (k === 'limite' && v) { S.unite = 'j'; S.duree = Math.max(0, Math.round((hyD(v) - hyAdd(S.le, 0)) / 864e5)); }
+  hySelCalc(); hyRenderSel();
+}
+// v20.404 — sans la migration, les colonnes action / limite_at n'existent pas : on enregistre sans
+let hyMigr404 = true;
+function hyColonneManque(e) { return /action|limite_at|column|colonne|schema cache|PGRST204/i.test(String((e && (e.message || '')) + ' ' + (e && e.code || ''))); }
+async function hyEcrireOuvert(row, id) {
+  const q = function (r) { return id == null ? supa.from('hy_ouverts').insert(r).select().single() : supa.from('hy_ouverts').update(r).eq('id', id).select().single(); };
+  let r = await q(row);
+  if (r.error && hyColonneManque(r.error)) {
+    const r2 = Object.assign({}, row); delete r2.action; delete r2.limite_at;
+    r = await q(r2);
+    if (!r.error) { if (hyMigr404) showToast('Étiquette notée. La migration v20.404 n\'est pas encore lancée : l\'état et l\'heure limite ne sont pas gardés.', 'error'); hyMigr404 = false; r.data = Object.assign({}, r.data || r2, { action: row.action, limite_at: row.limite_at }); }
+  }
+  return r;
 }
 async function hyEnregistrerOuvert(pid, imprimer) {
   const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p) return;
-  const par = hyQui(); if (!par) return;
-  const o = { site: hy.site, produit_id: p.id, nom: p.nom, jours: p.jours, ouvert_le: new Date().toISOString(), limite: hyLimite(p.jours), par: par };
-  const r = await supa.from('hy_ouverts').insert(o).select().single();
+  if (!hyQui()) return;
+  if (!hySel || hySel.mode !== 'nouveau' || hySel.pid !== pid) hySelNouveau(p);
+  const r = await hyEcrireOuvert(hySelLigne());
   if (r.error) { showToast(hyErr(r.error), 'error'); return; }
-  hy.ouv.push(r.data); hyFermer();
+  hy.ouv.push(r.data); hySel = null; hyFermer();
   if (imprimer) printLabels(hyEtiquetteHtml(r.data));
   hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
+async function hyEnregistrerModif(imprimer) {
+  const S = hySel; if (!S || S.mode !== 'modif') return;
+  if (!hyQui()) return;
+  const L = hySelLigne(), patch = { action: L.action, jours: L.jours, ouvert_le: L.ouvert_le, limite: L.limite, limite_at: L.limite_at };
+  const r = await hyEcrireOuvert(patch, S.id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  const o = hy.ouv.find(function (x) { return String(x.id) === String(S.id); }); if (o) Object.assign(o, patch);
+  hySel = null; hyFermer();
+  if (imprimer && o) printLabels(hyEtiquetteHtml(o));
+  showToast('Étiquette modifiée', 'success');
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
 function hyReimprimer(id) { const o = hy.ouv.find(function (x) { return String(x.id) === String(id); }); if (o) printLabels(hyEtiquetteHtml(o)); }
+// Appui long (0,55 s) sur un produit ou une étiquette en cours = changer la date ou la durée
+(function () {
+  let t = null, x0 = 0, y0 = 0, tire = false;
+  function stop() { clearTimeout(t); t = null; }
+  document.addEventListener('pointerdown', function (e) {
+    const b = e.target.closest && e.target.closest('[data-hylong]'); tire = false;
+    if (!b) return;
+    x0 = e.clientX; y0 = e.clientY;
+    t = setTimeout(function () { t = null; tire = true; hyAppuiLong(b.getAttribute('data-hylong')); }, 550);
+  });
+  document.addEventListener('pointermove', function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) stop(); });
+  ['pointerup', 'pointercancel', 'scroll'].forEach(function (ev) { document.addEventListener(ev, stop, true); });
+  document.addEventListener('click', function (e) { if (tire && e.target.closest && e.target.closest('[data-hylong]')) { e.preventDefault(); e.stopPropagation(); } tire = false; }, true);
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('[data-hylong]')) e.preventDefault(); });
+})();
 async function hyClore(id, how) {
   const par = hyQui(); if (!par) return;
   const patch = { clos: how, clos_le: new Date().toISOString(), clos_par: par };
@@ -445,7 +566,7 @@ function hyBilanJour(D, site, d) {
     out.lignes.push({ k: 'rec', nom: hyFourNom(D, b) + (b.numero ? ' · bon n° ' + b.numero : ''), ok: true, hors: !!b.recep_hors, txt: hyRecepTxt(D, b) });
   });
   D.ouv.filter(function (o) { return o.site === site && hyISO(new Date(o.ouvert_le)) === iso; }).forEach(function (o) {
-    out.lignes.push({ k: 'etq', nom: o.nom, ok: true, txt: 'ouvert ' + hyHm(o.ouvert_le) + ' par ' + (o.par || '') + ', jusqu\'au ' + hyJM(hyD(o.limite)) + (o.clos ? ' · ' + (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : '') });
+    out.lignes.push({ k: 'etq', nom: o.nom, ok: true, txt: hyEtatLib(o.action, true).toLowerCase() + ' ' + hyHm(o.ouvert_le) + ' par ' + (o.par || '') + ', jusqu\'au ' + hyLimiteTxt(o) + (o.clos ? ' · ' + (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : '') });
   });
   return out;
 }
@@ -498,7 +619,7 @@ function hyAdminRegistre() {
     return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(b.site)) + ' · ' + escapeHtml(hyFourNom(D, b)) + ', ' + hyJour(new Date(b.saisi_le)) + '</b><span>' + escapeHtml(hyRecepTxt(D, b)) + (lots.length ? '<br>' + escapeHtml(lots.join(' · ')) : '') + '</span></div><span class="hy-tag ' + (b.recep_hors ? 'r' : 'g') + '">' + (b.recep_hors ? 'hors norme' : 'conforme') + '</span></div>';
   }).join('') : '<div style="color:var(--grey-light)">Aucune cette semaine. Le contrôle se fait dans 📸 Bon, pour les fournisseurs réglés dans Réglages.</div>';
   const jetes = D.ouv.filter(function (o) { return o.clos === 'jete' && o.clos_le && new Date(o.clos_le) >= lun && new Date(o.clos_le) < hyAdd(lun, 7); });
-  if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>ouvert le ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');
+  if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>' + escapeHtml(hyEtatLib(o.action).toLowerCase()) + ' ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');
   return h;
 }
 async function hyAdminSemaine(n) { hyA.semaine = hyISO(hyAdd(hyD(hyA.semaine), n)); hyA.jour = null; hyA.data = null; renderHygieneAdmin(); await openHygieneAdmin(); }
@@ -544,8 +665,8 @@ function hyAdminRegistreHtml() {
     }
     const ou = D.ouv.filter(function (o) { return o.site === s && new Date(o.ouvert_le) >= lun && new Date(o.ouvert_le) < hyAdd(lun, 7); });
     if (ou.length) {
-      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Produits entamés</h2><table><thead><tr><th>Produit</th><th>Ouvert</th><th>Par</th><th>Jusqu\'au</th><th>Fin</th></tr></thead><tbody>'
-        + ou.map(function (o) { return '<tr><td>' + escapeHtml(o.nom) + '</td><td>' + hyJM(new Date(o.ouvert_le)) + ' ' + hyHm(o.ouvert_le) + '</td><td>' + escapeHtml(o.par || '') + '</td><td>' + hyJM(hyD(o.limite)) + '</td><td>' + (o.clos ? (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : 'en cours') + '</td></tr>'; }).join('') + '</tbody></table>';
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Étiquettes (fabriqué, ouvert, décongelé…)</h2><table><thead><tr><th>Produit</th><th>État, le</th><th>Par</th><th>Jusqu\'au</th><th>Fin</th></tr></thead><tbody>'
+        + ou.map(function (o) { return '<tr><td>' + escapeHtml(o.nom) + '</td><td>' + escapeHtml(hyEtatLib(o.action, true)) + ' ' + hyJM(new Date(o.ouvert_le)) + ' ' + hyHm(o.ouvert_le) + '</td><td>' + escapeHtml(o.par || '') + '</td><td>' + hyLimiteTxt(o) + '</td><td>' + (o.clos ? (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : 'en cours') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     h += '</div>';
   });
@@ -583,13 +704,22 @@ function hyAdminReglages() {
   }).join('');
   h += '<button class="hy-btn" onclick="hyAdminAjouterTache()">+ Tâche</button>';
   // produits
-  h += '<div class="hy-grp">🏷 Produits « entamé » (vus à ' + escapeHtml(hySiteNom(s)) + ')</div>';
-  h += prods.map(function (p) {
-    const id = escapeHtml(p.id);
-    return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(p.nom) + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{nom:this.value.trim()})">'
-      + '<label style="font-size:13px;color:var(--grey-light)">se garde <input class="hy-in" style="width:60px" inputmode="numeric" value="' + p.jours + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{jours:Math.max(0,parseInt(this.value,10)||0)})"> jour(s)</label>'
-      + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{site:this.value||null})"><option value="">tous les sites</option><option value="' + s + '"' + (p.site === s ? ' selected' : '') + '>' + escapeHtml(hySiteNom(s)) + ' seulement</option></select>'
-      + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_produits\',\'' + id + '\')">Retirer</button></div>';
+  h += '<div class="hy-grp">🏷 Étiquettes (vues à ' + escapeHtml(hySiteNom(s)) + ')</div>';
+  h += '<p style="margin:0 0 8px;color:var(--grey-light);font-size:14px">Chaque produit a une famille et un ou plusieurs états (fabriqué, ouvert, décongelé, congelé, sous vide), chacun avec sa durée en jours ou en heures. Plusieurs états = l\'équipe choisit au moment d\'imprimer.</p>';
+  h += hyFamillesDe(prods).map(function (g) {
+    return '<div style="font-weight:700;margin:12px 0 4px">' + escapeHtml(g.nom) + '</div>' + g.prods.map(function (p) {
+      const id = escapeHtml(p.id), E = hyEtatsDe(p);
+      return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(p.nom) + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{nom:this.value.trim()})">'
+        + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{famille:this.value})">' + HY_FAMILLES.map(function (f) { return '<option value="' + f[0] + '"' + (hyFamilleDe(p) === f[0] ? ' selected' : '') + '>' + escapeHtml(f[1]) + '</option>'; }).join('') + '</select>'
+        + '<div style="display:flex;flex-direction:column;gap:4px;flex:3;min-width:260px">' + E.map(function (e, k) {
+          return '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><select class="hy-in" onchange="hyAdminEtat(\'' + id + '\',' + k + ',\'action\',this.value)">' + HY_ETATS.map(function (x) { return '<option value="' + x[0] + '"' + (e.action === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'
+            + '<label style="font-size:13px;color:var(--grey-light)">+ <input class="hy-in" style="width:64px" inputmode="decimal" value="' + String(e.duree).replace('.', ',') + '" onchange="hyAdminEtat(\'' + id + '\',' + k + ',\'duree\',this.value)"></label>'
+            + '<select class="hy-in" onchange="hyAdminEtat(\'' + id + '\',' + k + ',\'unite\',this.value)"><option value="j"' + (e.unite === 'j' ? ' selected' : '') + '>jour(s)</option><option value="h"' + (e.unite === 'h' ? ' selected' : '') + '>heure(s)</option></select>'
+            + (E.length > 1 ? '<button class="hy-btn r" style="min-height:34px;padding:2px 10px" title="Retirer cet état" onclick="hyAdminEtat(\'' + id + '\',' + k + ',\'retirer\')">✕</button>' : '') + '</div>';
+        }).join('') + '<button class="hy-btn" style="min-height:34px;padding:2px 10px;align-self:flex-start" onclick="hyAdminEtat(\'' + id + '\',-1,\'ajouter\')">+ état</button></div>'
+        + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{site:this.value||null})"><option value="">tous les sites</option><option value="' + s + '"' + (p.site === s ? ' selected' : '') + '>' + escapeHtml(hySiteNom(s)) + ' seulement</option></select>'
+        + '<button class="hy-btn r" onclick="hyAdminRetirer(\'hy_produits\',\'' + id + '\')">Retirer</button></div>';
+    }).join('');
   }).join('');
   h += '<button class="hy-btn" onclick="hyAdminAjouterProduit()">+ Produit</button>';
   h += hyAdminSondesHtml(D, s, apps);
@@ -703,6 +833,16 @@ async function hyAdminAjouterAppareil(nom, min, max) {
 async function hyAdminAjouterTache() {
   if (await hyAdminInserer('hy_taches', [{ id: hyId('hyt'), site: hyA.site, nom: 'Nouvelle tâche', frequence: 'jour', ordre: hyOrdre(hyA.data.taches), actif: true }])) renderHygieneAdmin();
 }
+// v20.404 — un état d'un produit changé dans les réglages (jours = durée du premier état, pour les anciens écrans)
+async function hyAdminEtat(id, k, champ, v) {
+  const p = hyA.data.prods.find(function (x) { return x.id === id; }); if (!p) return;
+  const E = hyEtatsDe(p);
+  if (champ === 'ajouter') { const used = E.map(function (e) { return e.action; }); const a = (HY_ETATS.find(function (x) { return used.indexOf(x[0]) === -1; }) || HY_ETATS[1])[0]; E.push({ action: a, duree: a === 'congele' ? 90 : 1, unite: 'j' }); }
+  else if (champ === 'retirer') { if (E.length > 1) E.splice(k, 1); }
+  else if (E[k]) { E[k][champ] = champ === 'duree' ? Math.max(0, parseFloat(String(v).replace(',', '.')) || 0) : v; }
+  const e0 = E[0];
+  await hyAdminMaj('hy_produits', id, { etats: E, jours: e0.unite === 'h' ? Math.ceil(e0.duree / 24) : Math.round(e0.duree) });
+}
 async function hyAdminAjouterProduit() {
   if (await hyAdminInserer('hy_produits', [{ id: hyId('hyp'), site: null, nom: 'Nouveau produit', jours: 3, ordre: hyOrdre(hyA.data.prods), actif: true }])) renderHygieneAdmin();
 }
@@ -712,7 +852,7 @@ const HY_MODELE = {
   taches: [['Plans de travail et tables', 'Après chaque production', 'jour'], ['Matériel : trancheuse, batteur, couteaux', 'Le soir', 'jour'], ['Vitrines', 'Avant l\'ouverture', 'jour'],
     ['Sols', 'Le soir', 'jour'], ['Poubelles vidées et lavées', 'Le soir', 'jour'], ['Chambre froide et frigos : étagères, joints', '', 'semaine', 0],
     ['Fours, chariots et grilles', '', 'semaine', 4], ['Hotte, filtres, murs et plafonds', '', 'mois']],
-  prods: [['Crème liquide', 3], ['Lait', 3], ['Coulis de fruits', 3], ['Crème pâtissière maison', 2], ['Œufs liquides', 2], ['Mascarpone', 3], ['Jambon entamé', 3], ['Fromage râpé', 5]],
+  prods: [['Crème liquide', 3, 'cremerie', 'ouvert'], ['Lait', 3, 'cremerie', 'ouvert'], ['Coulis de fruits', 3, 'pates', 'fabrique'], ['Crème pâtissière maison', 2, 'pates', 'fabrique'], ['Œufs liquides', 2, 'cremerie', 'ouvert'], ['Mascarpone', 3, 'cremerie', 'ouvert'], ['Jambon entamé', 3, 'traiteur', 'ouvert'], ['Fromage râpé', 5, 'fromages', 'ouvert']],
 };
 async function hyAdminModele() {
   const s = hyA.site, o = hyOrdre(hyA.data.app), ot = hyOrdre(hyA.data.taches);
@@ -720,7 +860,7 @@ async function hyAdminModele() {
   const ok2 = ok1 && await hyAdminInserer('hy_taches', HY_MODELE.taches.map(function (t, i) { return { id: hyId('hyt') + i, site: s, nom: t[0], consigne: t[1] || null, frequence: t[2], jour: t[3] == null ? null : t[3], ordre: ot + i, actif: true }; }));
   if (ok2 && !hyA.data.prods.some(function (p) { return p.actif !== false && !p.site; })) {
     const op = hyOrdre(hyA.data.prods);
-    await hyAdminInserer('hy_produits', HY_MODELE.prods.map(function (p, i) { return { id: hyId('hyp') + i, site: null, nom: p[0], jours: p[1], ordre: op + i, actif: true }; }));
+    await hyAdminInserer('hy_produits', HY_MODELE.prods.map(function (p, i) { return { id: hyId('hyp') + i, site: null, nom: p[0], jours: p[1], famille: p[2], etats: [{ action: p[3], duree: p[1], unite: 'j' }], ordre: op + i, actif: true }; }));
   }
   if (ok2) showToast('Modèle chargé pour ' + hySiteNom(s) + ' : à corriger', 'success');
   renderHygieneAdmin();
