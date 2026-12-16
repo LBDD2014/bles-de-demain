@@ -10,7 +10,7 @@ const FP_CATS = [['pains','Pains'],['viennoiserie','Viennoiserie'],['brioches_sp
   ['boissons','Boissons'],['revente','Épicerie / revente'],['bases_patisserie','Bases pâtisserie'],['ingredients','Ingrédients']];
 const FP_CAT_ACHETE = ['boissons', 'revente'];
 // v20.406 — qui voit les prix : BackOffice / maître / community manager ; les boulangers et pâtissiers (recettes, chefs) jamais
-const FP_SANS_PRIX = ['recettes', 'veigne_pat_chef', 'local_tour_chef'];
+const FP_SANS_PRIX = ['recettes', 'veigne-pat-chef', 'local-tour-chef']; // noms de compte = boutique_id, « _ » → « - »
 function ftPrix() { return FP_SANS_PRIX.indexOf(compte) === -1; }
 const FP_SITES = [['veigne','Veigné'],['tours','Tours'],['saint-avertin','St-Avertin']];
 const FP_FAIT = [['on_site','Sur place'],['local','Le Local'],['veigne','Veigné']];

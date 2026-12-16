@@ -1057,6 +1057,31 @@ l'ancien formulaire reste en « Formulaire rapide ») et Fiches → 🥐 Produit
   + chefs pâtissier / tourier = Matières, Recettes, Produits **sans aucun prix** (`ftPrix()`, classe `sans-prix`), pas de produit acheté. Codes réglés dans
   BackOffice → Codes et accès, **uniques** (`CODES_FICHES`), lisibles seulement depuis le BackOffice. Tests : spec 90 (+ 72, 83 adaptées).
 
+## ⚖️ Comparatif des prix + 🛒 Commande fournisseurs (v20.407, 16/12/2026, maquettes `comparatif-prix-mockup.html` et `commande-fournisseurs-mockup.html`, migration `migration-v20.407-comparatif-commandes.sql` à lancer)
+
+Phil : « comparatif de prix entre mes fournisseurs avec code couleur, hausse / baisse, prix bloqués » (choix : tableau + courbes) puis « une liste de
+pointage : en face du produit, en vert le fournisseur chez qui commander » + « donner accès au responsable au niveau des tarifs » (choix B : liste
+habituelle par site). Code : **`achats.js`** (chargé par `fiches.html`), onglets **⚖️ Comparatif** et **🛒 Commande**.
+- **Comparatif** (par société) : une ligne par matière, une colonne par fournisseur (dernier prix de ce fournisseur, `ft_prix_achat.fournisseur`,
+  ramené au kg / L / pièce par `FTC.prixUnitaire`) ; **vert = le moins cher, rouge = le plus cher**, ▲ / ▼ = par rapport au prix d'avant **du même
+  fournisseur**, « meilleur prix sur 12 mois », **🔒 prix bloqué** = `ft_prix_achat.bloque_jusquau` (noté au 🔒 du détail, BackOffice ; orange à moins
+  d'un mois). Cartes « à regarder », indice du panier (pondéré par les listes habituelles), fiche par fournisseur, filtres, **courbe en marches** sur
+  6 / 12 mois / 2 ans (un prix vaut jusqu'au suivant, prix garanti en pointillés « à venir »), « Ce qu'il faut retenir ». Économie = (prix du dernier
+  fournisseur − moins cher) × liste habituelle des sites × 4,33. Couleurs fournisseurs fixes (bleu, or, violet, sarcelle ; vert / rouge réservés).
+- **Commande** (par site) : `ach_listes` = liste habituelle (site × matière, quantité en kg / L / pièces, fournisseur d'habitude si ce n'est pas le
+  moins cher) ; à l'ouverture, quantités converties **en colis du fournisseur** (contenu = la quantité du prix), le moins cher proposé en vert ; choisir
+  un autre = ligne orange « +X € · Pourquoi ? » (raison obligatoire pour « ✓ Commandé ») ; récap par fournisseur : total HT, **franco**
+  (`ach_fournisseurs.franco`, « il manque X € »), livraison, façon de commander (`canal` : 📧 mail pré-rempli, 💬 WhatsApp, 📋 copier) ; **✓ Commandé**
+  = `ach_commandes` (lignes, total, raison, prénom gardé sur l'appareil) et la ligne sort du brouillon ; brouillon par tablette (`lbdd_cde_<site>`) ;
+  « 💾 Ces quantités deviennent l'habitude », « + Ajouter une matière », ⚙️ Fournisseurs (BackOffice : franco, canal, livraison, mail, téléphone).
+- **Responsable achats** : codes `achats_local` / `achats_veigne` / `achats_tours` / `achats_saint-avertin` (BackOffice → Codes et accès, uniques,
+  lisibles seulement depuis le BackOffice) → fiches.html avec **Comparatif + Commande de son site seulement**, prix d'achat visibles, **jamais les marges,
+  ni les prix entre sociétés, ni la saisie des prix**. Comptes `achats-<site>@lbdd.app` (règles `'achats-' || site`).
+- **Correction** : les comptes des chefs s'appellent `veigne-pat-chef` / `local-tour-chef` (le « _ » devient « - ») : la v20.406 les cherchait avec « _ »,
+  ils ne pouvaient pas entrer dans les fiches ni écrire (règles `ft_ecriture` corrigées par la migration v20.407).
+- Sans la migration : Comparatif sans 🔒, Commande affiche « SQL pas lancé ». Peu de prix en base au 16/12 (6 prix, 1 fournisseur) : le comparatif se
+  remplit avec les factures (🧾, 📧) et l'import Excel des prix (💶). Test : spec 91.
+
 ## 🧼 Hygiène (HACCP) — remplace Octopus (v20.382, 13/12/2026, maquette `hygiene-mockup.html`, migration `migration-v20.382-hygiene.sql`)
 
 Comparatif Otami / Kooklin / ChefsTouch (13/12) : le vrai manque de l'app = l'hygiène. Phil : « Remplacer Octopus » (logiciel HACCP

@@ -3113,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.406';
+const APP_VERSION  = 'v20.407';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -15182,7 +15182,10 @@ function renderAccessCodes() {
     ['backoffice', '🔒 BackOffice'],   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
     ['allergenes', '🥜 Page Allergènes (Élodie)'],   // v20.393 — n'ouvre que allergenes.html
     ['communication', '📣 Fiches produits · community manager (avec les prix)'],   // v20.406 — n'ouvre que fiches.html
-    ['recettes', '👩‍🍳 Recettes · boulangers et pâtissiers (sans les prix)']        // v20.406 — n'ouvre que fiches.html
+    ['recettes', '👩‍🍳 Recettes · boulangers et pâtissiers (sans les prix)'],       // v20.406 — n'ouvre que fiches.html
+    // v20.407 — responsable achats d'un site : ⚖️ Comparatif + 🛒 Commande de son site dans fiches.html (prix d'achat, jamais les marges)
+    ['achats_local', '🛒 Responsable achats · Le Local'], ['achats_veigne', '🛒 Responsable achats · Veigné'],
+    ['achats_tours', '🛒 Responsable achats · Tours'], ['achats_saint-avertin', '🛒 Responsable achats · St-Avertin']
   ];
   let h = '<div class="info-banner"><strong>Codes d\'accès par boutique</strong><br>'
     + 'Code à taper pour entrer dans une boutique. L\'appareil se souvient ensuite de sa boutique (pas de code à re-taper). '
@@ -15203,7 +15206,7 @@ function renderAccessCodes() {
         + '<a href="' + ALLERGENES_URL + '" target="_blank" rel="noopener">' + escapeHtml(ALLERGENES_URL.replace(/^https:\/\//, '')) + '</a>'
         + ' <button type="button" class="btn-gold-sm" style="padding:3px 8px;font-size:12px" onclick="copierLienAllergenes()">📋 Copier</button></div>' : '')
       + (CODES_FICHES.indexOf(r[0]) !== -1 ? '<div style="font-size:12.5px;color:var(--grey-light);padding:0 4px 10px">Ce code n\'ouvre <strong>que</strong> les fiches produits et recettes (ni boutique, ni BackOffice'
-        + (r[0] === 'recettes' ? ', aucun prix ni marge à l\'écran' : ' ; prix d\'achat, marges et ventes visibles') + '). Lien : '
+        + (r[0] === 'recettes' ? ', aucun prix ni marge à l\'écran' : /^achats_/.test(r[0]) ? ' ; le comparatif des prix fournisseurs et la commande de la semaine de ce site, prix d\'achat visibles, jamais les marges' : ' ; prix d\'achat, marges et ventes visibles') + '). Lien : '
         + '<a href="' + FICHES_URL + '" target="_blank" rel="noopener">' + escapeHtml(FICHES_URL.replace(/^https:\/\//, '')) + '</a>. Les chefs pâtissier et tourier y entrent aussi avec leur code.</div>' : '');
   });
   h += '</div>';
@@ -15259,7 +15262,7 @@ function verrouPretHtml() {
 // v20.373 — un code est la clé de la base : 6 chiffres, pas évident ; v20.394 : jamais celui du BackOffice / maître pour une boutique
 const CODES_PERSO = ['master', 'backoffice'];
 // v20.406 — codes des fiches produits (community manager, recettes) : uniques, jamais égaux à un autre code (ils ouvrent fiches.html)
-const CODES_FICHES = ['communication', 'recettes'];
+const CODES_FICHES = ['communication', 'recettes', 'achats_local', 'achats_veigne', 'achats_tours', 'achats_saint-avertin'];
 const FICHES_URL = 'https://lbdd2014.github.io/bles-de-demain/fiches.html';
 function codeTropFaible(code, bid) {
   const c = String(code || '').trim();
@@ -15274,7 +15277,7 @@ function codeTropFaible(code, bid) {
   const fiche = Object.keys(boutiqueCodes || {}).find(function(k) {
     return k !== bid && String(boutiqueCodes[k] || '').trim() === c && (CODES_FICHES.indexOf(k) !== -1 || CODES_FICHES.indexOf(bid) !== -1);
   });
-  if (fiche) return 'Ce code est déjà pris : les codes « Fiches produits » et « Recettes » doivent être uniques';
+  if (fiche) return 'Ce code est déjà pris : les codes « Fiches produits », « Recettes » et « Responsable achats » doivent être uniques';
   const autre = Object.keys(boutiqueCodes || {}).find(function(k) {
     return k !== bid && String(boutiqueCodes[k] || '').trim() === c && (CODES_PERSO.indexOf(k) !== -1) !== perso;
   });

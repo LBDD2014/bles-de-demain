@@ -229,7 +229,7 @@ export const tests = [
       const p2 = await ouvrir(ctx, 'fiches.html?onglet=pv&pid=vp_tci', '640217');
       await p2.waitForSelector('#fpPrixCard');
       const t2 = await p2.evaluate(() => ({ tabs: [...document.querySelectorAll('#tabs button')].filter((b) => b.style.display !== 'none').map((b) => b.dataset.t), m: document.getElementById('fpPrixCard').innerText }));
-      assert(JSON.stringify(t2.tabs) === '["mat","rec","pv","pa","mg"]' && t2.m.includes('3,79'), JSON.stringify(t2));
+      assert(JSON.stringify(t2.tabs) === '["mat","rec","pv","pa","mg","cmp"]' && t2.m.includes('3,79'), JSON.stringify(t2));
     },
   },
 ];

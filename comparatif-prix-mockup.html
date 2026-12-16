@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette — ⚖️ Comparatif des prix fournisseurs</title>
+<style>
+:root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#6A6C75;--cream:#FAF6EE;--brown:#3D2B1F;
+  --green:#3F7A52;--green-bg:#E7F3EA;--red:#B83232;--red-bg:#FBE6E6;--orange:#C9650F;--orange-bg:#FDEEDD;--blue:#2C5F8A;--line:#EFE7D6}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,serif;background:var(--cream);color:var(--brown);-webkit-font-smoothing:antialiased}
+h1,h2,h3,.pf{font-family:'Playfair Display',Georgia,serif}
+header{background:linear-gradient(120deg,#2E3044 0%,#3A3C52 100%);color:#fff;padding:14px 22px 0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-size:19px}.logo .e{color:var(--gold)}
+.tabs{display:flex;gap:2px;margin-top:12px;overflow-x:auto}
+.tabs b{padding:10px 14px;border-radius:10px 10px 0 0;font-weight:normal;color:#C9C6BC;font-size:14px;white-space:nowrap}
+.tabs b.on{background:var(--cream);color:var(--brown);font-weight:700}
+main{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+.note{background:#FFF8E4;border:1px dashed var(--gold);border-radius:12px;padding:9px 14px;font-size:13.5px;margin-bottom:16px;color:#6B5420}
+.titre{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.titre h1{margin:0;font-size:28px}.titre .s{color:var(--grey-light);font-size:14px}
+.titre .sp{flex:1}
+select{font-family:inherit;font-size:14px;padding:8px 12px;border:1px solid #D9CBA6;border-radius:10px;background:#fff;color:var(--brown)}
+
+/* bandeau à regarder */
+.alerts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:900px){.alerts{grid-template-columns:1fr}}
+.al{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 4px rgba(61,43,31,.08);border-left:5px solid;display:flex;gap:12px;align-items:flex-start;cursor:pointer;transition:transform .12s}
+.al:hover{transform:translateY(-2px)}
+.al .ic{font-size:24px;line-height:1}
+.al small{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:var(--grey-light);margin-bottom:3px}
+.al b{display:block;font-size:16px;margin-bottom:2px}
+.al span{font-size:13.5px;color:var(--grey)}
+.al.a-lock{border-color:var(--orange)}.al.a-up{border-color:var(--red)}.al.a-eco{border-color:var(--green)}
+
+/* chiffres clés */
+.kpis{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:12px;margin-bottom:16px}
+@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 4px rgba(61,43,31,.08)}
+.kpi small{display:block;color:var(--grey-light);font-size:12.5px}
+.kpi .big{font-size:30px;font-weight:700;line-height:1.15;margin:2px 0}
+.kpi .sub{font-size:12.5px;color:var(--grey-light)}
+.kpi svg{display:block;margin-top:6px}
+
+/* fournisseurs */
+.fours{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+@media(max-width:900px){.fours{grid-template-columns:1fr 1fr}}
+.four{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(61,43,31,.07);position:relative;overflow:hidden}
+.four:before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.four .n{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none;box-shadow:0 0 0 2px #fff}
+.four .st{display:flex;gap:12px;margin-top:8px;font-size:12.5px;color:var(--grey-light)}
+.four .st b{display:block;font-size:17px;color:var(--brown)}
+
+/* filtres */
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chip{border:1px solid #D9CBA6;background:#fff;border-radius:20px;padding:7px 14px;font-size:14px;cursor:pointer;user-select:none}
+.chip.on{background:var(--brown);color:#fff;border-color:var(--brown)}
+.q{flex:1;min-width:180px;font-family:inherit;font-size:14px;padding:8px 12px;border:1px solid #D9CBA6;border-radius:20px;background:#fff}
+
+/* tableau */
+.card{background:#fff;border-radius:18px;box-shadow:0 1px 5px rgba(61,43,31,.08);overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}
+th{font-weight:normal;font-size:12.5px;color:var(--grey-light);padding:12px 8px 10px;border-bottom:2px solid var(--gold-light);text-align:center;white-space:nowrap;vertical-align:bottom}
+th .dot{width:18px;height:18px;font-size:10px;margin-bottom:3px}
+th.l,td.l{text-align:left;padding-left:18px}
+td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+tr.m{cursor:pointer}tr.m:hover>td{background:#FDFBF6}tr.m.open>td{background:#FBF6EA;border-bottom-color:transparent}
+.nom b{display:block;font-size:15.5px}.nom span{font-size:12.5px;color:var(--grey-light)}
+/* piste « où se situent les prix » */
+.piste{position:relative;height:38px;width:210px;margin:0 auto}
+.piste .rail{position:absolute;left:10px;right:10px;top:18px;height:4px;border-radius:2px;background:linear-gradient(90deg,#BFE0C8,#F2E6C4 50%,#F3C9C9)}
+.piste .pin{position:absolute;top:8px;transform:translateX(-50%)}
+.piste .pin .dot{width:22px;height:22px}
+.piste .lo,.piste .hi{position:absolute;top:27px;font-size:10.5px;color:var(--grey-light)}
+.piste .lo{left:0}.piste .hi{right:0}
+/* prix */
+.px{display:inline-block;min-width:118px;border-radius:12px;padding:6px 8px 5px;line-height:1.2;border:1.5px solid transparent;position:relative}
+.px .v{font-size:17px;font-weight:700;color:var(--brown)}.px .u{font-size:11.5px;color:var(--grey-light)}
+.px .t{font-size:12px;margin-top:1px}
+.px.best{background:var(--green-bg);border-color:var(--green)}
+.px.worst{background:var(--red-bg);border-color:var(--red)}
+.px.mid{background:#FBF5E4;border-color:#EBDDB5}
+.px.seul{background:#F4F2EC;border-color:#E2DCCD}
+.tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:10.5px;border-radius:8px;padding:1px 7px;color:#fff;white-space:nowrap}
+.tag.b{background:var(--green)}.tag.w{background:var(--red)}
+.up{color:var(--red);font-weight:700}.down{color:var(--green);font-weight:700}.flat{color:var(--grey-light)}
+.lock{display:inline-block;margin-top:3px;font-size:11px;background:var(--blue);color:#fff;border-radius:8px;padding:1px 7px}
+.lock.fin{background:var(--orange)}
+.none{color:#C9C2B1}
+.ec b{font-size:15px}.ec span{display:block;font-size:12px;color:var(--grey-light)}
+/* détail */
+tr.detail>td{background:#FBF6EA;padding:4px 18px 20px;text-align:left}
+.dgrid{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
+@media(max-width:900px){.dgrid{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 1px 3px rgba(61,43,31,.07)}
+.panel h3{margin:0 0 4px;font-size:17px}
+.seg{display:inline-flex;border:1px solid #D9CBA6;border-radius:10px;overflow:hidden;margin-left:8px}
+.seg button{border:0;background:#fff;font-family:inherit;font-size:12.5px;padding:5px 10px;cursor:pointer;color:var(--grey)}.seg button.on{background:var(--gold);color:#fff}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 2px}
+.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:16px;height:3px;border-radius:2px;display:inline-block}
+.chart{position:relative}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid #E5DCC8;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:12.5px;display:none;min-width:170px;z-index:3}
+.tip b{font-size:13px}.tip div{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.lst{margin:8px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.5}
+.lst li{padding:7px 0;border-bottom:1px dashed var(--line);display:flex;gap:8px}
+.lst li:last-child{border:0}
+.hist{width:100%;border-collapse:collapse;font-size:13px;min-width:0;margin-top:6px}
+.hist td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);background:none}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--gold);background:#fff;border-radius:10px;padding:8px 12px;font-family:inherit;font-size:13.5px;cursor:pointer;color:var(--brown)}.btn.gold{background:var(--gold);color:#fff}
+.legende{font-size:12.5px;color:var(--grey-light);margin-top:12px;line-height:1.9}
+.legende .px{min-width:0;padding:0 8px;font-size:12px}
+</style></head><body>
+<header>
+  <div class="top"><div class="logo pf">Les Bl<span class="e">é</span>s de Demain</div><div style="opacity:.7;font-size:13px">📒 Fiches techniques</div></div>
+  <div class="tabs"><b>🥕 Matières</b><b>📒 Recettes</b><b>🥐 Produits</b><b>💶 Prix d'achat</b><b class="on">⚖️ Comparatif</b><b>📊 Marges</b><b>🧾 Factures</b></div>
+</header>
+<main>
+<div class="note">🧪 <b>Maquette</b> : fournisseurs et prix inventés pour l'exemple, rien n'est enregistré. Touche une matière pour ouvrir sa courbe, passe le doigt sur la courbe pour lire les prix.</div>
+
+<div class="titre">
+  <div><h1>⚖️ Comparatif des prix</h1><div class="s">Prix HT ramenés au kg ou au litre · dernière mise à jour : facture Metro du 12/12</div></div>
+  <div class="sp"></div>
+  <select><option>Société 1 · Veigné, Le Local, St-Avertin</option><option>Société 2 · Tours</option></select>
+</div>
+
+<div class="alerts" id="alerts"></div>
+<div class="kpis" id="kpis"></div>
+<div class="fours" id="fours"></div>
+
+<div class="bar" id="filtres"></div>
+<div class="card"><table id="t"></table></div>
+
+<div class="legende">
+  <span class="px best">le moins cher</span> &nbsp; <span class="px worst">le plus cher</span> &nbsp; <span class="px seul">un seul fournisseur</span> ·
+  <span class="up">▲ +12 %</span> / <span class="down">▼ −3 %</span> = par rapport au prix d'avant chez le même fournisseur ·
+  <span class="lock">🔒 jusqu'au 30/06</span> prix garanti · <span class="lock fin">🔒 fin le 31/12</span> se termine dans moins d'un mois.<br>
+  « Où se situent les prix » : chaque rond est un fournisseur, de gauche (le moins cher) à droite (le plus cher). Les prix viennent des factures (mail, dépôt) et des prix tapés ;
+  un prix bloqué se note dans 💶 Prix d'achat → ✏️ → « bloqué jusqu'au ».
+</div>
+</main>
+
+<script>
+// ---------- données d'exemple ----------
+const F=[{n:'Moulin Girardeau',i:'G',c:'#2A6CB0'},{n:'Metro',i:'M',c:'#B07A12'},{n:'Fuseau',i:'F',c:'#7A4FA0'},{n:'Crèmerie Touraine',i:'C',c:'#00968F'}];
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const AUJ=new Date('2026-12-16');
+const D=[
+ {n:'Beurre AOP 82 % (plaque)',c:'Beurres',u:'kg',q:420,p:[null,[8.9,8.9,9.1,9.1,9.4,9.4,9.6,9.8,10.1,10.1,10.4,11.6],[8.6,8.6,8.8,8.8,9.0,9.2,9.2,9.5,9.7,9.9,10.2,10.6],[9.2,9.2,9.4,9.4,9.6,9.6,9.9,10.0,10.3,10.5,10.8,11.1]]},
+ {n:'Farine T65 Tradition',c:'Farines',u:'kg',q:1900,p:[[0.98,0.98,0.98,0.98,0.98,0.98,1.02,1.02,1.02,1.02,1.02,1.02],null,null,null],lock:['2027-06-30']},
+ {n:'Farine T80 Bio Bise',c:'Farines',u:'kg',q:600,p:[[1.32,1.32,1.32,1.35,1.35,1.35,1.35,1.38,1.38,1.38,1.41,1.41],[null,null,null,null,1.49,null,null,1.52,null,null,1.55,1.55],null,null]},
+ {n:'Crème 35 %',c:'Crèmerie',u:'L',q:160,p:[null,[3.9,3.9,3.9,4.0,4.0,4.0,4.1,4.1,4.1,4.2,4.2,4.54],null,[3.7,3.7,3.7,3.8,3.8,3.8,3.8,3.9,3.9,3.9,4.0,4.0]],lock:[null,null,null,'2026-12-31']},
+ {n:'Chocolat noir 64 % (pistoles)',c:'Chocolat',u:'kg',q:45,p:[null,[14.2,14.2,14.9,14.9,15.6,15.6,16.1,16.1,16.8,16.8,17.4,18.3],[13.9,13.9,14.5,14.5,15.2,15.2,15.8,15.8,16.4,16.4,17.0,17.6],null]},
+ {n:'Œufs entiers liquides',c:'Crèmerie',u:'L',q:90,p:[null,[4.1,4.1,4.1,4.3,4.3,4.3,4.4,4.4,4.6,4.6,4.6,4.6],[4.0,4.0,4.0,4.0,4.2,4.2,4.2,4.2,4.4,4.4,4.4,4.4],null],lock:[null,null,'2027-03-31',null]},
+ {n:'Sucre semoule',c:'Épicerie',u:'kg',q:300,p:[null,[1.12,1.12,1.10,1.10,1.08,1.08,1.08,1.06,1.06,1.05,1.05,1.02],[1.18,1.18,1.18,1.15,1.15,1.15,1.12,1.12,1.12,1.10,1.10,1.10],null]},
+ {n:'Lait entier',c:'Crèmerie',u:'L',q:220,p:[null,[1.05,1.05,1.05,1.07,1.07,1.07,1.09,1.09,1.09,1.11,1.11,1.11],null,[0.98,0.98,0.98,1.0,1.0,1.0,1.0,1.02,1.02,1.02,1.03,1.03]]},
+ {n:'Fond de tarte sucré Ø 8',c:'Produits finis',u:'pièce',q:900,p:[null,null,[0.21,0.21,0.21,0.21,0.21,0.21,0.22,0.22,0.22,0.22,0.22,0.22],null]},
+];
+// ---------- calculs ----------
+const eu=(x,d)=>(x<0?'−':'')+Math.abs(x).toFixed(d==null?2:d).replace('.',',')+' €';
+const pc=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(Math.abs(x)<10?1:0).replace('.',',').replace(',0','')+' %';
+const last=a=>{for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return i;return -1;};
+const prevDiff=(a,i)=>{for(let j=i-1;j>=0;j--)if(a[j]!=null&&a[j]!==a[i])return {v:a[j],i:j};return null;};
+const jours=d=>Math.round((new Date(d)-AUJ)/864e5);
+const dfr=d=>d.slice(8)+'/'+d.slice(5,7)+(d.slice(0,4)!=='2026'?'/'+d.slice(2,4):'');
+function info(m){
+  const L=m.p.map((a,k)=>{if(!a)return null;const i=last(a),pv=prevDiff(a,i);
+    return {k:k,v:a[i],i:i,pv:pv,var:pv?(a[i]-pv.v)/pv.v*100:0,lock:m.lock&&m.lock[k]};});
+  const ok=L.filter(Boolean),vs=ok.map(x=>x.v),min=Math.min(...vs),max=Math.max(...vs);
+  ok.forEach(x=>x.cl=ok.length<2?'seul':x.v===min?'best':x.v===max?'worst':'mid');
+  // meilleur prix il y a 12 mois → aujourd'hui
+  const best0=Math.min(...m.p.filter(Boolean).map(a=>a.find(v=>v!=null)));
+  return {L:L,ok:ok,min:min,max:max,an:(min-best0)/best0*100,eco:(ok.length>1?0:0)};
+}
+D.forEach(m=>m.I=info(m));
+// ce que coûte le fournisseur actuel (le plus cher acheté) vs le moins cher : on suppose qu'on achète chez celui de la dernière facture = Metro si présent
+function ecoMois(m){const I=m.I;if(I.ok.length<2)return 0;const cur=I.ok.find(x=>x.k===1)||I.ok[0];return Math.max(0,(cur.v-I.min)*m.q);}
+// ---------- bandeau « à regarder » ----------
+function alerts(){
+  const locks=[];D.forEach(m=>m.I.ok.forEach(x=>{if(x.lock)locks.push({m:m,x:x});}));locks.sort((a,b)=>jours(a.x.lock)-jours(b.x.lock));
+  const ups=[];D.forEach(m=>m.I.ok.forEach(x=>ups.push({m:m,x:x})));ups.sort((a,b)=>b.x.var-a.x.var);
+  const ecos=D.map(m=>({m:m,e:ecoMois(m)})).sort((a,b)=>b.e-a.e);
+  const l=locks[0],u=ups[0],e=ecos[0],be=e.m.I.ok.find(x=>x.cl==='best');
+  document.getElementById('alerts').innerHTML=
+   '<div class="al a-lock" onclick="ouvrir(\''+l.m.n+'\')"><div class="ic">🔒</div><div><small>À renégocier</small><b>'+l.m.n+' · '+F[l.x.k].n+'</b><span>Prix garanti jusqu\'au '+dfr(l.x.lock)+', <b style="display:inline;font-size:inherit;color:var(--orange)">dans '+jours(l.x.lock)+' jours</b>. Ensuite, le prix du marché.</span></div></div>'
+  +'<div class="al a-up" onclick="ouvrir(\''+u.m.n+'\')"><div class="ic">📈</div><div><small>Plus forte hausse</small><b>'+u.m.n+' · '+F[u.x.k].n+'</b><span><b class="up" style="display:inline;font-size:inherit">▲ '+pc(u.x.var)+'</b> à la dernière facture ('+eu(u.x.pv.v)+' → '+eu(u.x.v)+' / '+u.m.u+').</span></div></div>'
+  +'<div class="al a-eco" onclick="ouvrir(\''+e.m.n+'\')"><div class="ic">💡</div><div><small>Meilleure affaire</small><b>'+e.m.n+' chez '+F[be.k].n+'</b><span>Au lieu de Metro : <b class="down" style="display:inline;font-size:inherit">≈ '+eu(e.e,0)+' de moins par mois</b> pour '+e.m.q+' '+e.m.u+'.</span></div></div>';
+}
+// ---------- chiffres clés ----------
+function sparkIndice(){ // indice du panier (meilleur prix de chaque matière, pondéré par la conso), janvier = 100
+  const pts=MOIS.map((_,i)=>{let s=0,s0=0;D.forEach(m=>{const at=m.p.filter(Boolean).map(a=>{for(let j=i;j>=0;j--)if(a[j]!=null)return a[j];return a.find(v=>v!=null);});
+    const at0=m.p.filter(Boolean).map(a=>a.find(v=>v!=null));s+=Math.min(...at)*m.q;s0+=Math.min(...at0)*m.q;});return s/s0*100;});
+  const W=300,H=46,lo=Math.min(...pts)-1,hi=Math.max(...pts)+1,X=i=>4+i*(W-8)/11,Y=v=>H-4-(v-lo)/(hi-lo)*(H-10);
+  const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  return {v:pts[11]-100,svg:'<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'"><path d="'+d+' L'+X(11)+' '+H+' L'+X(0)+' '+H+'Z" fill="#F6E9C8" opacity=".7"/><path d="'+d+'" fill="none" stroke="#8B6914" stroke-width="2"/><circle cx="'+X(11)+'" cy="'+Y(pts[11])+'" r="4" fill="#8B6914" stroke="#fff" stroke-width="2"/><text x="4" y="'+(H-2)+'" font-size="10" fill="#999">janv.</text><text x="'+(W-4)+'" y="'+(H-2)+'" font-size="10" fill="#999" text-anchor="end">déc.</text></svg>'};
+}
+function kpis(){
+  const ind=sparkIndice(),ups=D.reduce((s,m)=>s+m.I.ok.filter(x=>x.var>0).length,0),downs=D.reduce((s,m)=>s+m.I.ok.filter(x=>x.var<0).length,0);
+  const locks=D.reduce((s,m)=>s+m.I.ok.filter(x=>x.lock).length,0),fin=D.reduce((s,m)=>s+m.I.ok.filter(x=>x.lock&&jours(x.lock)<31).length,0);
+  const eco=D.reduce((s,m)=>s+ecoMois(m),0);
+  document.getElementById('kpis').innerHTML=
+   '<div class="kpi"><small>Vos matières coûtent, depuis janvier</small><div class="big up">▲ '+pc(ind.v)+'</div><div class="sub">au meilleur prix, pondéré par ce que vous consommez</div>'+ind.svg+'</div>'
+  +'<div class="kpi"><small>Économie possible</small><div class="big" style="color:var(--green)">≈ '+eu(eco,0)+'</div><div class="sub">par mois, en prenant partout le moins cher</div></div>'
+  +'<div class="kpi"><small>Derniers prix</small><div class="big"><span class="up">▲ '+ups+'</span> <span style="font-size:18px" class="down">▼ '+downs+'</span></div><div class="sub">en hausse · en baisse</div></div>'
+  +'<div class="kpi"><small>Prix bloqués</small><div class="big" style="color:var(--blue)">🔒 '+locks+'</div><div class="sub" style="color:var(--orange)">'+(fin?fin+' se termine dans moins d\'un mois':'aucun ne se termine bientôt')+'</div></div>';
+}
+// ---------- fournisseurs ----------
+function fours(){
+  document.getElementById('fours').innerHTML=F.map((f,k)=>{
+    let nb=0,best=0,ev=[],lk=0;D.forEach(m=>{const x=m.I.L[k];if(!x)return;nb++;if(x.cl==='best')best++;if(x.lock)lk++;const a=m.p[k],a0=a.find(v=>v!=null);ev.push((x.v-a0)/a0*100);});
+    const moy=ev.reduce((s,v)=>s+v,0)/ev.length;
+    return '<div class="four" style="--c:'+f.c+'"><div class="n"><span class="dot">'+f.i+'</span>'+f.n+'</div><div class="st"><div><b>'+best+' / '+nb+'</b>le moins cher</div><div><b class="'+(moy>0?'up':'down')+'">'+(moy>0?'▲ ':'▼ ')+pc(moy)+'</b>sur 12 mois</div>'+(lk?'<div><b style="color:var(--blue)">🔒 '+lk+'</b>bloqué'+(lk>1?'s':'')+'</div>':'')+'</div></div>';}).join('');
+}
+// ---------- tableau ----------
+let FILTRE='',Q='',OUVERT=null,PER=12;
+function piste(m){
+  const I=m.I;if(I.ok.length<2)return '<span class="none" style="font-size:12.5px">un seul fournisseur</span>';
+  const lo=I.min,hi=I.max,pos=v=>10+(v-lo)/(hi-lo||1)*190;
+  return '<div class="piste"><div class="rail"></div>'+I.ok.map(x=>'<div class="pin" style="left:'+pos(x.v)+'px" title="'+F[x.k].n+' : '+eu(x.v)+'"><span class="dot" style="--c:'+F[x.k].c+';background:'+F[x.k].c+'">'+F[x.k].i+'</span></div>').join('')
+    +'<span class="lo">'+eu(lo)+'</span><span class="hi">'+eu(hi)+'</span></div>';
+}
+function cell(x,m){
+  if(!x)return '<td><span class="none">—</span></td>';
+  const s=x.var>0.05?'<span class="up">▲ '+pc(x.var)+'</span>':x.var<-0.05?'<span class="down">▼ '+pc(x.var)+'</span>':'<span class="flat">= stable</span>';
+  const lk=x.lock?'<br><span class="lock'+(jours(x.lock)<31?' fin':'')+'">🔒 '+(jours(x.lock)<31?'fin le ':'jusqu\'au ')+dfr(x.lock)+'</span>':'';
+  const tg=x.cl==='best'?'<span class="tag b">✓ le moins cher</span>':x.cl==='worst'?'<span class="tag w">le plus cher</span>':'';
+  return '<td><span class="px '+x.cl+'">'+tg+'<span class="v">'+eu(x.v,m.u==='pièce'?3:2)+'</span><span class="u"> / '+m.u+'</span><div class="t">'+s+'</div>'+lk+'</span></td>';
+}
+function head(){return '<tr><th class="l">Matière</th><th>Où se situent les prix<br><span style="font-size:11px">le moins cher ← → le plus cher</span></th>'
+  +F.map(f=>'<th><span class="dot" style="background:'+f.c+'">'+f.i+'</span><br>'+f.n+'</th>').join('')+'<th>Écart<br>max − min</th><th>Meilleur prix<br>sur 12 mois</th></tr>';}
+function compte(t){return D.filter(m=>tags(m)[t]).length;}
+function tags(m){const I=m.I;return {up:I.ok.some(x=>x.var>0.05),down:I.ok.some(x=>x.var<-0.05),lock:I.ok.some(x=>x.lock),multi:I.ok.length>1};}
+function filtres(){
+  const c=[['','Toutes',D.length],['up','▲ En hausse',compte('up')],['down','▼ En baisse',compte('down')],['lock','🔒 Prix bloqués',compte('lock')],['multi','⚖️ À comparer',compte('multi')]];
+  document.getElementById('filtres').innerHTML=c.map(x=>'<span class="chip'+(FILTRE===x[0]?' on':'')+'" onclick="FILTRE=\''+x[0]+'\';filtres();render()">'+x[1]+' ('+x[2]+')</span>').join('')
+   +'<input class="q" placeholder="🔍 Chercher une matière" value="'+Q+'" oninput="Q=this.value.toLowerCase();render()">';
+}
+function render(){
+  let h=head();
+  D.forEach((m,i)=>{
+    if(FILTRE&&!tags(m)[FILTRE])return;if(Q&&m.n.toLowerCase().indexOf(Q)===-1)return;
+    const I=m.I,ec=I.ok.length>1?'<div class="ec"><b style="color:'+((I.max-I.min)/I.min>0.08?'var(--red)':'var(--brown)')+'">'+eu(I.max-I.min)+'</b><span>+'+pc((I.max-I.min)/I.min*100).slice(1)+'</span></div>':'<span class="none">—</span>';
+    h+='<tr class="m'+(OUVERT===i?' open':'')+'" onclick="basculer('+i+')"><td class="l nom"><b>'+m.n+'</b><span>'+m.c+' · ≈ '+m.q.toLocaleString('fr-FR')+' '+m.u+' / mois</span></td><td>'+piste(m)+'</td>'
+      +m.p.map((_,k)=>cell(I.L[k],m)).join('')+'<td>'+ec+'</td><td><span class="'+(I.an>0.05?'up':I.an<-0.05?'down':'flat')+'">'+(I.an>0.05?'▲ ':I.an<-0.05?'▼ ':'= ')+pc(I.an)+'</span></td></tr>';
+    if(OUVERT===i)h+='<tr class="detail"><td colspan="'+(F.length+4)+'">'+detail(m)+'</td></tr>';
+  });
+  document.getElementById('t').innerHTML=h;
+  if(OUVERT!=null)brancherCourbe(D[OUVERT]);
+}
+function basculer(i){OUVERT=OUVERT===i?null:i;render();}
+function ouvrir(n){FILTRE='';Q='';filtres();OUVERT=D.findIndex(m=>m.n===n);render();setTimeout(()=>{const r=document.querySelector('tr.open');if(r)r.scrollIntoView({behavior:'smooth',block:'start'});},30);}
+// ---------- détail + courbe ----------
+const CW=680,CH=280,PL=50,PR=118,PT=16,PB=30;
+function echelle(m){
+  const d0=12-PER,all=[];m.p.forEach(a=>a&&a.slice(d0).forEach(v=>v!=null&&all.push(v)));
+  const lo=Math.min(...all),hi=Math.max(...all),pad=(hi-lo||hi*0.05)*0.18;
+  // mois affichés + 6 mois devant si un prix bloqué dépasse
+  // mois à venir montrés seulement jusqu'à la fin du prix bloqué le plus lointain (6 au plus)
+  const fins=(m.lock||[]).filter(Boolean).map(d=>(new Date(d).getFullYear()-2026)*12+new Date(d).getMonth()-11);
+  const plus=fins.length?Math.min(6,Math.max(0,...fins)):0,n=PER+plus;
+  return {d0:d0,n:n,plus:plus,lo:lo-pad,hi:hi+pad,X:j=>PL+(j-d0)*(CW-PL-PR)/(n-1),Y:v=>PT+(hi+pad-v)/((hi+pad)-(lo-pad))*(CH-PT-PB)};
+}
+function courbe(m){
+  const S=echelle(m);let s='<svg id="svgc" viewBox="0 0 '+CW+' '+CH+'" style="width:100%;height:auto;display:block;touch-action:pan-y">';
+  for(let g=0;g<=4;g++){const v=S.lo+(S.hi-S.lo)*g/4;s+='<line x1="'+PL+'" x2="'+(CW-PR)+'" y1="'+S.Y(v)+'" y2="'+S.Y(v)+'" stroke="#F0E9DA"/><text x="'+(PL-8)+'" y="'+(S.Y(v)+4)+'" font-size="11" text-anchor="end" fill="#8A8578">'+v.toFixed(2).replace('.',',')+'</text>';}
+  // « aujourd'hui »
+  const xa=S.X(11)+((CW-PL-PR)/(S.n-1))*0.5;
+  if(S.plus){s+='<rect x="'+xa+'" y="'+PT+'" width="'+(CW-PR-xa)+'" height="'+(CH-PT-PB)+'" fill="#F4F1EA"/><text x="'+(xa+6)+'" y="'+(PT+13)+'" font-size="11" fill="#8A8578">à venir</text>';}
+  s+='<line x1="'+xa+'" x2="'+xa+'" y1="'+PT+'" y2="'+(CH-PB)+'" stroke="#C8BFA9" stroke-dasharray="3 3"/><text x="'+(xa-4)+'" y="'+(CH-PB-6)+'" font-size="10.5" fill="#8A8578" text-anchor="end">aujourd\'hui</text>';
+  for(let j=S.d0;j<S.d0+S.n;j++){const mo=MOIS[(j+1200)%12],an=j>=12?' 27':'';if(S.n>13&&j%2)continue;s+='<text x="'+S.X(j)+'" y="'+(CH-10)+'" font-size="11" text-anchor="middle" fill="#8A8578">'+mo+(j===12?an:'')+'</text>';}
+  const ends=[];
+  m.p.forEach((a,k)=>{if(!a)return;const f=F[k];let d='',pts='';let first=true;
+    for(let j=S.d0;j<12;j++){const v=a[j];if(v==null)continue;d+=(first?'M':'L')+S.X(j).toFixed(1)+' '+S.Y(v).toFixed(1)+' ';first=false;}
+    // marches d'escalier ? non : un prix tient jusqu'au suivant → ligne en escalier plus juste
+    let st='',pv=null;for(let j=S.d0;j<12;j++){const v=a[j];if(v==null)continue;const x=S.X(j),y=S.Y(v);if(pv==null)st+='M'+x+' '+y;else st+=' H'+x+' V'+y;pv=v;}
+    s+='<path d="'+st+' H'+S.X(11)+'" fill="none" stroke="'+f.c+'" stroke-width="2.4" stroke-linejoin="round"/>';
+    for(let j=S.d0;j<12;j++){const v=a[j];if(v==null)continue;const ch=j>S.d0&&a[j-1]!=null&&a[j-1]!==v;if(ch||j===11)s+='<circle cx="'+S.X(j)+'" cy="'+S.Y(v)+'" r="4" fill="'+f.c+'" stroke="#fff" stroke-width="2"/>';}
+    const lk=m.lock&&m.lock[k],vl=a[11]!=null?a[11]:a[last(a)];
+    if(lk){const mm=(new Date(lk).getFullYear()-2026)*12+new Date(lk).getMonth(),xe=S.X(Math.min(mm,S.d0+S.n-1));
+      if(mm<=11){s+='<text x="'+(S.X(11)-8)+'" y="'+(S.Y(vl)+18)+'" font-size="11" text-anchor="end" fill="#C9650F">🔒 prix garanti, fin le '+dfr(lk)+'</text>';}
+      else s+='<line x1="'+S.X(11)+'" x2="'+xe+'" y1="'+S.Y(vl)+'" y2="'+S.Y(vl)+'" stroke="'+f.c+'" stroke-width="2.4" stroke-dasharray="6 5"/>'
+        +'<text x="'+xe+'" y="'+(S.Y(vl)-8)+'" font-size="12" text-anchor="middle">🔒</text><text x="'+xe+'" y="'+(S.Y(vl)+17)+'" font-size="10.5" text-anchor="middle" fill="#555">jusqu\'au '+dfr(lk)+'</text>';}
+    ends.push({y:S.Y(vl),t:f.n.split(' ')[0]+' '+eu(vl),c:f.c});
+  });
+  // étiquettes en bout de ligne, écartées pour ne pas se chevaucher
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+  ends.forEach(e=>{s+='<circle cx="'+(CW-PR+12)+'" cy="'+(e.y-4)+'" r="4" fill="'+e.c+'"/><text x="'+(CW-PR+20)+'" y="'+e.y+'" font-size="12" fill="#3D2B1F">'+e.t+'</text>';});
+  s+='<line id="xh" x1="0" x2="0" y1="'+PT+'" y2="'+(CH-PB)+'" stroke="#3D2B1F" stroke-width="1" opacity="0"/>';
+  return s+'</svg>';
+}
+function brancherCourbe(m){
+  const svg=document.getElementById('svgc'),tip=document.getElementById('tip'),xh=document.getElementById('xh');if(!svg)return;
+  const S=echelle(m);
+  const mv=ev=>{const r=svg.getBoundingClientRect(),cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left,x=cx/r.width*CW;
+    let j=Math.round((x-PL)/((CW-PL-PR)/(S.n-1)))+S.d0;if(j<S.d0||j>11){tip.style.display='none';xh.setAttribute('opacity',0);return;}
+    xh.setAttribute('x1',S.X(j));xh.setAttribute('x2',S.X(j));xh.setAttribute('opacity',.35);
+    const rows=m.p.map((a,k)=>{if(!a)return null;let v=null;for(let i=j;i>=0;i--)if(a[i]!=null){v=a[i];break;}return v==null?null:{k:k,v:v};}).filter(Boolean).sort((a,b)=>a.v-b.v);
+    tip.innerHTML='<b>'+MOIS[j]+' 2026</b>'+rows.map((x,i)=>'<div><span><span class="dot" style="width:10px;height:10px;background:'+F[x.k].c+';box-shadow:none"></span> '+F[x.k].n+'</span><b>'+eu(x.v)+(i===0&&rows.length>1?' ✓':'')+'</b></div>').join('');
+    tip.style.display='block';const px=S.X(j)/CW*r.width;tip.style.left=Math.min(px+14,r.width-190)+'px';tip.style.top='18px';};
+  svg.addEventListener('mousemove',mv);svg.addEventListener('touchmove',mv,{passive:true});svg.addEventListener('touchstart',mv,{passive:true});
+  svg.addEventListener('mouseleave',()=>{tip.style.display='none';xh.setAttribute('opacity',0);});
+}
+function detail(m){
+  const I=m.I,best=I.ok.find(x=>x.cl==='best'),worst=I.ok.find(x=>x.cl==='worst');
+  const leg=I.ok.map(x=>'<span><i style="background:'+F[x.k].c+'"></i>'+F[x.k].n+'</span>').join('')+(m.lock&&m.lock.some(Boolean)?'<span><i style="background:repeating-linear-gradient(90deg,#666 0 5px,transparent 5px 9px)"></i>prix garanti</span>':'');
+  let dit='';
+  if(best&&worst)dit+='<li>⚖️<span><b style="color:var(--green)">'+F[best.k].n+'</b> est le moins cher ('+eu(best.v)+' / '+m.u+'), <b style="color:var(--red)">'+F[worst.k].n+'</b> le plus cher ('+eu(worst.v)+') : <b>'+pc((worst.v-best.v)/best.v*100)+'</b> d\'écart.</span></li>';
+  else dit+='<li>ℹ️<span>Un seul fournisseur : rien à comparer pour l\'instant. Un prix d\'un autre fournisseur (facture ou prix tapé) s\'ajoutera ici tout seul.</span></li>';
+  const e=ecoMois(m);if(e>1)dit+='<li>💡<span>Acheté chez Metro aujourd\'hui ; chez '+F[best.k].n+' : <b class="down">≈ '+eu(e,0)+' de moins par mois</b> ('+m.q+' '+m.u+').</span></li>';
+  I.ok.filter(x=>x.var>3).forEach(x=>{dit+='<li>📈<span>'+F[x.k].n+' : <b class="up">▲ '+pc(x.var)+'</b> en '+MOIS[x.i]+' ('+eu(x.pv.v)+' → '+eu(x.v)+').</span></li>';});
+  I.ok.filter(x=>x.lock).forEach(x=>{dit+='<li>🔒<span>'+F[x.k].n+' : prix garanti jusqu\'au '+dfr(x.lock)+(jours(x.lock)<31?' · <b style="color:var(--orange)">à renégocier, plus que '+jours(x.lock)+' jours</b>':'')+'.</span></li>';});
+  dit+='<li>📅<span>Sur 12 mois, le meilleur prix a '+(I.an>0?'<b class="up">augmenté de '+pc(I.an).slice(1)+'</b>':I.an<0?'<b class="down">baissé de '+pc(I.an).slice(1)+'</b>':'pas bougé')+'.</span></li>';
+  const hist=I.ok.slice().sort((a,b)=>a.v-b.v).map(x=>'<tr><td><span class="dot" style="width:12px;height:12px;background:'+F[x.k].c+';box-shadow:none"></span> '+F[x.k].n+'</td><td><b>'+eu(x.v)+'</b></td><td style="color:#888">'+(x.pv?'avant '+eu(x.pv.v):'—')+'</td><td>'+MOIS[x.i]+'</td></tr>').join('');
+  return '<div class="dgrid"><div class="panel"><h3>'+m.n+' <span style="font-weight:normal;font-size:13px;color:#888">prix HT au '+m.u+'</span>'
+    +'<span class="seg">'+[[6,'6 mois'],[12,'12 mois']].map(p=>'<button class="'+(PER===p[0]?'on':'')+'" onclick="event.stopPropagation();PER='+p[0]+';render()">'+p[1]+'</button>').join('')+'</span></h3>'
+    +'<div class="leg">'+leg+'</div><div class="chart">'+courbe(m)+'<div class="tip" id="tip"></div></div></div>'
+    +'<div class="panel"><h3>Ce qu\'il faut retenir</h3><ul class="lst">'+dit+'</ul>'
+    +'<h3 style="margin-top:12px">Prix du moment</h3><table class="hist">'+hist+'</table>'
+    +'<div class="btns"><button class="btn gold">✏️ Noter un prix</button><button class="btn">🔒 Prix bloqué jusqu\'au…</button><button class="btn">🧾 Ses factures</button></div></div></div>';
+}
+alerts();kpis();fours();filtres();OUVERT=0;render();
+</script>
+</body></html>
