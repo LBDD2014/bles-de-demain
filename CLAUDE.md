@@ -1141,6 +1141,15 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     case « 📌 Garder ce produit dans la liste » = fiche du site (métier affiché). Appui long sur un produit du site : case « 📌 Garder cette durée pour la prochaine
     fois » (`hyGarderDurees`). Droits : une boutique ajoute / modifie les produits de SON site (pas ceux « tous les sites »). Réglages BackOffice : métier par produit.
     Test : spec 89.
+- **❄️ Surgélateur — v20.409 (16/12/2026, `migration-v20.409-surgelateur.sql`)** : Phil : « un bouton mise au surgélateur et un autre sortie, les
+  contrôleurs me demandent à quelle heure j'ai mis et à quelle heure j'ai enlevé le produit ». Option B : onglet **« ❄️ Surgélateur »** dans 🧼 Hygiène
+  au **Local, à Veigné, à Tours** (`HY_SURGEL_SITES`, pas St-Avertin) : un appui sur un produit (métiers, familles, « ✏️ Autre produit ») = fenêtre
+  quantité (facultative) + heure (maintenant, modifiable) + **étiquette « Congelé le … » imprimée à la mise** (Phil : « on colle avant de mettre au
+  surgélateur, sinon ça colle mal » ; durée = état « congelé » du produit, sinon 90 j ; aussi dans `hy_ouverts`) ; liste « Au surgélateur maintenant »
+  avec « depuis 1 h 12 » (rafraîchi chaque minute), **rouge au-delà de 2 h** (`HY_SURGEL_MAX_H`, compté dans la pastille) ; **⏹ Sortir** = heure
+  (modifiable), durée, **température à cœur facultative** (bouton −/+, au-dessus de −18 °C = hors norme → « Qu'avez-vous fait ? » obligatoire) ;
+  ✕ = mis par erreur (`annule`). Table `hy_surgel` (entree_le / _par, sortie_le / _par, temp_coeur, hors_norme, action, ouvert_id). BackOffice → 🧼 Hygiène :
+  détail du jour, section « ❄️ Surgélateur » du registre, tableau sur la feuille A4. Sans la migration : message dans l'onglet. Test : spec 92.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »

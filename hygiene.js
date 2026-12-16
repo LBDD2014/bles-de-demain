@@ -21,6 +21,11 @@ const HY_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', '
 const HY_ETATS = [['fabrique', 'Fabriqué le', 'Fabriqué'], ['ouvert', 'Ouvert le', 'Ouvert'], ['decongele', 'Décongelé le', 'Décongelé'], ['congele', 'Congelé le', 'Congelé'], ['sous_vide', 'Mis sous vide le', 'Sous vide']];
 const HY_METIERS = [['patissier', '🍰 Pâtissier'], ['tourier', '🥐 Tourier']];
 const HY_FAMILLES = [['cremerie', '🥛 Crèmerie et œufs'], ['fromages', '🧀 Fromages'], ['traiteur', '🥪 Traiteur et charcuterie'], ['patisserie', '🍰 Pâtisserie maison'], ['viennoiserie', '🥐 Viennoiserie et congelés'], ['pates', '🥣 Pâtes et préparations'], ['condiments', '🫙 Condiments et épicerie'], ['autre', '📦 Autres']];
+// v20.409 — ❄️ Surgélateur : mise / sortie, heure et durée, température à cœur à la sortie (facultative), alerte au bout de 2 h
+const HY_SURGEL_SITES = ['local', 'veigne', 'tours'];
+const HY_SURGEL_MAX_H = 2;
+const HY_SURGEL_TEMP = -18;   // à cœur, à la sortie : au-dessus = hors norme
+const HY_SURGEL_ACTIONS = ['Remis au surgélateur', 'Gardé au froid positif, à utiliser vite', 'Produit jeté', 'Réparateur appelé'];
 let hy = null;           // écran de la boutique
 let hyBadgeCount = 0;    // pastille de l'onglet
 let hyA = null;          // écran du BackOffice
@@ -128,9 +133,19 @@ async function hyCharger(site) {
     hyTout(supa.from('hy_produits').select('*').eq('actif', true).order('ordre')),
     hyTout(supa.from('hy_ouverts').select('*').eq('site', site).is('clos_le', null).order('limite')),
   ]);
+  let sg = [], sgManque = false;   // v20.409 — surgélateur (en cours + mis depuis 7 jours) ; sans la migration : onglet en attente
+  if (hySurgelOk(site)) {
+    try {
+      const [a, b] = await Promise.all([
+        hyTout(supa.from('hy_surgel').select('*').eq('site', site).is('sortie_le', null).order('entree_le')),
+        hyTout(supa.from('hy_surgel').select('*').eq('site', site).gte('entree_le', d0.toISOString()).order('entree_le', { ascending: false }).limit(500)),
+      ]);
+      const vu = {}; sg = a.concat(b).filter(function (x) { if (vu[x.id] || x.annule) return false; vu[x.id] = 1; return true; });
+    } catch (e) { sgManque = true; }
+  }
   let so = [];   // v20.385 — dernières mesures des sondes (sans la migration : aucune)
   if (ap.some(function (a) { return a.sonde_boitier; })) { try { so = await hyTout(supa.from('hy_sondes').select('*').eq('site', site)); } catch (e) {} }
-  return { app: ap, rel: rel, taches: ta, faits: fa, prods: pr.filter(function (p) { return !p.site || p.site === site; }), ouv: ou, sondes: so };
+  return { app: ap, rel: rel, taches: ta, faits: fa, prods: pr.filter(function (p) { return !p.site || p.site === site; }), ouv: ou, sondes: so, surg: sg, surgManque: sgManque };
 }
 // état d'un appareil aujourd'hui : relevé du créneau en cours, dernier relevé, hors norme sans réponse
 function hyEtatAppareil(a, rel, now) {
@@ -167,7 +182,8 @@ function hyCompte(s, now) {
   const t = s.app.filter(function (a) { const e = hyEtatAppareil(a, s.rel, now); return e.aNoter || e.sansReponse; }).length;
   const n = s.taches.filter(function (x) { return hyEtatTache(x, s.faits, now).du; }).length;
   const e = s.ouv.filter(function (o) { return hyEtatOuvert(o, now).n <= 0; }).length;
-  return { t: t, n: n, e: e, total: t + e };   // v20.383 — pastille de l'onglet : températures + à jeter (le nettoyage a sa pastille dans l'onglet)
+  const sg = (s.surg || []).filter(function (x) { return !x.sortie_le && hySurgelTrop(x, now); }).length;   // v20.409 — au surgélateur depuis plus de 2 h
+  return { t: t, n: n, e: e, s: sg, total: t + e + sg };   // v20.383 — pastille de l'onglet : températures + à jeter (le nettoyage a sa pastille dans l'onglet)
 }
 async function hyBadgeMaj() {   // pastille de l'onglet, chargée en arrière-plan à l'entrée de la boutique
   if (!hySiteOk(currentBoutique)) { hyBadgeCount = 0; return; }
@@ -206,8 +222,10 @@ function renderHygiene() {
   const sansRep = hy.app.map(function (a) { return { a: a, e: hyEtatAppareil(a, hy.rel, now) }; }).filter(function (x) { return x.e.sansReponse; });
   if (sansRep.length) h += '<div class="hy-alerte">⚠️ ' + sansRep.map(function (x) { return escapeHtml(x.a.nom) + ' à ' + hyTemp(x.e.sansReponse.temp); }).join(', ') + ' : dites ce que vous avez fait.</div>';
   const T = [['temp', 'Températures', c.t], ['net', 'Nettoyage', c.n], ['etq', 'Étiquettes', c.e]];
+  if (hySurgelOk(hy.site)) T.push(['surg', '❄️ Surgélateur', c.s]);
+  if (hy.onglet === 'surg' && !hySurgelOk(hy.site)) hy.onglet = 'temp';
   h += '<div class="hy-tabs">' + T.map(function (x) { return '<button class="hy-tab' + (hy.onglet === x[0] ? ' on' : '') + '" onclick="hy.onglet=\'' + x[0] + '\';renderHygiene()">' + x[1] + '<span class="hy-pill' + (x[2] ? '' : ' ok') + '">' + (x[2] || '✓') + '</span></button>'; }).join('') + '</div>';
-  h += hy.onglet === 'net' ? hyVueNettoyage(now) : hy.onglet === 'etq' ? hyVueEtiquettes(now) : hyVueTemperatures(now);
+  h += hy.onglet === 'net' ? hyVueNettoyage(now) : hy.onglet === 'etq' ? hyVueEtiquettes(now) : hy.onglet === 'surg' ? hyVueSurgel(now) : hyVueTemperatures(now);
   el.innerHTML = h + '</div>';
 }
 function hyChoisirPrenom(p) { hy.prenom = String(p || '').trim(); rememberPerson(hy.prenom); renderHygiene(); }
@@ -547,6 +565,162 @@ async function hyClore(id, how) {
   hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
 
+// ---------------------------------------------------------------- ❄️ Surgélateur (v20.409)
+function hySurgelOk(site) { return HY_SURGEL_SITES.indexOf(site) !== -1; }
+function hyDureeMs(ms) { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + hyP2(m % 60); }
+function hySurgelMs(x, now) { return (x.sortie_le ? new Date(x.sortie_le) : now) - new Date(x.entree_le); }
+function hySurgelTrop(x, now) { return hySurgelMs(x, now || new Date()) > HY_SURGEL_MAX_H * 3.6e6; }
+function hySurgelCongele(p) {   // durée de l'étiquette « Congelé le » : état « congelé » du produit, sinon 90 jours
+  const e = p ? hyEtatsDe(p).find(function (x) { return x.action === 'congele'; }) : null;
+  return e ? { duree: e.duree, unite: e.unite } : { duree: 90, unite: 'j' };
+}
+function hyVueSurgel(now) {
+  if (hy.surgManque) return '<div class="hy-alerte">Le surgélateur n\'est pas encore installé dans la base (migration v20.409 à lancer).</div>';
+  const enCours = hy.surg.filter(function (x) { return !x.sortie_le; }).sort(function (a, b) { return String(a.entree_le).localeCompare(String(b.entree_le)); });
+  const sortis = hy.surg.filter(function (x) { return x.sortie_le && hyISO(new Date(x.sortie_le)) === hyISO(now); }).sort(function (a, b) { return String(b.sortie_le).localeCompare(String(a.sortie_le)); });
+  let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Avant de mettre un produit au surgélateur : un appui sur le produit, l\'étiquette « Congelé le » sort (à coller avant), l\'heure est notée. À la sortie : « Sortir », l\'heure et la durée sont notées. Au-delà de ' + HY_SURGEL_MAX_H + ' h, il passe en rouge.</p><div class="hy-cols"><div>';
+  h += '<div class="hy-grp" style="margin-top:0">Au surgélateur maintenant (' + enCours.length + ')</div>';
+  h += enCours.length ? enCours.map(function (x) {
+    const trop = hySurgelTrop(x, now);
+    return '<div class="hy-row" style="' + (trop ? 'border:2px solid var(--red)' : '') + '"><div class="tx"><b>' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b><span>mis à ' + hyHm(x.entree_le) + (hyISO(new Date(x.entree_le)) !== hyISO(now) ? ' le ' + hyJM(new Date(x.entree_le)) : '') + ' par ' + escapeHtml(x.entree_par || '?') + '</span></div>'
+      + '<span class="hy-tag ' + (trop ? 'r' : 'g') + '">' + (trop ? '⚠️ ' : '') + 'depuis ' + hyDureeMs(hySurgelMs(x, now)) + '</span>'
+      + '<button class="hy-btn p" onclick="hySurgSortir(\'' + x.id + '\')">⏹ Sortir</button>'
+      + '<button class="hy-btn" onclick="hySurgAnnuler(\'' + x.id + '\')" title="Mis par erreur">✕</button></div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien au surgélateur.</div>';
+  h += '<div class="hy-grp">Sortis aujourd\'hui (' + sortis.length + ')</div>';
+  h += sortis.length ? sortis.map(function (x) {
+    const trop = hySurgelTrop(x);
+    return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b><span>' + hyHm(x.entree_le) + ' → ' + hyHm(x.sortie_le) + ' (' + hyDureeMs(hySurgelMs(x)) + ')'
+      + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + ' · sorti par ' + escapeHtml(x.sortie_par || '?') + (x.hors_norme ? '<br>→ ' + escapeHtml(x.action || '?') : '') + '</span></div>'
+      + (x.hors_norme ? '<span class="hy-tag r">hors norme</span>' : trop ? '<span class="hy-tag o">plus de ' + HY_SURGEL_MAX_H + ' h</span>' : '<span class="hy-tag g">ok</span>') + '</div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien de sorti aujourd\'hui.</div>';
+  h += '</div><div><div class="hy-grp" style="margin-top:0">Mettre au surgélateur</div>';
+  const mets = HY_METIERS.filter(function (m) { return hy.prods.some(function (p) { return p.metier === m[0]; }); });
+  const met = mets.some(function (m) { return m[0] === hyMetier(); }) ? hyMetier() : '';
+  if (mets.length) h += '<div class="hy-et" style="margin:0 0 8px"><button class="hy-chip' + (!met ? ' on' : '') + '" onclick="hyChoisirMetier(\'\')">Tout</button>' + mets.map(function (m) { return '<button class="hy-chip' + (met === m[0] ? ' on' : '') + '" onclick="hyChoisirMetier(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>';
+  const prods = met ? hy.prods.filter(function (p) { return p.metier === met; }) : hy.prods;
+  h += '<div class="hy-prods" style="margin-bottom:4px"><button style="border-style:dashed" onclick="hySurgOuvrir(null)"><b>✏️ Autre produit</b><span>j\'écris le nom</span></button></div>';
+  h += hyFamillesDe(prods).map(function (g) {
+    return '<div class="hy-grp">' + escapeHtml(g.nom) + '</div><div class="hy-prods">' + g.prods.map(function (p) {
+      return '<button onclick="hySurgOuvrir(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>❄️ congelé ' + hyDureeTxt(hySurgelCongele(p)) + '</span></button>';
+    }).join('') + '</div>';
+  }).join('');
+  return h + '</div></div>';
+}
+// le temps « depuis 1 h 12 » avance tout seul (toutes les minutes, sauf fenêtre ouverte)
+setInterval(function () {
+  const m = document.getElementById('hy-modal');
+  if (hy && hy.onglet === 'surg' && document.querySelector('#main-content .hy') && !(m && m.classList.contains('show'))) renderHygiene();
+}, 60000);
+// mise : hySg = { pid, nom, quantite, le (Date), duree, unite }
+let hySg = null;
+function hySurgOuvrir(pid) {
+  if (!hyQui()) return;
+  const p = pid ? hy.prods.find(function (x) { return x.id === pid; }) : null;
+  if (pid && !p) return;
+  const c = hySurgelCongele(p);
+  hySg = { pid: p ? p.id : null, nom: p ? p.nom : '', libre: !p, quantite: '', le: new Date(), duree: c.duree, unite: c.unite };
+  hySurgRender();
+  if (!p) setTimeout(function () { const i = document.getElementById('hy-sg-nom'); if (i) i.focus(); }, 50);
+}
+function hySurgLigneEtiq() {
+  const L = hyCalcLimite(hySg.le, hySg.duree, hySg.unite);
+  return { site: hy.site, produit_id: hySg.pid, nom: hySg.nom + (hySg.quantite ? ' (' + hySg.quantite + ')' : ''), action: 'congele', jours: hySg.unite === 'h' ? Math.ceil(hySg.duree / 24) : Math.round(hySg.duree),
+    ouvert_le: hySg.le.toISOString(), limite: L.limite, limite_at: L.limite_at, par: hyPrenom() };
+}
+function hySurgSet(k, v) {
+  if (!hySg) return;
+  if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(hySg.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); hySg.le = d; }
+  else if (k === 'duree') hySg.duree = Math.max(0, parseFloat(String(v).replace(',', '.')) || 0);
+  else if (k === 'nom') hySg.nom = String(v || '').trim();
+  else if (k === 'quantite') hySg.quantite = String(v || '').trim();
+  hySurgRender();
+}
+function hySurgRender() {
+  const S = hySg; if (!S) return;
+  let h = '<div class="modal-title">❄️ Mettre au surgélateur' + (S.libre ? '' : ' : ' + escapeHtml(S.nom)) + '</div>';
+  if (S.libre) h += '<input id="hy-sg-nom" class="hy-in" style="width:100%;font-size:18px" placeholder="Nom du produit" value="' + escapeHtml(S.nom) + '" onchange="hySurgSet(\'nom\',this.value)">';
+  h += '<div class="hy-ed"><label>Quantité <input class="hy-in" style="width:180px" placeholder="ex. 3 plaques (facultatif)" value="' + escapeHtml(S.quantite) + '" onchange="hySurgSet(\'quantite\',this.value)"></label>'
+    + '<label>Mis au surgélateur à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySurgSet(\'heure\',this.value)"></label>'
+    + '<label>Se garde congelé <input class="hy-in" style="width:80px" inputmode="decimal" value="' + String(S.duree).replace('.', ',') + '" onchange="hySurgSet(\'duree\',this.value)"> ' + (S.unite === 'h' ? 'heure(s)' : 'jour(s)') + '</label></div>';
+  h += '<div style="font-size:14px;color:var(--grey-light)">Colle l\'étiquette <b>avant</b> de mettre au surgélateur.</div>';
+  h += '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(hySurgLigneEtiq()) + '</div>';
+  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hySg=null;hyFermer()">Annuler</button>'
+    + '<button class="hy-btn" onclick="hySurgMettre(false)">Mettre sans étiquette</button><button class="hy-btn p" onclick="hySurgMettre(true)">🖨 Imprimer l\'étiquette et mettre</button></div>';
+  hyModal(h);
+}
+async function hySurgMettre(imprimer) {
+  const S = hySg; if (!S) return;
+  const i = document.getElementById('hy-sg-nom'); if (i) S.nom = i.value.trim();
+  if (!S.nom) { showToast('Écris d\'abord le nom du produit', 'error'); return; }
+  const par = hyQui(); if (!par) return;
+  let etq = null;
+  if (imprimer) {
+    const r1 = await hyEcrireOuvert(hySurgLigneEtiq());
+    if (r1.error) { showToast(hyErr(r1.error), 'error'); return; }
+    etq = r1.data; hy.ouv.push(etq);
+  }
+  const row = { site: hy.site, produit_id: S.pid, nom: S.nom, quantite: S.quantite || null, entree_le: S.le.toISOString(), entree_par: par, ouvert_id: etq ? etq.id : null };
+  const r = await supa.from('hy_surgel').insert(row).select().single();
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  hy.surg.push(r.data || row); hySg = null; hyFermer();
+  if (etq) printLabels(hyEtiquetteHtml(etq));
+  showToast('❄️ ' + S.nom + ' au surgélateur à ' + hyHm(row.entree_le), 'success');
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+// sortie : hySo = { id, le (Date), signe (-1 / 1), t (texte tapé), action }
+let hySo = null;
+function hySurgSortir(id) {
+  if (!hyQui()) return;
+  const x = hy.surg.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
+  hySo = { id: x.id, le: new Date(), signe: -1, t: '', action: '' };
+  hySortieRender();
+}
+function hySortieTemp() { const n = hyNum(hySo.t); return n == null ? null : hySo.signe * Math.abs(n); }
+function hySortieSet(k, v) {
+  if (!hySo) return;
+  if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(hySo.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); hySo.le = d; }
+  else if (k === 't') hySo.t = v;
+  else if (k === 'signe') hySo.signe = -hySo.signe;
+  else if (k === 'action') hySo.action = v;
+  hySortieRender();
+}
+function hySortieRender() {
+  const S = hySo, x = hy.surg.find(function (y) { return String(y.id) === String(S.id); }); if (!x) return;
+  const ms = S.le - new Date(x.entree_le), t = hySortieTemp(), hors = t != null && t > HY_SURGEL_TEMP;
+  let h = '<div class="modal-title">⏹ Sortir du surgélateur : ' + escapeHtml(x.nom) + '</div>';
+  h += '<div class="hy-ed"><div>Mis à <b>' + hyHm(x.entree_le) + '</b>' + (hyISO(new Date(x.entree_le)) !== hyISO(S.le) ? ' le ' + hyJM(new Date(x.entree_le)) : '') + ' par ' + escapeHtml(x.entree_par || '?') + '</div>'
+    + '<label>Sorti à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySortieSet(\'heure\',this.value)"> → <b style="font-size:18px;color:' + (ms > HY_SURGEL_MAX_H * 3.6e6 ? 'var(--red)' : 'var(--green)') + '">' + hyDureeMs(ms) + '</b> au surgélateur</label>'
+    + '<label>Température à cœur (facultatif) <button class="hy-btn" style="min-height:40px;min-width:48px;padding:2px 10px" onclick="hySortieSet(\'signe\')">' + (S.signe < 0 ? '−' : '+') + '</button>'
+    + '<input class="hy-in" style="width:90px" inputmode="decimal" placeholder="18" value="' + escapeHtml(S.t) + '" onchange="hySortieSet(\'t\',this.value)"> °C'
+    + (t != null ? ' <b style="color:' + (hors ? 'var(--red)' : 'var(--green)') + '">' + hyTemp(t) + (hors ? ' : au-dessus de ' + hyTemp(HY_SURGEL_TEMP) : ' ✓') + '</b>' : '') + '</label></div>';
+  if (hors) h += '<div class="hy-alerte" style="margin-top:8px">Qu\'avez-vous fait ?</div><div class="hy-et">' + HY_SURGEL_ACTIONS.map(function (a) { return '<button class="hy-chip' + (S.action === a ? ' on' : '') + '" onclick="hySortieSet(\'action\',this.textContent)">' + escapeHtml(a) + '</button>'; }).join('') + '</div>';
+  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button class="hy-btn" onclick="hySo=null;hyFermer()">Annuler</button><button class="hy-btn p" onclick="hySurgSortie()">⏹ Sorti à ' + hyHm(S.le.toISOString()) + '</button></div>';
+  hyModal(h);
+}
+async function hySurgSortie() {
+  const S = hySo; if (!S) return;
+  const par = hyQui(); if (!par) return;
+  const x = hy.surg.find(function (y) { return String(y.id) === String(S.id); }); if (!x) return;
+  if (S.le < new Date(x.entree_le)) { showToast('L\'heure de sortie est avant l\'heure de mise', 'error'); return; }
+  const t = hySortieTemp(), hors = t != null && t > HY_SURGEL_TEMP;
+  if (hors && !S.action) { showToast('Dis ce que vous avez fait (température au-dessus de ' + hyTemp(HY_SURGEL_TEMP) + ')', 'error'); return; }
+  const patch = { sortie_le: S.le.toISOString(), sortie_par: par, temp_coeur: t, hors_norme: hors, action: hors ? S.action : null };
+  const r = await supa.from('hy_surgel').update(patch).eq('id', x.id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  Object.assign(x, patch); hySo = null; hyFermer();
+  showToast('⏹ ' + x.nom + ' sorti à ' + hyHm(patch.sortie_le) + ' (' + hyDureeMs(hySurgelMs(x)) + ')', 'success');
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+async function hySurgAnnuler(id) {
+  const x = hy.surg.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
+  if (!confirm('« ' + x.nom + ' » mis au surgélateur par erreur ? Il sera retiré de la liste.')) return;
+  const r = await supa.from('hy_surgel').update({ annule: true }).eq('id', x.id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  hy.surg = hy.surg.filter(function (y) { return y !== x; });
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+
 // ---------------------------------------------------------------- BackOffice
 async function hyAdminCharger() {
   const lun = hyD(hyA.semaine), dim = hyAdd(lun, 7);
@@ -576,7 +750,9 @@ async function hyAdminCharger() {
     al = await hyTout(supa.from('hy_alertes').select('*').gte('debut', hyAdd(lun, -1).toISOString()).lt('debut', dim.toISOString()).order('debut'));
     (await hyTout(supa.from('hy_config').select('*'))).forEach(function (x) { cfg[x.cle] = x.valeur; });
   } catch (e) {}
-  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou, four: four, bons: bons, bl: lb, sondes: so, alertes: al, cfg: cfg };
+  let sg = [];   // v20.409 — surgélateur de la semaine (sans la migration : rien)
+  try { sg = (await hyTout(supa.from('hy_surgel').select('*').gte('entree_le', lun.toISOString()).lt('entree_le', dim.toISOString()).order('entree_le'))).filter(function (x) { return !x.annule; }); } catch (e) {}
+  hyA.data = { app: ap, rel: rel, taches: ta, faits: fa, prods: pr, ouv: ou, four: four, bons: bons, bl: lb, sondes: so, alertes: al, cfg: cfg, surg: sg };
 }
 function hyAppNom(D, id) { const a = (D.app || []).find(function (x) { return x.id === id; }); return a ? a.nom : 'Appareil ?'; }
 function hyAlerteTxt(x) {
@@ -623,10 +799,17 @@ function hyBilanJour(D, site, d) {
   (D.bons || []).filter(function (b) { return b.site === site && hyISO(new Date(b.saisi_le)) === iso; }).forEach(function (b) {
     out.lignes.push({ k: 'rec', nom: hyFourNom(D, b) + (b.numero ? ' · bon n° ' + b.numero : ''), ok: true, hors: !!b.recep_hors, txt: hyRecepTxt(D, b) });
   });
+  (D.surg || []).filter(function (x) { return x.site === site && hyISO(new Date(x.entree_le)) === iso; }).forEach(function (x) {
+    out.lignes.push({ k: 'surg', nom: x.nom + (x.quantite ? ' · ' + x.quantite : ''), ok: !!x.sortie_le && !hySurgelTrop(x), hors: !!x.hors_norme, txt: hySurgelTxt(x) });
+  });
   D.ouv.filter(function (o) { return o.site === site && hyISO(new Date(o.ouvert_le)) === iso; }).forEach(function (o) {
     out.lignes.push({ k: 'etq', nom: o.nom, ok: true, txt: hyEtatLib(o.action, true).toLowerCase() + ' ' + hyHm(o.ouvert_le) + ' par ' + (o.par || '') + ', jusqu\'au ' + hyLimiteTxt(o) + (o.clos ? ' · ' + (o.clos === 'jete' ? 'jeté' : o.clos) + ' le ' + hyJM(new Date(o.clos_le)) : '') });
   });
   return out;
+}
+function hySurgelTxt(x) {
+  return 'mis à ' + hyHm(x.entree_le) + ' par ' + (x.entree_par || '?') + (x.sortie_le ? ', sorti à ' + hyHm(x.sortie_le) + (hyISO(new Date(x.sortie_le)) !== hyISO(new Date(x.entree_le)) ? ' le ' + hyJM(new Date(x.sortie_le)) : '') + ' par ' + (x.sortie_par || '?') + ' · ' + hyDureeMs(hySurgelMs(x)) : ' · toujours au surgélateur')
+    + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + (x.hors_norme ? ' · HORS NORME → ' + (x.action || '?') : '') + (x.sortie_le && hySurgelTrop(x) ? ' · plus de ' + HY_SURGEL_MAX_H + ' h' : '');
 }
 function renderHygieneAdmin() {
   const el = document.getElementById('main-content'); if (!el || !hyA) return;
@@ -655,7 +838,7 @@ function hyAdminRegistre() {
     const b = hyBilanJour(D, hyA.jour.site, hyD(hyA.jour.date)) || { lignes: [] };
     h += '<div class="hy-grp">' + escapeHtml(hySiteNom(hyA.jour.site)) + ' · ' + hyJour(hyD(hyA.jour.date)) + '</div>';
     h += b.lignes.length ? b.lignes.map(function (l) {
-      return '<div class="hy-row"><div class="tx"><b>' + (l.k === 'temp' ? '🌡 ' : l.k === 'net' ? '🧽 ' : l.k === 'rec' ? '📦 ' : '🏷 ') + escapeHtml(l.nom) + '</b><span>' + escapeHtml(l.txt) + '</span></div><span class="hy-tag ' + (l.hors ? 'r' : l.ok ? 'g' : 'r') + '">' + (l.hors ? 'hors norme' : l.ok ? 'ok' : 'oubli') + '</span></div>';
+      return '<div class="hy-row"><div class="tx"><b>' + (l.k === 'temp' ? '🌡 ' : l.k === 'net' ? '🧽 ' : l.k === 'rec' ? '📦 ' : l.k === 'surg' ? '❄️ ' : '🏷 ') + escapeHtml(l.nom) + '</b><span>' + escapeHtml(l.txt) + '</span></div><span class="hy-tag ' + (l.hors ? 'r' : l.ok ? 'g' : l.k === 'surg' ? 'o' : 'r') + '">' + (l.hors ? 'hors norme' : l.ok ? 'ok' : l.k === 'surg' ? 'à vérifier' : 'oubli') + '</span></div>';
     }).join('') : '<div style="color:var(--grey-light)">Rien de prévu ce jour-là.</div>';
   }
   const hors = D.rel.filter(function (r) { return r.hors_norme; });
@@ -676,6 +859,12 @@ function hyAdminRegistre() {
     const lots = hyLots(D, b);
     return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(b.site)) + ' · ' + escapeHtml(hyFourNom(D, b)) + ', ' + hyJour(new Date(b.saisi_le)) + '</b><span>' + escapeHtml(hyRecepTxt(D, b)) + (lots.length ? '<br>' + escapeHtml(lots.join(' · ')) : '') + '</span></div><span class="hy-tag ' + (b.recep_hors ? 'r' : 'g') + '">' + (b.recep_hors ? 'hors norme' : 'conforme') + '</span></div>';
   }).join('') : '<div style="color:var(--grey-light)">Aucune cette semaine. Le contrôle se fait dans 📸 Bon, pour les fournisseurs réglés dans Réglages.</div>';
+  const sgs = D.surg || [];
+  if (sgs.length) {
+    const pb = sgs.filter(function (x) { return x.hors_norme || hySurgelTrop(x); }).length;
+    h += '<div class="hy-grp">❄️ Surgélateur · ' + sgs.length + ' passage' + (sgs.length > 1 ? 's' : '') + (pb ? ', dont ' + pb + ' à vérifier' : '') + '</div>';
+    h += sgs.map(function (x) { const k = x.hors_norme ? 'r' : hySurgelTrop(x) ? 'o' : 'g'; return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(x.site)) + ' · ' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + ', ' + hyJour(new Date(x.entree_le)) + '</b><span>' + escapeHtml(hySurgelTxt(x)) + '</span></div><span class="hy-tag ' + k + '">' + (x.hors_norme ? 'hors norme' : k === 'o' ? 'plus de ' + HY_SURGEL_MAX_H + ' h' : 'ok') + '</span></div>'; }).join('');
+  }
   const jetes = D.ouv.filter(function (o) { return o.clos === 'jete' && o.clos_le && new Date(o.clos_le) >= lun && new Date(o.clos_le) < hyAdd(lun, 7); });
   if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>' + escapeHtml(hyEtatLib(o.action).toLowerCase()) + ' ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');
   return h;
@@ -688,7 +877,7 @@ function hyAdminRegistreHtml() {
   HY_SITES.forEach(function (s, i) {
     const apps = D.app.filter(function (a) { return a.site === s && a.actif !== false; });
     const taches = D.taches.filter(function (t) { return t.site === s && t.actif !== false; });
-    if (!apps.length && !taches.length && !(D.bons || []).some(function (b) { return b.site === s; })) return;
+    if (!apps.length && !taches.length && !(D.bons || []).some(function (b) { return b.site === s; }) && !(D.surg || []).some(function (x) { return x.site === s; })) return;
     h += '<div style="' + (i ? 'page-break-before:always;' : '') + 'margin-top:4mm"><h1 style="font-size:14pt">' + escapeHtml(hySiteNom(s)) + '</h1>';
     if (apps.length) {
       h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Températures</h2><table><thead><tr><th>Jour</th>' + apps.map(function (a) { return '<th>' + escapeHtml(a.nom) + '<br><small>' + escapeHtml(hyLimites(a)) + '</small></th>'; }).join('') + '</tr></thead><tbody>';
@@ -720,6 +909,11 @@ function hyAdminRegistreHtml() {
     if (rb.length) {
       h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Contrôle à réception</h2><table><thead><tr><th>Jour</th><th>Fournisseur</th><th>Bon</th><th>Type</th><th>Temp.</th><th>Camion</th><th>Emballages</th><th>Lots / DLC</th><th>Par</th><th>Décision</th></tr></thead><tbody>'
         + rb.map(function (b) { return '<tr><td>' + hyJM(new Date(b.saisi_le)) + ' ' + hyHm(b.pointe_le || b.saisi_le) + '</td><td>' + escapeHtml(hyFourNom(D, b)) + '</td><td>' + escapeHtml(b.numero || '') + '</td><td>' + (b.recep_type === 'surgele' ? 'surgelé' : 'frais') + '</td><td>' + (b.recep_hors ? '<b>' : '') + hyTemp(b.recep_temp) + (b.recep_hors ? '</b>' : '') + '</td><td>' + (b.recep_camion === false ? '<b>non</b>' : 'ok') + '</td><td>' + (b.recep_emballage === false ? '<b>non</b>' : 'ok') + '</td><td><small>' + escapeHtml(hyLots(D, b).join(' ; ')) + '</small></td><td>' + escapeHtml(b.pointe_par || '') + '</td><td>' + (b.recep_hors ? '<b>' + escapeHtml(b.recep_action || '?') + '</b>' : 'accepté') + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    const sgs = (D.surg || []).filter(function (x) { return x.site === s; });
+    if (sgs.length) {
+      h += '<h2 style="font-size:11pt;margin:3mm 0 1mm">Surgélateur</h2><table><thead><tr><th>Produit</th><th>Quantité</th><th>Mis le</th><th>Par</th><th>Sorti le</th><th>Par</th><th>Durée</th><th>T° à cœur</th><th>Action</th></tr></thead><tbody>'
+        + sgs.map(function (x) { const trop = hySurgelTrop(x); return '<tr><td>' + escapeHtml(x.nom) + '</td><td>' + escapeHtml(x.quantite || '') + '</td><td>' + hyJM(new Date(x.entree_le)) + ' ' + hyHm(x.entree_le) + '</td><td>' + escapeHtml(x.entree_par || '') + '</td><td>' + (x.sortie_le ? hyJM(new Date(x.sortie_le)) + ' ' + hyHm(x.sortie_le) : '<b>pas sorti</b>') + '</td><td>' + escapeHtml(x.sortie_par || '') + '</td><td>' + (trop ? '<b>' : '') + hyDureeMs(hySurgelMs(x)) + (trop ? '</b>' : '') + '</td><td>' + (x.hors_norme ? '<b>' : '') + hyTemp(x.temp_coeur) + (x.hors_norme ? '</b>' : '') + '</td><td>' + escapeHtml(x.hors_norme ? (x.action || '?') : '') + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     const ou = D.ouv.filter(function (o) { return o.site === s && new Date(o.ouvert_le) >= lun && new Date(o.ouvert_le) < hyAdd(lun, 7); });
     if (ou.length) {
