@@ -1057,7 +1057,7 @@ l'ancien formulaire reste en « Formulaire rapide ») et Fiches → 🥐 Produit
   + chefs pâtissier / tourier = Matières, Recettes, Produits **sans aucun prix** (`ftPrix()`, classe `sans-prix`), pas de produit acheté. Codes réglés dans
   BackOffice → Codes et accès, **uniques** (`CODES_FICHES`), lisibles seulement depuis le BackOffice. Tests : spec 90 (+ 72, 83 adaptées).
 
-## ⚖️ Comparatif des prix + 🛒 Commande fournisseurs (v20.407, 16/12/2026, maquettes `comparatif-prix-mockup.html` et `commande-fournisseurs-mockup.html`, migration `migration-v20.407-comparatif-commandes.sql` à lancer)
+## ⚖️ Comparatif des prix + 🛒 Commande fournisseurs (v20.407, 16/12/2026, maquettes `comparatif-prix-mockup.html` et `commande-fournisseurs-mockup.html`, migration `migration-v20.407-comparatif-commandes.sql` **lancée par Phil le 16/12/2026**)
 
 Phil : « comparatif de prix entre mes fournisseurs avec code couleur, hausse / baisse, prix bloqués » (choix : tableau + courbes) puis « une liste de
 pointage : en face du produit, en vert le fournisseur chez qui commander » + « donner accès au responsable au niveau des tarifs » (choix B : liste
