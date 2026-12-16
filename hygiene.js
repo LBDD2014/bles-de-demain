@@ -116,7 +116,26 @@ async function hyTout(q) { const r = await q; if (r.error) throw r.error; return
     + '[data-hylong]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}'
     + '.hy-ed{background:#FAF6EE;border-radius:12px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:8px;font-size:15px}'
     + '.hy-ed label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}'
-    + '.hy-et{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}';
+    + '.hy-et{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}'
+    + '.hy-sg-big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:6px}'
+    + '.hy-sg-big button{border:0;border-radius:18px;min-height:118px;font:inherit;font-weight:700;font-size:22px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 3px 0 rgba(0,0,0,.18)}'
+    + '.hy-sg-big button span{font-size:34px;line-height:1}.hy-sg-big button small{font-weight:400;font-size:13px;opacity:.9}'
+    + '.hy-sg-big .in{background:var(--blue,#2C5F8A)}.hy-sg-big .out{background:var(--green)}.hy-sg-big button:disabled{opacity:.4;cursor:default}'
+    + '.hy-sg-card{background:#fff;border:2px solid #E5DCC8;border-radius:14px;padding:9px 12px;margin-bottom:7px;cursor:pointer}'
+    + '.hy-sg-card .l1{display:flex;justify-content:space-between;gap:8px;align-items:center}.hy-sg-card .l2{font-size:13px;color:var(--grey-light);margin-top:2px}'
+    + '.hy-sg-card.o{border-color:var(--orange)}.hy-sg-card.r{border-color:var(--red);background:#FFF5F5}.hy-sg-card.sel{border-color:var(--green);background:#E4EFE6}'
+    + '.hy-cd{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue,#2C5F8A);white-space:nowrap}.hy-sg-card.o .hy-cd{color:var(--orange)}.hy-sg-card.r .hy-cd{color:var(--red)}'
+    + '.hy-sg-bar{height:9px;border-radius:5px;background:#EEE7D8;margin-top:7px;overflow:hidden}.hy-sg-bar i{display:block;height:100%;border-radius:5px;background:var(--blue,#2C5F8A)}'
+    + '.hy-sg-card.o .hy-sg-bar i{background:var(--orange)}.hy-sg-card.r .hy-sg-bar i{background:var(--red)}'
+    + '.hy-sg-tiroir{margin-top:10px}.hy-sg-tiroir summary{background:#fff;border:1px solid #E5DCC8;border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer;margin-bottom:7px}'
+    + '.hy-sg-prods{max-height:260px;overflow-y:auto;margin-top:4px}.hy-sg-prods button.on{border-color:var(--blue,#2C5F8A);background:#E3ECF5}'
+    + '.hy-btn.hy-sg-in{background:var(--blue,#2C5F8A);border-color:var(--blue,#2C5F8A);color:#fff}.hy-btn.hy-sg-out{background:var(--green);border-color:var(--green);color:#fff}'
+    + '#hy-alarme{position:fixed;inset:0;z-index:100000;background:rgba(46,48,68,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:20px;overflow-y:auto}'
+    + '#hy-alarme .bell{font-size:76px;animation:hydring .5s infinite alternate}@keyframes hydring{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}'
+    + '#hy-alarme h2{margin:0;font-size:32px;color:var(--gold-light,#E8D5A3)}#hy-alarme .p{font-size:24px;font-weight:700}#hy-alarme .s{font-size:14px;opacity:.85}'
+    + '#hy-alarme .hy-al-item{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;border-top:1px solid rgba(255,255,255,.15)}'
+    + '#hy-alarme .b{border:0;border-radius:18px;padding:16px 22px;font:inherit;font-weight:700;font-size:21px;min-width:270px;cursor:pointer}'
+    + '#hy-alarme .b.ok{background:var(--green);color:#fff}#hy-alarme .b.snz{background:#fff;color:#2E3044;font-size:16px;min-width:200px;padding:10px}';
   document.head.appendChild(st);
 })();
 
@@ -182,7 +201,7 @@ function hyCompte(s, now) {
   const t = s.app.filter(function (a) { const e = hyEtatAppareil(a, s.rel, now); return e.aNoter || e.sansReponse; }).length;
   const n = s.taches.filter(function (x) { return hyEtatTache(x, s.faits, now).du; }).length;
   const e = s.ouv.filter(function (o) { return hyEtatOuvert(o, now).n <= 0; }).length;
-  const sg = (s.surg || []).filter(function (x) { return !x.sortie_le && hySurgelTrop(x, now); }).length;   // v20.409 — au surgélateur depuis plus de 2 h
+  const sg = (s.surg || []).filter(function (x) { return !x.sortie_le && hySurgelFin(x) <= now; }).length;   // v20.410 — à sortir (le minuteur a sonné)
   return { t: t, n: n, e: e, s: sg, total: t + e + sg };   // v20.383 — pastille de l'onglet : températures + à jeter (le nettoyage a sa pastille dans l'onglet)
 }
 async function hyBadgeMaj() {   // pastille de l'onglet, chargée en arrière-plan à l'entrée de la boutique
@@ -565,63 +584,89 @@ async function hyClore(id, how) {
   hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
 
-// ---------------------------------------------------------------- ❄️ Surgélateur (v20.409)
+// ---------------------------------------------------------------- ❄️ Surgélateur (v20.409 ; v20.410 : ENTRÉE / SORTIE, minuteur, sonnerie)
+// Phil (16/12) : « beaucoup à scroller », « un bouton entrée et sortie du surgélateur », « que ça lance un minuteur et sonne pour
+// rappeler aux équipes ». Maquette surgelateur-mockup.html validée (« ça c'est top »).
+// À 2 h : alerte plein écran par-dessus toute l'app + sonnerie jusqu'à « C'est sorti » ; « Encore 10 min » ; personne au bout de
+// 15 min → sortie notée à 2 h, sortie_par = 'auto' (l'app, et la tâche de la base pour une tablette éteinte : migration v20.410).
+const HY_SURGEL_RAPPEL_MIN = 10;   // « Encore 10 min »
+const HY_SURGEL_AUTO_MIN = 15;     // sans réponse : sortie notée à 2 h
 function hySurgelOk(site) { return HY_SURGEL_SITES.indexOf(site) !== -1; }
 function hyDureeMs(ms) { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + hyP2(m % 60); }
-function hySurgelMs(x, now) { return (x.sortie_le ? new Date(x.sortie_le) : now) - new Date(x.entree_le); }
-function hySurgelTrop(x, now) { return hySurgelMs(x, now || new Date()) > HY_SURGEL_MAX_H * 3.6e6; }
+function hySurgelMs(x, now) { return (x.sortie_le ? new Date(x.sortie_le) : now || new Date()) - new Date(x.entree_le); }
+// v20.410 — minuteur par entrée (Phil : « 2 h par défaut sur les crèmes à chaud et les mousses, 1 h sur le reste, modifiable ») ;
+// hy_surgel.duree_min ; une ligne sans durée (avant la v20.410) = 2 h.
+const HY_SURGEL_MINUTES = [30, 60, 90, 120, 180];
+function hySurgDefautMin(nom) { const n = String(nom || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return /mousse|creme\s*(a\s*)?chaud/.test(n) ? 120 : 60; }
+function hySurgDuree(x) { return (x && +x.duree_min > 0 ? +x.duree_min : HY_SURGEL_MAX_H * 60) * 6e4; }
+function hySurgelTrop(x, now) { return x.sortie_par !== 'auto' && hySurgelMs(x, now || new Date()) > hySurgDuree(x) + 6e4; }
+function hySurgelFin(x) { return new Date(new Date(x.entree_le).getTime() + hySurgDuree(x)); }
+function hyCompteRebours(ms) { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 3600) + ':' + hyP2(Math.floor(s / 60) % 60) + ':' + hyP2(s % 60); }
 function hySurgelCongele(p) {   // durée de l'étiquette « Congelé le » : état « congelé » du produit, sinon 90 jours
   const e = p ? hyEtatsDe(p).find(function (x) { return x.action === 'congele'; }) : null;
   return e ? { duree: e.duree, unite: e.unite } : { duree: 90, unite: 'j' };
 }
+function hySurgelDedans() { return (hy && hy.surg || []).filter(function (x) { return !x.sortie_le; }).sort(function (a, b) { return String(a.entree_le).localeCompare(String(b.entree_le)); }); }
 function hyVueSurgel(now) {
   if (hy.surgManque) return '<div class="hy-alerte">Le surgélateur n\'est pas encore installé dans la base (migration v20.409 à lancer).</div>';
-  const enCours = hy.surg.filter(function (x) { return !x.sortie_le; }).sort(function (a, b) { return String(a.entree_le).localeCompare(String(b.entree_le)); });
+  const dedans = hySurgelDedans();
   const sortis = hy.surg.filter(function (x) { return x.sortie_le && hyISO(new Date(x.sortie_le)) === hyISO(now); }).sort(function (a, b) { return String(b.sortie_le).localeCompare(String(a.sortie_le)); });
-  let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Avant de mettre un produit au surgélateur : un appui sur le produit, l\'étiquette « Congelé le » sort (à coller avant), l\'heure est notée. À la sortie : « Sortir », l\'heure et la durée sont notées. Au-delà de ' + HY_SURGEL_MAX_H + ' h, il passe en rouge.</p><div class="hy-cols"><div>';
-  h += '<div class="hy-grp" style="margin-top:0">Au surgélateur maintenant (' + enCours.length + ')</div>';
-  h += enCours.length ? enCours.map(function (x) {
-    const trop = hySurgelTrop(x, now);
-    return '<div class="hy-row" style="' + (trop ? 'border:2px solid var(--red)' : '') + '"><div class="tx"><b>' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b><span>mis à ' + hyHm(x.entree_le) + (hyISO(new Date(x.entree_le)) !== hyISO(now) ? ' le ' + hyJM(new Date(x.entree_le)) : '') + ' par ' + escapeHtml(x.entree_par || '?') + '</span></div>'
-      + '<span class="hy-tag ' + (trop ? 'r' : 'g') + '">' + (trop ? '⚠️ ' : '') + 'depuis ' + hyDureeMs(hySurgelMs(x, now)) + '</span>'
-      + '<button class="hy-btn p" onclick="hySurgSortir(\'' + x.id + '\')">⏹ Sortir</button>'
-      + '<button class="hy-btn" onclick="hySurgAnnuler(\'' + x.id + '\')" title="Mis par erreur">✕</button></div>';
-  }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien au surgélateur.</div>';
-  h += '<div class="hy-grp">Sortis aujourd\'hui (' + sortis.length + ')</div>';
+  let h = '<div class="hy-sg-big"><button class="in" onclick="hySurgOuvrir()"><span>❄️</span>ENTRÉE<small>mettre au surgélateur</small></button>'
+    + '<button class="out" onclick="hySurgSortir()"' + (dedans.length ? '' : ' disabled') + '><span>⏹</span>SORTIE<small>sortir du surgélateur</small></button></div>';
+  h += '<div class="hy-grp">Dedans maintenant (' + dedans.length + ')</div>';
+  h += dedans.length ? dedans.map(function (x) {
+    const reste = hySurgelFin(x) - now, pct = Math.min(100, Math.max(0, 100 - reste / (hySurgDuree(x) / 100)));
+    const cls = reste <= 0 ? 'r' : reste <= 9e5 ? 'o' : 'b';
+    return '<div class="hy-sg-card ' + cls + '" onclick="hySurgSortir(\'' + x.id + '\')"><div class="l1"><b>' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b>'
+      + '<span class="hy-cd" data-fin="' + hySurgelFin(x).getTime() + '">' + (reste <= 0 ? '⏰ à sortir' : '⏱ ' + hyCompteRebours(reste)) + '</span></div>'
+      + '<div class="l2">entré à ' + hyHm(x.entree_le) + (hyISO(new Date(x.entree_le)) !== hyISO(now) ? ' le ' + hyJM(new Date(x.entree_le)) : '') + ' par ' + escapeHtml(x.entree_par || '?') + ' · sonne à ' + hyHm(hySurgelFin(x).toISOString()) + '</div>'
+      + '<div class="hy-sg-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></div>';
+  }).join('') : '<div style="color:var(--grey-light);padding:6px 2px">Rien au surgélateur.</div>';
+  const nAuto = sortis.filter(function (x) { return x.sortie_par === 'auto'; }).length;
+  h += '<details class="hy-sg-tiroir"><summary>Sortis aujourd\'hui (' + sortis.length + ')' + (nAuto ? ' <span class="hy-tag" style="background:#F2EEE6;color:var(--grey-light)">' + nAuto + ' auto</span>' : '') + '</summary>';
   h += sortis.length ? sortis.map(function (x) {
-    const trop = hySurgelTrop(x);
+    const auto = x.sortie_par === 'auto';
     return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b><span>' + hyHm(x.entree_le) + ' → ' + hyHm(x.sortie_le) + ' (' + hyDureeMs(hySurgelMs(x)) + ')'
-      + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + ' · sorti par ' + escapeHtml(x.sortie_par || '?') + (x.hors_norme ? '<br>→ ' + escapeHtml(x.action || '?') : '') + '</span></div>'
-      + (x.hors_norme ? '<span class="hy-tag r">hors norme</span>' : trop ? '<span class="hy-tag o">plus de ' + HY_SURGEL_MAX_H + ' h</span>' : '<span class="hy-tag g">ok</span>') + '</div>';
+      + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + (auto ? ' · sortie notée toute seule' : ' · ' + escapeHtml(x.sortie_par || '?')) + (x.hors_norme ? '<br>→ ' + escapeHtml(x.action || '?') : '') + '</span></div>'
+      + (x.hors_norme ? '<span class="hy-tag r">hors norme</span>' : auto ? '<span class="hy-tag" style="background:#F2EEE6;color:var(--grey-light)">⏱ auto</span>' : hySurgelTrop(x) ? '<span class="hy-tag o">plus de ' + hyDureeMs(hySurgDuree(x)) + '</span>' : '<span class="hy-tag g">ok</span>')
+      + '<button class="hy-btn" style="min-height:36px" onclick="hySurgCorriger(\'' + x.id + '\')" title="Corriger l\'heure de sortie">✏️</button></div>';
   }).join('') : '<div style="color:var(--grey-light);padding:8px">Rien de sorti aujourd\'hui.</div>';
-  h += '</div><div><div class="hy-grp" style="margin-top:0">Mettre au surgélateur</div>';
-  const mets = HY_METIERS.filter(function (m) { return hy.prods.some(function (p) { return p.metier === m[0]; }); });
-  const met = mets.some(function (m) { return m[0] === hyMetier(); }) ? hyMetier() : '';
-  if (mets.length) h += '<div class="hy-et" style="margin:0 0 8px"><button class="hy-chip' + (!met ? ' on' : '') + '" onclick="hyChoisirMetier(\'\')">Tout</button>' + mets.map(function (m) { return '<button class="hy-chip' + (met === m[0] ? ' on' : '') + '" onclick="hyChoisirMetier(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>';
-  const prods = met ? hy.prods.filter(function (p) { return p.metier === met; }) : hy.prods;
-  h += '<div class="hy-prods" style="margin-bottom:4px"><button style="border-style:dashed" onclick="hySurgOuvrir(null)"><b>✏️ Autre produit</b><span>j\'écris le nom</span></button></div>';
-  h += hyFamillesDe(prods).map(function (g) {
-    return '<div class="hy-grp">' + escapeHtml(g.nom) + '</div><div class="hy-prods">' + g.prods.map(function (p) {
-      return '<button onclick="hySurgOuvrir(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>❄️ congelé ' + hyDureeTxt(hySurgelCongele(p)) + '</span></button>';
-    }).join('') + '</div>';
-  }).join('');
-  return h + '</div></div>';
+  return h + '</details>';
 }
-// le temps « depuis 1 h 12 » avance tout seul (toutes les minutes, sauf fenêtre ouverte)
-setInterval(function () {
-  const m = document.getElementById('hy-modal');
-  if (hy && hy.onglet === 'surg' && document.querySelector('#main-content .hy') && !(m && m.classList.contains('show'))) renderHygiene();
-}, 60000);
-// mise : hySg = { pid, nom, quantite, le (Date), duree, unite }
+// ENTRÉE : hySg = { pid, nom, libre, quantite, le (Date), duree, unite, q (recherche), filtre ('recents' / métier / 'libre') }
 let hySg = null;
+function hySurgRecents() {   // les produits les plus souvent mis ici (7 derniers jours chargés)
+  const n = {}; (hy.surg || []).forEach(function (x) { if (x.produit_id) n[x.produit_id] = (n[x.produit_id] || 0) + 1; });
+  return hy.prods.filter(function (p) { return n[p.id]; }).sort(function (a, b) { return n[b.id] - n[a.id]; }).slice(0, 8);
+}
 function hySurgOuvrir(pid) {
   if (!hyQui()) return;
-  const p = pid ? hy.prods.find(function (x) { return x.id === pid; }) : null;
-  if (pid && !p) return;
+  hySg = { pid: null, nom: '', libre: false, quantite: '', le: new Date(), duree: 90, unite: 'j', minutes: 60, q: '', filtre: hySurgRecents().length ? 'recents' : (hyMetier() || '') };
+  if (pid) hySurgChoisir(pid); else hySurgRender();
+}
+function hySurgChoisir(pid) {
+  const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p || !hySg) return;
   const c = hySurgelCongele(p);
-  hySg = { pid: p ? p.id : null, nom: p ? p.nom : '', libre: !p, quantite: '', le: new Date(), duree: c.duree, unite: c.unite };
+  Object.assign(hySg, { pid: p.id, nom: p.nom, libre: false, duree: c.duree, unite: c.unite, minutes: hySurgDefautMin(p.nom) });
   hySurgRender();
-  if (!p) setTimeout(function () { const i = document.getElementById('hy-sg-nom'); if (i) i.focus(); }, 50);
+}
+function hySurgFiltre(f) { if (!hySg) return; hySg.filtre = f; if (f === 'libre') Object.assign(hySg, { pid: null, nom: '', libre: true, duree: 90, unite: 'j' }); hySurgRender(); if (f === 'libre') setTimeout(function () { const i = document.getElementById('hy-sg-nom'); if (i) i.focus(); }, 50); }
+function hySurgChercher(v) {
+  if (!hySg) return; hySg.q = v;
+  const el = document.getElementById('hy-sg-liste');
+  if (el) { el.innerHTML = hySurgListeHtml(); return; }
+  Object.assign(hySg, { libre: false, filtre: '' }); hySurgRender();   // on était sur « ✏️ Autre » : retour à la liste
+  const i = document.querySelector('#hy-modal input.hy-in'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function hySurgListeHtml() {
+  const nz = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe'); };
+  const S = hySg, q = nz(S.q).trim();
+  let L = q.length >= 2 ? hy.prods.filter(function (p) { return nz(p.nom).indexOf(q) !== -1; })
+    : S.filtre === 'recents' ? hySurgRecents() : S.filtre ? hy.prods.filter(function (p) { return p.metier === S.filtre; }) : [];
+  if (!L.length) return '<div style="color:var(--grey-light);font-size:14px;padding:4px 2px">' + (q.length >= 2 ? 'Aucun produit. Essaie « ✏️ Autre ».' : 'Tape 2 lettres ou choisis une puce.') + '</div>';
+  return L.slice(0, 24).map(function (p) {
+    return '<button class="' + (S.pid === p.id ? 'on' : '') + '" onclick="hySurgChoisir(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>congelé ' + hyDureeTxt(hySurgelCongele(p)) + '</span></button>';
+  }).join('');
 }
 function hySurgLigneEtiq() {
   const L = hyCalcLimite(hySg.le, hySg.duree, hySg.unite);
@@ -632,27 +677,37 @@ function hySurgSet(k, v) {
   if (!hySg) return;
   if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(hySg.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); hySg.le = d; }
   else if (k === 'duree') hySg.duree = Math.max(0, parseFloat(String(v).replace(',', '.')) || 0);
-  else if (k === 'nom') hySg.nom = String(v || '').trim();
+  else if (k === 'nom') { hySg.nom = String(v || '').trim(); if (!hySg.minutesTouche) hySg.minutes = hySurgDefautMin(hySg.nom); }
+  else if (k === 'minutes') { hySg.minutes = +v || 60; hySg.minutesTouche = true; }
   else if (k === 'quantite') hySg.quantite = String(v || '').trim();
   hySurgRender();
 }
 function hySurgRender() {
   const S = hySg; if (!S) return;
-  let h = '<div class="modal-title">❄️ Mettre au surgélateur' + (S.libre ? '' : ' : ' + escapeHtml(S.nom)) + '</div>';
-  if (S.libre) h += '<input id="hy-sg-nom" class="hy-in" style="width:100%;font-size:18px" placeholder="Nom du produit" value="' + escapeHtml(S.nom) + '" onchange="hySurgSet(\'nom\',this.value)">';
-  h += '<div class="hy-ed"><label>Quantité <input class="hy-in" style="width:180px" placeholder="ex. 3 plaques (facultatif)" value="' + escapeHtml(S.quantite) + '" onchange="hySurgSet(\'quantite\',this.value)"></label>'
-    + '<label>Mis au surgélateur à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySurgSet(\'heure\',this.value)"></label>'
-    + '<label>Se garde congelé <input class="hy-in" style="width:80px" inputmode="decimal" value="' + String(S.duree).replace('.', ',') + '" onchange="hySurgSet(\'duree\',this.value)"> ' + (S.unite === 'h' ? 'heure(s)' : 'jour(s)') + '</label></div>';
-  h += '<div style="font-size:14px;color:var(--grey-light)">Colle l\'étiquette <b>avant</b> de mettre au surgélateur.</div>';
-  h += '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(hySurgLigneEtiq()) + '</div>';
-  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hySg=null;hyFermer()">Annuler</button>'
-    + '<button class="hy-btn" onclick="hySurgMettre(false)">Mettre sans étiquette</button><button class="hy-btn p" onclick="hySurgMettre(true)">🖨 Imprimer l\'étiquette et mettre</button></div>';
+  const mets = HY_METIERS.filter(function (m) { return hy.prods.some(function (p) { return p.metier === m[0]; }); });
+  const F = (hySurgRecents().length ? [['recents', 'Derniers mis']] : []).concat(mets).concat([['libre', '✏️ Autre']]);
+  let h = '<div class="modal-title">❄️ Entrée au surgélateur</div>';
+  h += '<input class="hy-in" style="width:100%;font-size:17px" placeholder="🔍 Chercher un produit (2 lettres)" value="' + escapeHtml(S.q) + '" oninput="hySurgChercher(this.value)">';
+  h += '<div class="hy-et">' + F.map(function (f) { return '<button class="hy-chip' + (S.filtre === f[0] && !(S.q && S.q.length >= 2) ? ' on' : '') + '" onclick="hySurgFiltre(\'' + f[0] + '\')">' + f[1] + '</button>'; }).join('') + '</div>';
+  if (S.libre) h += '<input id="hy-sg-nom" class="hy-in" style="width:100%;font-size:17px;margin-top:6px" placeholder="Nom du produit" value="' + escapeHtml(S.nom) + '" onchange="hySurgSet(\'nom\',this.value)">';
+  else h += '<div id="hy-sg-liste" class="hy-prods hy-sg-prods">' + hySurgListeHtml() + '</div>';
+  if (S.nom || S.libre) {
+    h += '<div class="hy-ed"><label>Quantité <input class="hy-in" style="width:170px" placeholder="ex. 3 plaques (facultatif)" value="' + escapeHtml(S.quantite) + '" onchange="hySurgSet(\'quantite\',this.value)"></label>'
+      + '<label>Entré à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySurgSet(\'heure\',this.value)"></label>'
+      + '<div>⏱ Minuteur <span class="hy-et" style="display:inline-flex;margin:0">' + HY_SURGEL_MINUTES.map(function (m) { return '<button class="hy-chip' + (S.minutes === m ? ' on' : '') + '" onclick="hySurgSet(\'minutes\',' + m + ')">' + hyDureeMs(m * 6e4).replace(' 00', '') + '</button>'; }).join('') + '</span>'
+      + ' → <b>sonne à ' + hyHm(new Date(S.le.getTime() + S.minutes * 6e4).toISOString()) + '</b></div>'
+      + '<label>Se garde congelé <input class="hy-in" style="width:70px" inputmode="decimal" value="' + String(S.duree).replace('.', ',') + '" onchange="hySurgSet(\'duree\',this.value)"> ' + (S.unite === 'h' ? 'heure(s)' : 'jour(s)') + '</label></div>';
+    if (S.nom) h += '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:6px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(hySurgLigneEtiq()) + '</div>'
+      + '<div style="font-size:13px;color:var(--grey-light)">Colle l\'étiquette <b>avant</b> de mettre au surgélateur.</div>';
+  }
+  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px"><button class="hy-btn" onclick="hySg=null;hyFermer()">Annuler</button>'
+    + (S.nom || S.libre ? '<button class="hy-btn" onclick="hySurgMettre(false)">ENTRÉE sans étiquette</button><button class="hy-btn hy-sg-in" onclick="hySurgMettre(true)">🖨 Étiquette + ENTRÉE</button>' : '') + '</div>';
   hyModal(h);
 }
 async function hySurgMettre(imprimer) {
   const S = hySg; if (!S) return;
   const i = document.getElementById('hy-sg-nom'); if (i) S.nom = i.value.trim();
-  if (!S.nom) { showToast('Écris d\'abord le nom du produit', 'error'); return; }
+  if (!S.nom) { showToast('Choisis ou écris d\'abord le produit', 'error'); return; }
   const par = hyQui(); if (!par) return;
   let etq = null;
   if (imprimer) {
@@ -660,49 +715,69 @@ async function hySurgMettre(imprimer) {
     if (r1.error) { showToast(hyErr(r1.error), 'error'); return; }
     etq = r1.data; hy.ouv.push(etq);
   }
-  const row = { site: hy.site, produit_id: S.pid, nom: S.nom, quantite: S.quantite || null, entree_le: S.le.toISOString(), entree_par: par, ouvert_id: etq ? etq.id : null };
-  const r = await supa.from('hy_surgel').insert(row).select().single();
+  const row = { site: hy.site, produit_id: S.pid, nom: S.nom, quantite: S.quantite || null, entree_le: S.le.toISOString(), entree_par: par, ouvert_id: etq ? etq.id : null, duree_min: S.minutes };
+  let r = await supa.from('hy_surgel').insert(row).select().single();
+  if (r.error && /duree_min/.test(r.error.message || '')) { delete row.duree_min; r = await supa.from('hy_surgel').insert(row).select().single(); if (!r.error) showToast('Minuteur de 2 h : la migration v20.410 n\'est pas lancée', 'error'); }
   if (r.error) { showToast(hyErr(r.error), 'error'); return; }
   hy.surg.push(r.data || row); hySg = null; hyFermer();
   if (etq) printLabels(hyEtiquetteHtml(etq));
-  showToast('❄️ ' + S.nom + ' au surgélateur à ' + hyHm(row.entree_le), 'success');
-  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+  hySonAutoriser();
+  showToast('❄️ ' + S.nom + ' : minuteur lancé, sonne à ' + hyHm(hySurgelFin(row).toISOString()), 'success');
+  hyAlarme.maj = 0; hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
-// sortie : hySo = { id, le (Date), signe (-1 / 1), t (texte tapé), action }
+// SORTIE : hySo = { id, le (Date), signe, t, action, corr (corriger une sortie déjà notée) }
 let hySo = null;
 function hySurgSortir(id) {
   if (!hyQui()) return;
+  const dedans = hySurgelDedans(); if (!dedans.length) return;
+  hySo = { id: id || (dedans.length === 1 ? dedans[0].id : null), le: new Date(), signe: -1, t: '', action: '' };
+  hySortieRender();
+}
+function hySurgCorriger(id) {
+  if (!hyQui()) return;
   const x = hy.surg.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
-  hySo = { id: x.id, le: new Date(), signe: -1, t: '', action: '' };
+  hySo = { id: x.id, le: new Date(x.sortie_le), signe: x.temp_coeur > 0 ? 1 : -1, t: x.temp_coeur != null ? String(Math.abs(x.temp_coeur)).replace('.', ',') : '', action: x.action || '', corr: true };
   hySortieRender();
 }
 function hySortieTemp() { const n = hyNum(hySo.t); return n == null ? null : hySo.signe * Math.abs(n); }
 function hySortieSet(k, v) {
   if (!hySo) return;
-  if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(hySo.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); hySo.le = d; }
+  if (k === 'id') hySo.id = v;
+  else if (k === 'heure' && v) { const t = v.split(':'); const d = new Date(hySo.le); d.setHours(+t[0] || 0, +t[1] || 0, 0, 0); hySo.le = d; }
   else if (k === 't') hySo.t = v;
   else if (k === 'signe') hySo.signe = -hySo.signe;
   else if (k === 'action') hySo.action = v;
   hySortieRender();
 }
 function hySortieRender() {
-  const S = hySo, x = hy.surg.find(function (y) { return String(y.id) === String(S.id); }); if (!x) return;
-  const ms = S.le - new Date(x.entree_le), t = hySortieTemp(), hors = t != null && t > HY_SURGEL_TEMP;
-  let h = '<div class="modal-title">⏹ Sortir du surgélateur : ' + escapeHtml(x.nom) + '</div>';
-  h += '<div class="hy-ed"><div>Mis à <b>' + hyHm(x.entree_le) + '</b>' + (hyISO(new Date(x.entree_le)) !== hyISO(S.le) ? ' le ' + hyJM(new Date(x.entree_le)) : '') + ' par ' + escapeHtml(x.entree_par || '?') + '</div>'
-    + '<label>Sorti à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySortieSet(\'heure\',this.value)"> → <b style="font-size:18px;color:' + (ms > HY_SURGEL_MAX_H * 3.6e6 ? 'var(--red)' : 'var(--green)') + '">' + hyDureeMs(ms) + '</b> au surgélateur</label>'
-    + '<label>Température à cœur (facultatif) <button class="hy-btn" style="min-height:40px;min-width:48px;padding:2px 10px" onclick="hySortieSet(\'signe\')">' + (S.signe < 0 ? '−' : '+') + '</button>'
-    + '<input class="hy-in" style="width:90px" inputmode="decimal" placeholder="18" value="' + escapeHtml(S.t) + '" onchange="hySortieSet(\'t\',this.value)"> °C'
-    + (t != null ? ' <b style="color:' + (hors ? 'var(--red)' : 'var(--green)') + '">' + hyTemp(t) + (hors ? ' : au-dessus de ' + hyTemp(HY_SURGEL_TEMP) : ' ✓') + '</b>' : '') + '</label></div>';
-  if (hors) h += '<div class="hy-alerte" style="margin-top:8px">Qu\'avez-vous fait ?</div><div class="hy-et">' + HY_SURGEL_ACTIONS.map(function (a) { return '<button class="hy-chip' + (S.action === a ? ' on' : '') + '" onclick="hySortieSet(\'action\',this.textContent)">' + escapeHtml(a) + '</button>'; }).join('') + '</div>';
-  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button class="hy-btn" onclick="hySo=null;hyFermer()">Annuler</button><button class="hy-btn p" onclick="hySurgSortie()">⏹ Sorti à ' + hyHm(S.le.toISOString()) + '</button></div>';
+  const S = hySo; if (!S) return;
+  const now = new Date();
+  let h = '<div class="modal-title">⏹ ' + (S.corr ? 'Corriger la sortie' : 'Sortie du surgélateur') + '</div>';
+  if (!S.corr) {
+    h += '<div style="font-size:14px;color:var(--grey-light);margin-bottom:6px">Qu\'est-ce qu\'on sort ?</div>' + hySurgelDedans().map(function (x) {
+      return '<div class="hy-sg-card' + (String(S.id) === String(x.id) ? ' sel' : '') + '" onclick="hySortieSet(\'id\',\'' + x.id + '\')"><div class="l1"><b>' + (String(S.id) === String(x.id) ? '✓ ' : '') + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</b><span>' + hyDureeMs(hySurgelMs(x, now)) + '</span></div><div class="l2">entré à ' + hyHm(x.entree_le) + ' par ' + escapeHtml(x.entree_par || '?') + '</div></div>';
+    }).join('');
+  }
+  const x = hy.surg.find(function (y) { return String(y.id) === String(S.id); });
+  if (x) {
+    const ms = S.le - new Date(x.entree_le), t = hySortieTemp(), hors = t != null && t > HY_SURGEL_TEMP;
+    if (S.corr) h += '<div style="margin-bottom:6px"><b>' + escapeHtml(x.nom) + '</b> · entré à ' + hyHm(x.entree_le) + '</div>';
+    h += '<div class="hy-ed"><label>Sorti à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySortieSet(\'heure\',this.value)"> → <b style="font-size:18px;color:' + (ms > hySurgDuree(x) + 6e4 ? 'var(--red)' : 'var(--green)') + '">' + hyDureeMs(ms) + '</b> au surgélateur</label>'
+      + '<label>T° à cœur (facultatif) <button class="hy-btn" style="min-height:40px;min-width:48px;padding:2px 10px" onclick="hySortieSet(\'signe\')">' + (S.signe < 0 ? '−' : '+') + '</button>'
+      + '<input class="hy-in" style="width:80px" inputmode="decimal" placeholder="18" value="' + escapeHtml(S.t) + '" onchange="hySortieSet(\'t\',this.value)"> °C'
+      + (t != null ? ' <b style="color:' + (hors ? 'var(--red)' : 'var(--green)') + '">' + hyTemp(t) + (hors ? ' : au-dessus de ' + hyTemp(HY_SURGEL_TEMP) : ' ✓') + '</b>' : '') + '</label></div>';
+    if (hors) h += '<div class="hy-alerte" style="margin-top:8px">Qu\'avez-vous fait ?</div><div class="hy-et">' + HY_SURGEL_ACTIONS.map(function (a) { return '<button class="hy-chip' + (S.action === a ? ' on' : '') + '" onclick="hySortieSet(\'action\',this.textContent)">' + escapeHtml(a) + '</button>'; }).join('') + '</div>';
+  }
+  h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px">'
+    + (!S.corr && x ? '<button class="hy-btn r" style="margin-right:auto" onclick="hySurgAnnuler(\'' + x.id + '\')">✕ Mis par erreur</button>' : '')
+    + '<button class="hy-btn" onclick="hySo=null;hyFermer()">Annuler</button>' + (x ? '<button class="hy-btn hy-sg-out" onclick="hySurgSortie()">⏹ ' + (S.corr ? 'Enregistrer' : 'SORTIE') + '</button>' : '') + '</div>';
   hyModal(h);
 }
 async function hySurgSortie() {
   const S = hySo; if (!S) return;
   const par = hyQui(); if (!par) return;
-  const x = hy.surg.find(function (y) { return String(y.id) === String(S.id); }); if (!x) return;
-  if (S.le < new Date(x.entree_le)) { showToast('L\'heure de sortie est avant l\'heure de mise', 'error'); return; }
+  const x = hy.surg.find(function (y) { return String(y.id) === String(S.id); }); if (!x) { showToast('Choisis le produit qu\'on sort', 'error'); return; }
+  if (S.le < new Date(x.entree_le)) { showToast('L\'heure de sortie est avant l\'heure d\'entrée', 'error'); return; }
   const t = hySortieTemp(), hors = t != null && t > HY_SURGEL_TEMP;
   if (hors && !S.action) { showToast('Dis ce que vous avez fait (température au-dessus de ' + hyTemp(HY_SURGEL_TEMP) + ')', 'error'); return; }
   const patch = { sortie_le: S.le.toISOString(), sortie_par: par, temp_coeur: t, hors_norme: hors, action: hors ? S.action : null };
@@ -710,16 +785,104 @@ async function hySurgSortie() {
   if (r.error) { showToast(hyErr(r.error), 'error'); return; }
   Object.assign(x, patch); hySo = null; hyFermer();
   showToast('⏹ ' + x.nom + ' sorti à ' + hyHm(patch.sortie_le) + ' (' + hyDureeMs(hySurgelMs(x)) + ')', 'success');
-  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+  hyAlarmeRetirer(x.id); hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
 async function hySurgAnnuler(id) {
   const x = hy.surg.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
   if (!confirm('« ' + x.nom + ' » mis au surgélateur par erreur ? Il sera retiré de la liste.')) return;
   const r = await supa.from('hy_surgel').update({ annule: true }).eq('id', x.id);
   if (r.error) { showToast(hyErr(r.error), 'error'); return; }
-  hy.surg = hy.surg.filter(function (y) { return y !== x; });
-  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+  hy.surg = hy.surg.filter(function (y) { return y !== x; }); hySo = null; hyFermer();
+  hyAlarmeRetirer(x.id); hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
 }
+
+// ⏰ Sonnerie : par-dessus toute l'app, dans la boutique (Local, Veigné, Tours), pour ce qui est dedans depuis 2 h.
+// La liste vient de l'onglet Hygiène s'il est chargé, sinon d'une lecture toutes les 90 s. Le son (WebAudio) ne marche
+// qu'après un premier appui sur la page (règle des navigateurs) : on l'autorise au premier geste.
+const hyAlarme = { site: null, liste: [], maj: 0, ctx: null, bip: null, snooze: {}, retires: {} };
+function hySonAutoriser() {
+  try { if (!hyAlarme.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) hyAlarme.ctx = new C(); } if (hyAlarme.ctx && hyAlarme.ctx.state === 'suspended') hyAlarme.ctx.resume(); } catch (e) {}
+}
+document.addEventListener('pointerdown', hySonAutoriser, { capture: true, passive: true });
+function hySonner() {
+  const c = hyAlarme.ctx; if (!c || c.state !== 'running') return;
+  try {
+    [0, 0.25, 0.5].forEach(function (d) {
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, c.currentTime + d); g.gain.exponentialRampToValueAtTime(0.35, c.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + d + 0.18);
+      o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + 0.2);
+    });
+  } catch (e) {}
+}
+// v20.410 — tant qu'un produit est au surgélateur : pas de rechargement automatique de l'app, écran gardé allumé (sinon pas de sonnerie)
+function hySurgelOccupe() { return hySurgelOk(typeof currentBoutique !== 'undefined' ? currentBoutique : null) && hyAlarme.liste.some(function (x) { return !x.sortie_le && !hyAlarme.retires[String(x.id)]; }); }
+function hyEcranAllume() {
+  const occ = hySurgelOccupe();
+  if (occ && !hyAlarme.wake && typeof requestWakeLock === 'function') { hyAlarme.wake = true; requestWakeLock(); }
+  else if (!occ && hyAlarme.wake) { hyAlarme.wake = false; if (typeof releaseWakeLock === 'function' && currentBoutique !== 'livreur') releaseWakeLock(); }
+}
+function hyAlarmeRetirer(id) { hyAlarme.retires[String(id)] = 1; hyAlarme.liste = hyAlarme.liste.filter(function (x) { return String(x.id) !== String(id); }); hyAlarmeAfficher(); }
+async function hyAlarmeCharger(site) {
+  if (hy && hy.site === site && hy.surg && !hy.surgManque) { hyAlarme.liste = hySurgelDedans(); hyAlarme.maj = Date.now(); return; }
+  try { hyAlarme.liste = (await hyTout(supa.from('hy_surgel').select('*').eq('site', site).is('sortie_le', null))).filter(function (x) { return !x.annule; }); } catch (e) { hyAlarme.liste = []; }
+  hyAlarme.maj = Date.now();
+}
+function hyAlarmeDues(now) {
+  return hyAlarme.liste.filter(function (x) { return !x.sortie_le && !hyAlarme.retires[String(x.id)] && hySurgelFin(x) <= now && !(hyAlarme.snooze[String(x.id)] > now.getTime()); });
+}
+async function hyAlarmeTick() {
+  const site = typeof currentBoutique !== 'undefined' ? currentBoutique : null;
+  if (!hySurgelOk(site)) { hyAlarme.liste = []; hyAlarme.site = site; hyAlarmeAfficher(); return; }
+  if (hyAlarme.site !== site || Date.now() - hyAlarme.maj > 90000) { hyAlarme.site = site; await hyAlarmeCharger(site); }
+  else if (hy && hy.site === site && hy.surg) hyAlarme.liste = hySurgelDedans();
+  const now = new Date();
+  // personne n'a répondu au bout de 15 min : sortie notée à 2 h
+  for (const x of hyAlarmeDues(now)) {
+    if (now - hySurgelFin(x) > HY_SURGEL_AUTO_MIN * 6e4) await hyAlarmeAuto(x);
+  }
+  hyAlarmeAfficher(); hyEcranAllume();
+  // minuteurs de l'écran : à la seconde, sans tout redessiner
+  document.querySelectorAll('.hy-cd[data-fin]').forEach(function (el) { const r = +el.getAttribute('data-fin') - Date.now(); el.textContent = r <= 0 ? '⏰ à sortir' : '⏱ ' + hyCompteRebours(r); });
+}
+async function hyAlarmeAuto(x) {
+  const patch = { sortie_le: hySurgelFin(x).toISOString(), sortie_par: 'auto' };
+  const r = await supa.from('hy_surgel').update(patch).eq('id', x.id).is('sortie_le', null);
+  if (r.error) return;
+  Object.assign(x, patch);
+  const y = hy && hy.surg && hy.surg.find(function (z) { return String(z.id) === String(x.id); }); if (y) Object.assign(y, patch);
+  hyAlarmeRetirer(x.id);
+  if (hy && hy.onglet === 'surg' && document.querySelector('#main-content .hy')) renderHygiene();
+}
+function hyAlarmeAfficher() {
+  const dues = hyAlarmeDues(new Date());
+  let el = document.getElementById('hy-alarme');
+  if (!dues.length) { if (el) el.remove(); if (hyAlarme.bip) { clearInterval(hyAlarme.bip); hyAlarme.bip = null; } return; }
+  if (!el) { el = document.createElement('div'); el.id = 'hy-alarme'; document.body.appendChild(el); }
+  const now = new Date();
+  el.innerHTML = '<div class="bell">⏰</div><h2>À sortir du surgélateur !</h2>' + dues.map(function (x) {
+    return '<div class="hy-al-item"><div class="p">Sortez : ' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + '</div>'
+      + '<div class="s">minuteur ' + hyDureeMs(hySurgDuree(x)) + ' · entré à ' + hyHm(x.entree_le) + ' par ' + escapeHtml(x.entree_par || '?') + ' · ça sonne depuis ' + hyDureeMs(now - hySurgelFin(x)) + '</div>'
+      + '<button class="b ok" onclick="hyAlarmeSorti(\'' + x.id + '\')">⏹ C\'est sorti</button>'
+      + '<button class="b snz" onclick="hyAlarmeEncore(\'' + x.id + '\')">🔕 Encore ' + HY_SURGEL_RAPPEL_MIN + ' min</button></div>';
+  }).join('') + '<div class="s">Sans réponse au bout de ' + HY_SURGEL_AUTO_MIN + ' min, la sortie est notée toute seule à la fin du minuteur.</div>';
+  if (!hyAlarme.bip) { hySonner(); hyAlarme.bip = setInterval(hySonner, 1500); }
+}
+function hyAlarmeEncore(id) { hyAlarme.snooze[String(id)] = Date.now() + HY_SURGEL_RAPPEL_MIN * 6e4; hyAlarmeAfficher(); }
+async function hyAlarmeSorti(id) {
+  const x = hyAlarme.liste.find(function (y) { return String(y.id) === String(id); }); if (!x) return;
+  const par = (hy && hy.prenom) || rememberedPerson() || 'équipe';
+  const patch = { sortie_le: new Date().toISOString(), sortie_par: par };
+  const r = await supa.from('hy_surgel').update(patch).eq('id', x.id);
+  if (r.error) { showToast(hyErr(r.error), 'error'); return; }
+  Object.assign(x, patch);
+  const y = hy && hy.surg && hy.surg.find(function (z) { return String(z.id) === String(id); }); if (y) Object.assign(y, patch);
+  showToast('⏹ ' + x.nom + ' sorti à ' + hyHm(patch.sortie_le), 'success');
+  hyAlarmeRetirer(id);
+  if (hy && hy.site === hyAlarme.site) { hyBadgeCount = hyCompte(hy, new Date()).total; if (typeof renderNav === 'function') renderNav(); }
+  if (hy && hy.onglet === 'surg' && document.querySelector('#main-content .hy')) renderHygiene();
+}
+let hyAlarmeEnCours = false;
+setInterval(function () { if (hyAlarmeEnCours) return; hyAlarmeEnCours = true; hyAlarmeTick().catch(function () {}).then(function () { hyAlarmeEnCours = false; }); }, 1000);
 
 // ---------------------------------------------------------------- BackOffice
 async function hyAdminCharger() {
@@ -808,8 +971,8 @@ function hyBilanJour(D, site, d) {
   return out;
 }
 function hySurgelTxt(x) {
-  return 'mis à ' + hyHm(x.entree_le) + ' par ' + (x.entree_par || '?') + (x.sortie_le ? ', sorti à ' + hyHm(x.sortie_le) + (hyISO(new Date(x.sortie_le)) !== hyISO(new Date(x.entree_le)) ? ' le ' + hyJM(new Date(x.sortie_le)) : '') + ' par ' + (x.sortie_par || '?') + ' · ' + hyDureeMs(hySurgelMs(x)) : ' · toujours au surgélateur')
-    + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + (x.hors_norme ? ' · HORS NORME → ' + (x.action || '?') : '') + (x.sortie_le && hySurgelTrop(x) ? ' · plus de ' + HY_SURGEL_MAX_H + ' h' : '');
+  return 'mis à ' + hyHm(x.entree_le) + ' par ' + (x.entree_par || '?') + (x.sortie_le ? ', sorti à ' + hyHm(x.sortie_le) + (hyISO(new Date(x.sortie_le)) !== hyISO(new Date(x.entree_le)) ? ' le ' + hyJM(new Date(x.sortie_le)) : '') + (x.sortie_par === 'auto' ? ' (⏱ sortie notée toute seule au bout de ' + hyDureeMs(hySurgDuree(x)) + ')' : ' par ' + (x.sortie_par || '?')) + ' · ' + hyDureeMs(hySurgelMs(x)) : ' · toujours au surgélateur')
+    + (x.temp_coeur != null ? ' · ' + hyTemp(x.temp_coeur) + ' à cœur' : '') + (x.hors_norme ? ' · HORS NORME → ' + (x.action || '?') : '') + (x.sortie_le && hySurgelTrop(x) ? ' · plus de ' + hyDureeMs(hySurgDuree(x)) + ' (minuteur)' : '');
 }
 function renderHygieneAdmin() {
   const el = document.getElementById('main-content'); if (!el || !hyA) return;
@@ -863,7 +1026,7 @@ function hyAdminRegistre() {
   if (sgs.length) {
     const pb = sgs.filter(function (x) { return x.hors_norme || hySurgelTrop(x); }).length;
     h += '<div class="hy-grp">❄️ Surgélateur · ' + sgs.length + ' passage' + (sgs.length > 1 ? 's' : '') + (pb ? ', dont ' + pb + ' à vérifier' : '') + '</div>';
-    h += sgs.map(function (x) { const k = x.hors_norme ? 'r' : hySurgelTrop(x) ? 'o' : 'g'; return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(x.site)) + ' · ' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + ', ' + hyJour(new Date(x.entree_le)) + '</b><span>' + escapeHtml(hySurgelTxt(x)) + '</span></div><span class="hy-tag ' + k + '">' + (x.hors_norme ? 'hors norme' : k === 'o' ? 'plus de ' + HY_SURGEL_MAX_H + ' h' : 'ok') + '</span></div>'; }).join('');
+    h += sgs.map(function (x) { const k = x.hors_norme ? 'r' : hySurgelTrop(x) ? 'o' : 'g'; return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(x.site)) + ' · ' + escapeHtml(x.nom) + (x.quantite ? ' · ' + escapeHtml(x.quantite) : '') + ', ' + hyJour(new Date(x.entree_le)) + '</b><span>' + escapeHtml(hySurgelTxt(x)) + '</span></div><span class="hy-tag ' + k + '">' + (x.hors_norme ? 'hors norme' : k === 'o' ? 'plus de ' + hyDureeMs(hySurgDuree(x)) : x.sortie_par === 'auto' ? '⏱ auto' : 'ok') + '</span></div>'; }).join('');
   }
   const jetes = D.ouv.filter(function (o) { return o.clos === 'jete' && o.clos_le && new Date(o.clos_le) >= lun && new Date(o.clos_le) < hyAdd(lun, 7); });
   if (jetes.length) h += '<div class="hy-grp">Produits jetés cette semaine (' + jetes.length + ')</div>' + jetes.map(function (o) { return '<div class="hy-row"><div class="tx"><b>' + escapeHtml(hySiteNom(o.site)) + ' · ' + escapeHtml(o.nom) + '</b><span>' + escapeHtml(hyEtatLib(o.action).toLowerCase()) + ' ' + hyJM(new Date(o.ouvert_le)) + ', jeté le ' + hyJM(new Date(o.clos_le)) + ' par ' + escapeHtml(o.clos_par || '') + '</span></div></div>'; }).join('');

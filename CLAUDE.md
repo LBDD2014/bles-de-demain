@@ -1150,6 +1150,17 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
   (modifiable), durée, **température à cœur facultative** (bouton −/+, au-dessus de −18 °C = hors norme → « Qu'avez-vous fait ? » obligatoire) ;
   ✕ = mis par erreur (`annule`). Table `hy_surgel` (entree_le / _par, sortie_le / _par, temp_coeur, hors_norme, action, ouvert_id). BackOffice → 🧼 Hygiène :
   détail du jour, section « ❄️ Surgélateur » du registre, tableau sur la feuille A4. Sans la migration : message dans l'onglet. Test : spec 92.
+  **v20.410 — ENTRÉE / SORTIE, minuteur et sonnerie (16/12, maquette `surgelateur-mockup.html`, `migration-v20.410-surgelateur-sortie-auto.sql`)** : Phil :
+  « beaucoup à scroller », « un bouton entrée et sortie », « une sortie automatique au bout de 2 h », « un minuteur qui sonne ». L'onglet = **deux gros
+  boutons ❄️ ENTRÉE / ⏹ SORTIE** + « Dedans maintenant » (minuteur à la seconde, « sonne à 11h05 », orange le dernier quart d'heure) + tiroir « Sortis
+  aujourd'hui » (✏️ corriger l'heure). ENTRÉE = fenêtre : recherche 2 lettres (sans accents), puces Derniers mis / métiers / ✏️ Autre, quantité, heure,
+  aperçu de l'étiquette, « 🖨 Étiquette + ENTRÉE » ou « ENTRÉE sans étiquette ». SORTIE = on touche le produit (ou sa carte), heure, durée, T° facultative.
+  **À 2 h : alerte plein écran par-dessus toute l'app** (`#hy-alarme`, bip WebAudio toutes les 1,5 s, autorisé au premier appui sur la page) jusqu'à
+  « ⏹ C'est sorti » ; « 🔕 Encore 10 min » ; **sans réponse 15 min = sortie notée à entrée + 2 h, `sortie_par = 'auto'`** (« ⏱ auto » au registre et sur l'A4).
+  Tâche pg_cron `lbdd-surgel-auto` (5 min, `hy_surgel_auto()`) = même chose pour une tablette éteinte. Tant qu'un produit est dedans : écran gardé allumé
+  (wake lock) et pas de rechargement automatique (`hySurgelOccupe` dans `autoRefreshBusy`). Tablette en veille / app fermée = pas de son.
+  **Minuteur par entrée** (Phil, 16/12) : **2 h par défaut pour « Crème à chaud » et « Mousses »** (`hySurgDefautMin`, nom contenant mousse / crème (à) chaud),
+  **1 h pour le reste**, modifiable à l'entrée (30 min / 1 h / 1 h 30 / 2 h / 3 h) → `hy_surgel.duree_min` (sans valeur = 2 h, lignes d'avant la v20.410). Test : spec 92.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »

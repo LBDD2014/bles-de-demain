@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette — ❄️ Surgélateur v2</title>
+<style>
+:root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;--cream:#FAF6EE;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A}
+*{box-sizing:border-box}body{margin:0;background:#E9E4D8;font-family:Georgia,serif;color:var(--grey-dark)}
+h1{font-family:'Playfair Display',Georgia,serif;text-align:center;margin:18px 0 4px}
+.sous{text-align:center;color:var(--grey-light);margin:0 0 18px}
+.wrap{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;padding:0 16px 40px}
+.col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.lbl{font-weight:700;color:var(--gold-dark)}
+.tab{width:430px;background:var(--cream);border-radius:22px;border:10px solid #222;padding:14px;min-height:640px;position:relative}
+.onglets{display:flex;gap:6px;margin-bottom:12px;overflow:hidden}
+.onglets span{flex:none;padding:6px 11px;border-radius:18px;border:2px solid #E5DCC8;background:#fff;font-weight:700;font-size:13px}
+.onglets span.on{background:var(--grey-dark);color:#fff;border-color:var(--gold)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.big button{border:0;border-radius:18px;min-height:112px;font:inherit;font-weight:700;font-size:19px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.big button small{font-weight:400;font-size:12.5px;opacity:.9}
+.b-in{background:var(--blue)}.b-out{background:var(--green)}
+.big .ico{font-size:32px;line-height:1}
+.grp{font-weight:700;color:var(--gold-dark);margin:6px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.card{background:#fff;border:2px solid #E5DCC8;border-radius:14px;padding:9px 11px;margin-bottom:7px}
+.card .l1{display:flex;justify-content:space-between;gap:6px;font-weight:700}
+.card .l2{font-size:12.5px;color:var(--grey-light);margin-top:2px}
+.bar{height:9px;border-radius:5px;background:#EEE7D8;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;background:var(--blue)}
+.bar i.o{background:var(--orange)}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.t-b{background:#E3ECF5;color:var(--blue)}.t-o{background:#FFF1D6;color:var(--orange)}.t-g{background:#E4EFE6;color:var(--green)}.t-a{background:#F2EEE6;color:var(--grey-light)}
+.tiroir{background:#fff;border:1px solid #E5DCC8;border-radius:12px;padding:9px 11px;display:flex;justify-content:space-between;font-weight:700;margin-top:6px}
+.mini{font-size:12.5px;color:var(--grey-light);background:#fff;border:1px solid #EEE7D8;border-radius:10px;padding:6px 9px;margin-bottom:5px;display:flex;justify-content:space-between}
+.modal{background:#fff;border-radius:16px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);margin-top:8px}
+.mt{font-weight:700;font-size:18px;margin-bottom:8px}
+.search{width:100%;padding:11px 12px;border:2px solid #D8CFBE;border-radius:12px;font:inherit;font-size:16px;background:var(--cream)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+.chip{padding:6px 11px;border-radius:18px;border:2px solid #E5DCC8;background:#fff;font-size:14px}
+.chip.on{border-color:var(--gold);background:#FFF5DC;font-weight:700}
+.prods{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.prods div{border:2px solid #E5DCC8;border-radius:10px;padding:7px 9px;font-weight:700;font-size:14px}
+.prods div.on{border-color:var(--blue);background:#E3ECF5}
+.prods div span{display:block;font-weight:400;font-size:11.5px;color:var(--grey-light)}
+.row{display:flex;gap:8px;align-items:center;margin:9px 0;font-size:14.5px;flex-wrap:wrap}
+.in{border:1px solid #D8CFBE;border-radius:8px;padding:6px 9px;background:#fff;font:inherit}
+.act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.btn{border-radius:20px;border:2px solid var(--gold);background:#fff;padding:8px 14px;font:inherit;font-weight:700}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}.btn.g{background:var(--green);border-color:var(--green);color:#fff}
+.sel{border:2px solid var(--green);background:#E4EFE6}
+.alarm{position:absolute;inset:0;border-radius:12px;background:rgba(46,48,68,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;padding:20px}
+.alarm .bell{font-size:70px;animation:dring .5s infinite alternate}@keyframes dring{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.alarm h2{margin:0;font-size:30px;color:var(--gold-light)}
+.alarm .p{font-size:22px;font-weight:700}
+.alarm .b{border:0;border-radius:18px;padding:16px 22px;font:inherit;font-weight:700;font-size:20px;min-width:260px}
+.cd{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.note{max-width:1340px;margin:0 auto 30px;background:#fff;border-radius:14px;padding:14px 18px;line-height:1.5}
+.note b{color:var(--gold-dark)}
+</style></head><body>
+<h1>❄️ Surgélateur — nouvelle présentation</h1>
+<p class="sous">Maquette (rien n'est en ligne). Tablette, onglet 🧼 Hygiène → ❄️ Surgélateur.</p>
+<div class="wrap">
+
+<!-- 1. écran -->
+<div class="col"><div class="lbl">① L'écran : deux gros boutons, rien à faire défiler</div>
+<div class="tab">
+  <div class="onglets"><span>Températures</span><span>Nettoyage</span><span>Étiquettes</span><span class="on">❄️ Surgélateur</span></div>
+  <div class="big">
+    <button class="b-in"><span class="ico">❄️</span>ENTRÉE<small>mettre au surgélateur</small></button>
+    <button class="b-out"><span class="ico">⏹</span>SORTIE<small>sortir du surgélateur</small></button>
+  </div>
+  <div class="grp">Dedans maintenant (3)</div>
+  <div class="card" style="border-color:var(--orange)"><div class="l1">Éclairs · 3 plaques <span class="cd" style="color:var(--orange)">⏱ 0:12:04</span></div>
+    <div class="l2">entré à 09h05 par Zora · sonne à 11h05</div><div class="bar"><i class="o" style="width:90%"></i></div></div>
+  <div class="card"><div class="l1">Fonds de tarte · 2 plaques <span class="cd" style="color:var(--blue)">⏱ 0:47:04</span></div>
+    <div class="l2">entré à 09h40 par Zora · sonne à 11h40</div><div class="bar"><i style="width:61%"></i></div></div>
+  <div class="card"><div class="l1">Pâte à choux <span class="cd" style="color:var(--blue)">⏱ 1:37:04</span></div>
+    <div class="l2">entré à 10h30 par Lucas · sonne à 12h30</div><div class="bar"><i style="width:19%"></i></div></div>
+  <div class="tiroir"><span>▸ Sortis aujourd'hui (4)</span><span class="tag t-a">1 auto</span></div>
+  <div style="margin-top:8px">
+    <div class="mini"><span>Croissants · 07h10 → 08h45 (1 h 35) · −19 °C</span><span class="tag t-g">ok</span></div>
+    <div class="mini"><span>Mont-Blanc · 06h30 → 08h30 (2 h)</span><span class="tag t-a">⏱ auto</span></div>
+  </div>
+  <p style="font-size:12px;color:var(--grey-light);margin:8px 2px 0">Minuteur qui descend à la seconde ; orange dans le dernier quart d'heure. Le tiroir « Sortis aujourd'hui » est fermé d'office.</p>
+</div></div>
+
+<!-- 2. entrée -->
+<div class="col"><div class="lbl">② Appui sur ENTRÉE</div>
+<div class="tab">
+  <div class="modal">
+    <div class="mt">❄️ Entrée au surgélateur</div>
+    <input class="search" value="écl" readonly>
+    <div class="chips"><span class="chip on">Derniers mis</span><span class="chip">🍰 Pâtissier</span><span class="chip">🥐 Tourier</span><span class="chip">✏️ Autre</span></div>
+    <div class="prods">
+      <div class="on">Éclairs<span>congelé 90 j</span></div><div>Éclair chocolat<span>congelé 90 j</span></div>
+      <div>Fonds de tarte<span>congelé 90 j</span></div><div>Pâte à choux<span>congelé 90 j</span></div>
+    </div>
+    <div class="row">Quantité <input class="in" style="width:150px" value="3 plaques"></div>
+    <div class="row">Entré à <input class="in" style="width:80px" value="09h05"> → <b>⏱ minuteur 2 h, sonne à 11h05</b></div>
+    <div style="background:#fff;border:1px dashed #bbb;border-radius:6px;padding:8px 10px;font-family:Arial;font-size:13px;line-height:1.3">
+      <b>Congelé · Veigné</b><br><b style="font-size:16px">Éclairs (3 plaques)</b><br>Congelé le 16/12/2026 à 09h05<br><b>À utiliser jusqu'au MARDI 16/03/2027</b><br>Par Zora</div>
+    <div style="font-size:12.5px;color:var(--grey-light);margin-top:6px">Colle l'étiquette avant de mettre au surgélateur.</div>
+    <div class="act"><button class="btn">Annuler</button><button class="btn p">🖨 Étiquette + ENTRÉE</button></div>
+  </div>
+  <p style="font-size:12px;color:var(--grey-light);margin:10px 2px 0">Plus de longue liste sur l'écran : on tape 2 lettres, ou on prend dans « Derniers mis » (les 8 produits les plus souvent mis ici).</p>
+</div></div>
+
+<!-- 3. sortie -->
+<div class="col"><div class="lbl">③ Appui sur SORTIE</div>
+<div class="tab">
+  <div class="modal">
+    <div class="mt">⏹ Sortie du surgélateur</div>
+    <div style="font-size:13.5px;color:var(--grey-light);margin-bottom:6px">Qu'est-ce qu'on sort ?</div>
+    <div class="card sel"><div class="l1">✓ Éclairs · 3 plaques <span>1 h 48</span></div><div class="l2">entré à 09h05</div></div>
+    <div class="card"><div class="l1">Fonds de tarte · 2 plaques <span>1 h 13</span></div><div class="l2">entré à 09h40</div></div>
+    <div class="card"><div class="l1">Pâte à choux <span>23 min</span></div><div class="l2">entré à 10h30</div></div>
+    <div class="row">Sorti à <input class="in" style="width:80px" value="10h53"> → <b style="color:var(--green)">1 h 48</b></div>
+    <div class="row">T° à cœur (facultatif) <span class="btn" style="padding:4px 12px">−</span><input class="in" style="width:60px" value="19"> °C <b style="color:var(--green)">−19 °C ✓</b></div>
+    <div class="act"><button class="btn">Annuler</button><button class="btn g">⏹ SORTIE</button></div>
+  </div>
+  </div></div>
+
+<div class="col"><div class="lbl">④ À 2 h : la tablette sonne</div>
+<div class="tab">
+  <div class="onglets"><span>Températures</span><span class="on">❄️ Surgélateur</span></div>
+  <div class="alarm">
+    <div class="bell">⏰</div>
+    <h2>2 h au surgélateur !</h2>
+    <div class="p">Sortez :<br>Éclairs · 3 plaques</div>
+    <div style="font-size:14px;opacity:.85">entré à 09h05 par Zora · ça sonne depuis 0:42</div>
+    <button class="b" style="background:var(--green);color:#fff">⏹ C'est sorti</button>
+    <button class="b" style="background:#fff;color:var(--grey-dark);font-size:16px;min-width:200px;padding:10px">🔕 Encore 10 min</button>
+    <div style="font-size:12.5px;opacity:.8;max-width:330px">Par-dessus n'importe quel écran de l'app. Sonne jusqu'à « C'est sorti ». Sans réponse au bout de 15 min : sortie notée à 2 h, « ⏱ auto » au registre.</div>
+  </div>
+</div></div>
+
+</div>
+<div class="note">
+<b>Ce qui change par rapport à aujourd'hui</b><br>
+• Deux gros boutons <b>ENTRÉE</b> / <b>SORTIE</b> en haut ; la liste des produits n'est plus sur l'écran (elle est dans la fenêtre ENTRÉE, avec la recherche et « Derniers mis ») → presque plus de défilement.<br>
+• <b>Minuteur de 2 h</b> sur chaque produit, et <b>la tablette sonne</b> à 2 h (alerte plein écran par-dessus toute l'app) jusqu'à « C'est sorti ». « Encore 10 min » relance la sonnerie 10 min plus tard. Personne au bout de 15 min : sortie notée toute seule à 2 h (« ⏱ auto »).<br>
+• ⚠️ Pour sonner, la tablette doit être allumée avec l'app ouverte (n'importe quel onglet) ; écran en veille = pas de son. En option : la même alerte sur ton téléphone (appli ntfy, comme les sondes).<br>
+• « Sortis aujourd'hui » devient un tiroir fermé. Le registre BackOffice et la feuille A4 ne changent pas (colonne « auto » en plus).
+</div>
+</body></html>
