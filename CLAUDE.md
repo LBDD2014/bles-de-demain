@@ -1171,6 +1171,8 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
   **v20.412 — renommer par appui long (16/12, `migration-v20.412-hygiene-renommer.sql`)** : appui long (0,55 s) sur un appareil (Températures) ou un secteur
   (Nettoyage) → fenêtre « Nom de l'appareil / du secteur » ; fonction `hy_renommer(quoi, id, nom)` SECURITY DEFINER qui ne change **que le nom**, et seulement
   pour le site de la tablette (BackOffice / maître : tous) : les boutiques n'ont toujours pas le droit de modifier les limites ni les fréquences. Test : spec 79.
+  **v20.413 — 👥 prénoms depuis l'Hygiène (16/12)** : bouton « 👥 ＋ / − » au bout de « Qui fait l'hygiène ? » = la même fenêtre que ⚙️ Prénoms des Spéciales
+  (`openPeopleModal`, table `shop_people`, une liste par site, partagée avec les commandes) ; à la fermeture on revient sur l'Hygiène. Pas de SQL. Test : spec 79.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »

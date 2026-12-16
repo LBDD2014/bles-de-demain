@@ -97,6 +97,13 @@ export const tests = [
       assert((await page.locator('#main-content').innerText()).includes('Frigo sandwichs'), 'affiché');
       await page.evaluate(async () => { hy.onglet = 'net'; renderHygiene(); hyRenommer('tache', 't_sols'); document.getElementById('hy-ren-nom').value = 'Sols du labo'; await hyRenommerOk('tache', 't_sols'); });
       assert(await page.evaluate(() => window.__mockDB.hy_taches.find((x) => x.id === 't_sols').nom) === 'Sols du labo', 'secteur renommé');
+      // v20.413 — 👥 ajouter / retirer un prénom depuis l'Hygiène
+      await page.evaluate(() => { renderHygiene(); });
+      assert((await page.locator('#main-content').innerText()).includes('👥'), 'bouton prénoms');
+      await page.evaluate(async () => { openPeopleModal(); peopleNewName = 'Inès'; await addPerson(); });
+      assert(await page.evaluate(() => window.__mockDB.shop_people.some((x) => x.prenom === 'Inès' && x.site === 'veigne')), 'ajouté');
+      await page.evaluate(() => closePeopleModal());
+      assert((await page.locator('.hy-qui').innerText()).includes('Inès'), 'visible dans l\'hygiène');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     },

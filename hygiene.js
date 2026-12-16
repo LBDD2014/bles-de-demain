@@ -238,6 +238,7 @@ function renderHygiene() {
   let h = '<div class="hy"><div class="hy-qui">Qui fait l\'hygiène ? ';
   if (gens.length) h += gens.map(function (p) { return '<button class="hy-chip' + (p === hy.prenom ? ' on' : '') + '" onclick="hyChoisirPrenom(\'' + escapeHtml(p).replace(/'/g, '&#39;') + '\')">' + escapeHtml(p) + '</button>'; }).join('');
   else h += '<input class="hy-in" style="width:160px" placeholder="Ton prénom" value="' + escapeHtml(hy.prenom) + '" onchange="hyChoisirPrenom(this.value)">';
+  if (typeof openPeopleModal === 'function') h += '<button class="hy-chip" style="border-style:dashed" onclick="openPeopleModal()" title="Ajouter ou retirer un prénom">👥 ＋ / −</button>';   // v20.413 — ajouter / retirer un collaborateur
   h += '</div>';
   const sansRep = hy.app.map(function (a) { return { a: a, e: hyEtatAppareil(a, hy.rel, now) }; }).filter(function (x) { return x.e.sansReponse; });
   if (sansRep.length) h += '<div class="hy-alerte">⚠️ ' + sansRep.map(function (x) { return escapeHtml(x.a.nom) + ' à ' + hyTemp(x.e.sansReponse.temp); }).join(', ') + ' : dites ce que vous avez fait.</div>';

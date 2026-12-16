@@ -3101,7 +3101,7 @@ body.mf-open{overflow:hidden}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="fiches-calcul.js?v=20.406"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
-<script src="hygiene.js?v=20.412"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
+<script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3113,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.412';
+const APP_VERSION  = 'v20.413';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -23561,7 +23561,8 @@ function openPeopleModal() {
 function closePeopleModal() {
   const el = document.getElementById('people-modal');
   if (el) el.classList.remove('show');
-  renderSpecials();
+  if (currentVue === 'hygiene' && typeof renderHygiene === 'function') { if (typeof hy !== 'undefined' && hy && hy.prenom && !peopleOf(currentBoutique).some(function (g) { return g.prenom === hy.prenom; })) hy.prenom = ''; renderHygiene(); }   // v20.413 — ouvert depuis 🧼 Hygiène
+  else renderSpecials();
 }
 function renderPeopleModal() {
   const el = document.getElementById('people-modal');
@@ -23569,7 +23570,7 @@ function renderPeopleModal() {
   const gens = peopleOf(currentBoutique);
   let h = '<div class="modal" style="max-width:420px">'
     + '<div class="modal-title">👤 Prénoms — ' + escapeHtml(BOUTIQUE_NAMES[currentBoutique] || currentBoutique) + '</div>'
-    + '<div class="modal-sub">Qui peut prendre et remettre une commande ici. Ces prénoms n\'apparaissent que dans ce magasin.</div>';
+    + '<div class="modal-sub">L\'équipe de ce site : prénoms pour prendre et remettre les commandes et pour l\'hygiène. Ces prénoms n\'apparaissent que dans ce magasin.</div>';
   if (!gens.length) {
     h += '<div style="color:var(--brown-mid);font-style:italic;padding:8px 0">Aucun prénom pour l\'instant.</div>';
   } else {
