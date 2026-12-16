@@ -10,9 +10,9 @@
 <meta name="theme-color" content="#2E3044">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="fiches-calcul.js?v=20.407"></script>
-<script src="fiche-produit.js?v=20.407"></script>
-<script src="achats.js?v=20.407"></script>
+<script src="fiches-calcul.js?v=20.408"></script>
+<script src="fiche-produit.js?v=20.408"></script>
+<script src="achats.js?v=20.408"></script>
 <style>
 :root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;
   --cream:#FAF6EE;--brown:#3D2B1F;--brown-mid:#6B4226;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A;--white:#fff;--violet:#6B4C9A}
@@ -1082,7 +1082,11 @@ function mgCalc(p,site){
   o.pct=o.ht&&o.cout!=null?o.cout/o.ht*100:null;
   return o;
 }
-function mgCouleur(o){if(o.etat!=='ok'||o.pct==null)return 'var(--grey-light)';return o.pct<=30?'var(--green)':o.pct<=40?'var(--orange)':'var(--red)';}
+// v20.408 (Phil, 16/12) : vert ≤ 25 %, orange ≤ 40 %, rouge au-delà = pas rentable
+const MG_VERT=25,MG_ORANGE=40;
+function mgCoulPct(pct){return pct==null?'var(--grey-light)':pct<=MG_VERT?'var(--green)':pct<=MG_ORANGE?'var(--orange)':'var(--red)';}
+function mgPasRentable(o){return o.etat==='ok'&&o.pct!=null&&o.pct>MG_ORANGE;}
+function mgCouleur(o){if(o.etat!=='ok'||o.pct==null)return 'var(--grey-light)';return mgCoulPct(o.pct);}
 function mgRows(){return prods.filter(p=>prodVenduPar(p,ftSite)).map(p=>mgCalc(p,ftSite));}
 function renderMg(){
   if(paManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.377 (prix d\'achat) n\'est pas encore lancé.</div>';return;}
@@ -1093,23 +1097,23 @@ function renderMg(){
   let h='<div class="banner ref">'+(ftSite?'Marges de <b>'+esc(siteNom(ftSite))+'</b> · prix d\'achat de la <b>'+esc(socLbl(socDe(ftSite)))+'</b>.'
       :'<b>Référence</b> : tous les produits, prix d\'achat de la société 1. Choisis une boutique en haut pour SES recettes et SES produits.')
     +'<br>Coût = <b>matières seules</b> (sans main d\'œuvre, énergie, emballage). Prix de vente = fiche produit, ramené en HT avec la TVA de la famille.</div>'
-    +'<div class="bar"><div class="card" style="margin:0;padding:10px 14px"><div class="muted">Coût matière moyen</div><b style="font-size:20px;color:'+(moy==null?'inherit':moy<=30?'var(--green)':moy<=40?'var(--orange)':'var(--red)')+'">'+(moy==null?'—':fe(moy,0)+' %')+'</b> <span class="muted">sur '+ok.length+' produit'+(ok.length>1?'s':'')+'</span></div>'
+    +'<div class="bar"><div class="card" style="margin:0;padding:10px 14px"><div class="muted">Coût matière moyen</div><b style="font-size:20px;color:'+(moy==null?'inherit':mgCoulPct(moy))+'">'+(moy==null?'—':fe(moy,0)+' %')+'</b> <span class="muted">sur '+ok.length+' produit'+(ok.length>1?'s':'')+'</span></div>'
     +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">À compléter</div><b style="font-size:20px">'+n('incomplet')+'</b> <span class="muted">prix d\'achat manquants</span></div>'
     +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">Sans composition</div><b style="font-size:20px">'+n('sanscompo')+'</b></div>'
     +'<div class="card" style="margin:0;padding:10px 14px"><div class="muted">Sans prix de vente</div><b style="font-size:20px">'+n('sanspv')+'</b></div></div>'
     +'<div class="bar"><input class="q" placeholder="🔍 Chercher un produit" value="'+esc(mgQ)+'" oninput="mgQ=this.value;renderMgList()">'
     +'<select onchange="mgTri=this.value;renderMgList()">'+[['pct','Coût % (le plus cher d\'abord)'],['marge','Marge € (la plus faible d\'abord)'],['nom','Nom']].map(t=>'<option value="'+t[0]+'"'+(t[0]===mgTri?' selected':'')+'>'+t[1]+'</option>').join('')+'</select>'
     +'<button class="b sm" onclick="mgExcel()">⬇️ Excel</button></div>'
-    +'<div class="bar">'+[['','Tous ('+rows.length+')'],['ok','Calculés ('+n('ok')+')'],['incomplet','À compléter ('+n('incomplet')+')'],['sanscompo','Sans composition ('+n('sanscompo')+')'],['sanspv','Sans prix de vente ('+n('sanspv')+')']]
+    +'<div class="bar">'+[['','Tous ('+rows.length+')'],['rouge','🔴 Pas rentables ('+rows.filter(mgPasRentable).length+')'],['ok','Calculés ('+n('ok')+')'],['incomplet','À compléter ('+n('incomplet')+')'],['sanscompo','Sans composition ('+n('sanscompo')+')'],['sanspv','Sans prix de vente ('+n('sanspv')+')']]
       .map(f=>'<span class="chip'+(mgFiltre===f[0]?' on':'')+'" onclick="mgFiltre=\''+f[0]+'\';renderMg()">'+f[1]+'</span>').join('')+'</div>'
     +'<details class="card" style="padding:10px"><summary><b>% TVA de vente par famille</b> <span class="muted">(pour passer le prix TTC en HT)</span></summary><div class="grid2" style="margin-top:8px">'
     +cats.map(c=>'<div><label>'+esc(catLbl(c))+'</label><input inputmode="decimal" value="'+esc(fq(tvaF[c]!=null?tvaF[c]:5.5))+'" onchange="tvaSet(\''+esc(c)+'\',this.value)"></div>').join('')+'</div></details>'
-    +'<div class="muted" style="margin:6px 0">Vert ≤ 30 % · orange ≤ 40 % · rouge au-delà. Un appui = le détail du calcul.</div><div id="mgList"></div>';
+    +'<div class="muted" style="margin:6px 0">Vert ≤ 25 % · orange de 25 à 40 % · <b style="color:var(--red)">rouge au-delà = pas rentable</b>. Un appui = le détail du calcul.</div><div id="mgList"></div>';
   document.getElementById('main').innerHTML=h;renderMgList();
 }
 function renderMgList(){
   const el=document.getElementById('mgList');if(!el)return;const q=norm(mgQ);
-  let rows=mgRows().filter(o=>(!mgFiltre||o.etat===mgFiltre)&&(!q||norm(o.p.name).indexOf(q)!==-1));
+  let rows=mgRows().filter(o=>(!mgFiltre||(mgFiltre==='rouge'?mgPasRentable(o):o.etat===mgFiltre))&&(!q||norm(o.p.name).indexOf(q)!==-1));
   const v=x=>x==null?-1e9:x;
   rows.sort(mgTri==='nom'?(a,b)=>norm(a.p.name).localeCompare(norm(b.p.name)):mgTri==='marge'?(a,b)=>v(a.marge==null?1e9:a.marge)-v(b.marge==null?1e9:b.marge):(a,b)=>v(b.pct)-v(a.pct));
   const g={};rows.forEach(o=>{(g[o.p.category||'']=g[o.p.category||'']||[]).push(o);});

@@ -129,6 +129,13 @@ export const tests = [
       const txt = await page.locator('#mgList').innerText();
       if (process.env.LBDD_SHOT) { await page.setViewportSize({ width: 820, height: 1100 }); await page.screenshot({ path: process.env.LBDD_SHOT, fullPage: true }); }
       assert(txt.includes('Croissant pur beurre') && txt.includes('9 %') && txt.includes('pas de composition') && txt.includes('1 prix manquant'), txt);
+      // v20.408 : vert ≤ 25 %, orange ≤ 40 %, rouge au-delà ; filtre « 🔴 Pas rentables »
+      const coul = await page.evaluate(() => [mgCoulPct(25), mgCoulPct(26), mgCoulPct(40), mgCoulPct(41)]);
+      assert(coul.join() === 'var(--green),var(--orange),var(--orange),var(--red)', coul.join());
+      await page.evaluate(() => { mgFiltre = 'rouge'; renderMg(); });
+      const rouge = await page.locator('#mgList').innerText();
+      assert(!rouge.includes('Croissant pur beurre') && (await page.locator('#main').innerText()).includes('🔴 Pas rentables (0)'), rouge);
+      await page.evaluate(() => { mgFiltre = ''; renderMg(); });
       // pommes 2 € / kg, rendement 80 % → 2,50 €/kg utilisable → 0,25 € la tarte
       await page.evaluate(async () => { await supa.from('ft_prix_achat').insert({ societe: 'societe_1', ingredient_id: 'ing_pomme', prix: 2, qte: 1, unite: 'kg', date_effet: '2026-12-13' }); await paRecharger(); });
       const tpo = await page.evaluate(() => mgCalc(prods.find((p) => p.id === 'vp_tpo'), 'veigne'));

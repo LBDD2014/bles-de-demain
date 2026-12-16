@@ -46,7 +46,7 @@ function fpOpen(pid) {
   if (!d.type_produit) d.type_produit = 'fabrique';
   fpe = { neuf: !p, p: d, c: cs, f: { denomination: f.denomination || '', poids_net_g: f.poids_net_g == null ? null : +f.poids_net_g, dlc_jours: f.dlc_jours == null ? null : +f.dlc_jours,
     conservation: f.conservation || '', allergenes: Array.isArray(f.allergenes) ? f.allergenes.slice() : null, allergenes_source: f.allergenes_source || null, procede: f.procede || '' },
-    achat: fpAchatDe(d, cs), cible: 30, declModif: false, nomTicketTouche: !!d.nom_ticket };
+    achat: fpAchatDe(d, cs), cible: 25, declModif: false, nomTicketTouche: !!d.nom_ticket };
   fpRender();
   window.scrollTo(0, 0);
 }
@@ -104,7 +104,7 @@ function fpCout(site) { // coût d'une pièce pour la boutique (sa société ; T
   o.cout = r.cout; o.sansPrix = r.sansPrix; if (r.sansPrix.length) o.note = 'prix d\'achat manquant : ' + r.sansPrix.join(', ');
   return o;
 }
-function fpCoul(pct) { return pct == null ? 'var(--grey-light)' : pct <= 30 ? 'var(--green)' : pct <= 40 ? 'var(--orange)' : 'var(--red)'; }
+function fpCoul(pct) { return pct == null ? 'var(--grey-light)' : pct <= 25 ? 'var(--green)' : pct <= 40 ? 'var(--orange)' : 'var(--red)'; }
 
 // ---------- affichage ----------
 function fpSeg(opts, cur, onclick) {
@@ -287,7 +287,7 @@ function fpMaj() { // parties qui bougent sans tout redessiner : allergènes, pr
         + '<td class="num" style="color:' + fpCoul(pct) + ';font-weight:700">' + (ht != null && c.cout != null ? fe(ht - c.cout) + ' €' : '—') + '</td>'
         + '<td class="num" style="color:' + fpCoul(pct) + ';font-weight:700">' + (pct != null ? fe(pct, 0) + ' %' : '—') + '</td></tr>';
     });
-    h += '</table><div class="muted">Coût = matières seules (prix d\'achat de la société de la boutique). Vert ≤ 30 %, orange ≤ 40 %, rouge au-delà.</div>';
+    h += '</table><div class="muted">Coût = matières seules (prix d\'achat de la société de la boutique). Vert ≤ 25 %, orange de 25 à 40 %, rouge au-delà = pas rentable.</div>';
   }
   const pc = document.getElementById('fpPrixCard'); if (pc) pc.innerHTML = h;
   // état
