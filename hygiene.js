@@ -19,6 +19,7 @@ const HY_ACTIONS = ['Porte mal fermée, refermée', 'Thermostat réglé', 'Dégi
 const HY_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 // v20.404 — ce qu'on a fait au produit (le mot imprimé sur l'étiquette) et les familles
 const HY_ETATS = [['fabrique', 'Fabriqué le', 'Fabriqué'], ['ouvert', 'Ouvert le', 'Ouvert'], ['decongele', 'Décongelé le', 'Décongelé'], ['congele', 'Congelé le', 'Congelé'], ['sous_vide', 'Mis sous vide le', 'Sous vide']];
+const HY_METIERS = [['patissier', '🍰 Pâtissier'], ['tourier', '🥐 Tourier']];
 const HY_FAMILLES = [['cremerie', '🥛 Crèmerie et œufs'], ['fromages', '🧀 Fromages'], ['traiteur', '🥪 Traiteur et charcuterie'], ['patisserie', '🍰 Pâtisserie maison'], ['viennoiserie', '🥐 Viennoiserie et congelés'], ['pates', '🥣 Pâtes et préparations'], ['condiments', '🫙 Condiments et épicerie'], ['autre', '📦 Autres']];
 let hy = null;           // écran de la boutique
 let hyBadgeCount = 0;    // pastille de l'onglet
@@ -250,7 +251,13 @@ function hyVueNettoyage(now) {
 function hyVueEtiquettes(now) {
   const L = hy.ouv.slice().sort(function (a, b) { return String(a.limite_at || a.limite).localeCompare(String(b.limite_at || b.limite)); });
   let h = '<p style="margin:0 0 10px;color:var(--grey-light);font-size:14px">Un appui : l\'étiquette sort sur la Brother. <b>Appui long : changer la date ou la durée.</b> Le jour où il faut jeter, il passe en rouge.</p><div class="hy-cols"><div><div class="hy-grp" style="margin-top:0">Nouvelle étiquette</div>';
-  h += hy.prods.length ? hyFamillesDe(hy.prods).map(function (g) {
+  // v20.405 — métiers (Pâtissier = Stock Pât., Tourier = Stock Tourier) : un appui, seulement ses produits
+  const mets = HY_METIERS.filter(function (m) { return hy.prods.some(function (p) { return p.metier === m[0]; }); });
+  const met = mets.some(function (m) { return m[0] === hyMetier(); }) ? hyMetier() : '';
+  if (mets.length) h += '<div class="hy-et" style="margin:0 0 8px"><button class="hy-chip' + (!met ? ' on' : '') + '" onclick="hyChoisirMetier(\'\')">Tout</button>' + mets.map(function (m) { return '<button class="hy-chip' + (met === m[0] ? ' on' : '') + '" onclick="hyChoisirMetier(\'' + m[0] + '\')">' + m[1] + '</button>'; }).join('') + '</div>';
+  const prods = met ? hy.prods.filter(function (p) { return p.metier === met; }) : hy.prods;
+  h += '<div class="hy-prods" style="margin-bottom:4px"><button style="border-style:dashed" onclick="hyOuvrirLibre()"><b>✏️ Autre produit</b><span>produit éphémère : j\'écris le nom</span></button></div>';
+  h += prods.length ? hyFamillesDe(prods).map(function (g) {
     return '<div class="hy-grp">' + escapeHtml(g.nom) + '</div><div class="hy-prods">' + g.prods.map(function (p) {
       return '<button data-hylong="p:' + escapeHtml(p.id) + '" onclick="hyOuvrirProduit(\'' + escapeHtml(p.id) + '\')"><b>' + escapeHtml(p.nom) + '</b><span>' + escapeHtml(hyEtatsDe(p).map(function (e) { return hyEtatLib(e.action, true) + ' ' + hyDureeTxt(e); }).join(' · ')) + '</span></button>';
     }).join('') + '</div>';
@@ -395,24 +402,74 @@ function hyModifierOuvert(id) {
   hySel = { mode: 'modif', id: o.id, pid: o.produit_id, nom: o.nom, etats: p ? hyEtatsDe(p) : [], action: o.action || 'ouvert', duree: Math.max(0, duree), unite: h ? 'h' : 'j', le: le, limite: o.limite, limite_at: o.limite_at || null, edit: true };
   hyRenderSel();
 }
+function hyMetier() { try { return localStorage.getItem('lbdd_hy_metier') || ''; } catch (e) { return ''; } }
+function hyChoisirMetier(m) { try { localStorage.setItem('lbdd_hy_metier', m || ''); } catch (e) {} renderHygiene(); }
+// v20.405 — produit éphémère : on écrit le nom, on choisit l'état et la durée ; « garder dans la liste » = fiche du site
+function hyOuvrirLibre() {
+  if (!hyQui()) return;
+  const met = hyMetier();
+  hySel = { mode: 'libre', pid: null, nom: '', etats: HY_ETATS.map(function (e) { return { action: e[0], duree: e[0] === 'congele' ? 90 : e[0] === 'ouvert' ? 3 : e[0] === 'decongele' ? 1 : 2, unite: 'j' }; }),
+    action: 'fabrique', duree: 2, unite: 'j', le: new Date(), edit: true, garder: false, metier: met || null, famille: met === 'tourier' ? 'viennoiserie' : met === 'patissier' ? 'patisserie' : 'autre' };
+  hySelCalc(); hyRenderSel();
+  setTimeout(function () { const i = document.getElementById('hy-libre-nom'); if (i) i.focus(); }, 50);
+}
+async function hyEnregistrerLibre(imprimer) {
+  const S = hySel; if (!S || S.mode !== 'libre') return;
+  const i = document.getElementById('hy-libre-nom'); if (i) S.nom = i.value.trim();
+  if (!S.nom) { showToast('Écris d\'abord le nom du produit', 'error'); return; }
+  if (!hyQui()) return;
+  if (S.garder) {
+    const row = { id: hyId('hyp_eph'), site: hy.site, nom: S.nom, jours: S.unite === 'h' ? Math.ceil(S.duree / 24) : Math.round(S.duree), famille: S.famille, metier: S.metier,
+      etats: [{ action: S.action, duree: S.duree, unite: S.unite }], ordre: hyOrdre(hy.prods), actif: true };
+    const r = await supa.from('hy_produits').insert(row).select().single();
+    if (r.error) { showToast('Produit pas gardé dans la liste (' + hyErr(r.error) + '). L\'étiquette sort quand même.', 'error'); }
+    else { hy.prods.push(r.data || row); S.pid = (r.data || row).id; }
+  }
+  const r2 = await hyEcrireOuvert(hySelLigne());
+  if (r2.error) { showToast(hyErr(r2.error), 'error'); return; }
+  hy.ouv.push(r2.data); hySel = null; hyFermer();
+  if (imprimer) printLabels(hyEtiquetteHtml(r2.data));
+  hyBadgeCount = hyCompte(hy, new Date()).total; renderNav(); renderHygiene();
+}
+// v20.405 — appui long : « garder ces durées » pour un produit du site (les produits « tous les sites » restent au BackOffice)
+function hyPeutGarder(S) { const p = S && S.pid && hy.prods.find(function (x) { return x.id === S.pid; }); return !!(p && p.site === hy.site); }
+async function hyGarderDurees(S) {
+  const p = hy.prods.find(function (x) { return x.id === S.pid; }); if (!p) return;
+  const E = hyEtatsDe(p), k = E.findIndex(function (e) { return e.action === S.action; });
+  if (k >= 0) { E[k].duree = S.duree; E[k].unite = S.unite; } else E.push({ action: S.action, duree: S.duree, unite: S.unite });
+  const patch = { etats: E, jours: E[0].unite === 'h' ? Math.ceil(E[0].duree / 24) : Math.round(E[0].duree) };
+  const r = await supa.from('hy_produits').update(patch).eq('id', p.id);
+  if (r.error) { showToast('Durée pas gardée (' + hyErr(r.error) + ')', 'error'); return; }
+  Object.assign(p, patch); showToast('Durée gardée pour ' + p.nom, 'success');
+}
 function hyAppuiLong(v) { if (!hy) return; if (v.indexOf('p:') === 0) hyOuvrirProduit(v.slice(2), true); else if (v.indexOf('o:') === 0) hyModifierOuvert(v.slice(2)); }
 function hyRenderSel() {
   const S = hySel; if (!S) return;
   const o = hySelLigne();
-  let h = '<div class="modal-title">' + escapeHtml(S.nom) + (S.mode === 'modif' ? ' · modifier' : '') + '</div>';
+  let h = S.mode === 'libre'
+    ? '<div class="modal-title">✏️ Produit éphémère</div><input id="hy-libre-nom" class="hy-in" style="width:100%;font-size:18px" placeholder="Nom du produit (ex. Tarte du moment)" value="' + escapeHtml(S.nom) + '" onchange="hySel.nom=this.value.trim();hyRenderSel()">'
+    : '<div class="modal-title">' + escapeHtml(S.nom) + (S.mode === 'modif' ? ' · modifier' : '') + '</div>';
   if (S.etats.length > 1) h += '<div class="hy-et">' + S.etats.map(function (e, i) { return '<button class="hy-chip' + (e.action === S.action ? ' on' : '') + '" onclick="hySelEtat(' + i + ')">' + escapeHtml(hyEtatLib(e.action, true)) + ' · ' + hyDureeTxt(e) + '</button>'; }).join('') + '</div>';
   if (S.edit) {
     h += '<div class="hy-ed">'
       + '<label>' + escapeHtml(hyEtatLib(S.action)) + ' <input class="hy-in" type="date" value="' + hyISO(S.le) + '" onchange="hySelSet(\'jour\',this.value)"> à <input class="hy-in" type="time" value="' + hyP2(S.le.getHours()) + ':' + hyP2(S.le.getMinutes()) + '" onchange="hySelSet(\'heure\',this.value)"></label>'
       + '<label>Se garde <input class="hy-in" style="width:80px" inputmode="decimal" value="' + String(S.duree).replace('.', ',') + '" onchange="hySelSet(\'duree\',this.value)"> <select class="hy-in" onchange="hySelSet(\'unite\',this.value)"><option value="j"' + (S.unite === 'j' ? ' selected' : '') + '>jour(s)</option><option value="h"' + (S.unite === 'h' ? ' selected' : '') + '>heure(s)</option></select></label>'
       + '<label>À utiliser jusqu\'au <input class="hy-in" type="date" value="' + S.limite + '" onchange="hySelSet(\'limite\',this.value)">' + (S.limite_at ? ' à ' + hyHm(S.limite_at) : '') + '</label>'
-      + '<div style="font-size:13px;color:var(--grey-light)">Ne change que cette étiquette. La durée habituelle du produit se règle en BackOffice → 🧼 Hygiène → Réglages.</div></div>';
+      + (S.mode === 'libre'
+        ? '<label>Famille <select class="hy-in" onchange="hySel.famille=this.value">' + HY_FAMILLES.map(function (f) { return '<option value="' + f[0] + '"' + (S.famille === f[0] ? ' selected' : '') + '>' + escapeHtml(f[1]) + '</option>'; }).join('') + '</select></label>'
+          + '<label style="font-weight:700;flex-wrap:nowrap"><input type="checkbox" style="flex:none;width:22px;height:22px"' + (S.garder ? ' checked' : '') + ' onchange="hySel.garder=this.checked"> 📌 Garder ce produit dans la liste (' + escapeHtml(hySiteNom(hy.site)) + (S.metier ? ', ' + escapeHtml((HY_METIERS.find(function (m) { return m[0] === S.metier; }) || ['', ''])[1]) : '') + ')</label>'
+        : S.mode === 'nouveau' && hyPeutGarder(S)
+          ? '<label style="flex-wrap:nowrap"><input type="checkbox" style="flex:none;width:22px;height:22px"' + (S.garderDuree ? ' checked' : '') + ' onchange="hySel.garderDuree=this.checked"> 📌 Garder cette durée pour la prochaine fois (« ' + escapeHtml(hyEtatLib(S.action, true)) + ' »)</label>'
+          : '<div style="font-size:13px;color:var(--grey-light)">Ne change que cette étiquette. La durée habituelle du produit se règle en BackOffice → 🧼 Hygiène → Réglages.</div>')
+      + '</div>';
   } else {
     h += '<div style="font-size:14px;color:var(--grey-light)">' + escapeHtml(hyEtatLib(S.action)) + ' maintenant, se garde ' + hyDureeTxt(S) + '. <button class="hy-btn" style="min-height:34px;padding:2px 10px" onclick="hySel.edit=true;hyRenderSel()">✏️ Changer la date ou la durée</button></div>';
   }
   h += '<div style="background:#fff;border:1px dashed #bbb;padding:4px;margin:10px 0;display:inline-block"><style>.lb{width:62mm;font-family:Arial,Helvetica,sans-serif;color:#000;padding:2mm 2.5mm 3mm;line-height:1.15}' + (typeof TICKET_PRINT_CSS !== 'undefined' ? TICKET_PRINT_CSS : '') + '</style>' + hyEtiquetteHtml(o) + '</div>';
   h += '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="hy-btn" onclick="hySel=null;hyFermer()">Annuler</button>'
-    + (S.mode === 'modif'
+    + (S.mode === 'libre'
+      ? '<button class="hy-btn" onclick="hyEnregistrerLibre(false)">Noter sans imprimer</button><button class="hy-btn p" onclick="hyEnregistrerLibre(true)">🖨 Imprimer</button>'
+      : S.mode === 'modif'
       ? '<button class="hy-btn" onclick="hyEnregistrerModif(false)">Enregistrer</button><button class="hy-btn p" onclick="hyEnregistrerModif(true)">🖨 Enregistrer et réimprimer</button>'
       : '<button class="hy-btn" onclick="hyEnregistrerOuvert(\'' + escapeHtml(S.pid) + '\',false)">Noter sans imprimer</button><button class="hy-btn p" onclick="hyEnregistrerOuvert(\'' + escapeHtml(S.pid) + '\',true)">🖨 Imprimer</button>')
     + '</div>';
@@ -445,6 +502,7 @@ async function hyEnregistrerOuvert(pid, imprimer) {
   const p = hy.prods.find(function (x) { return x.id === pid; }); if (!p) return;
   if (!hyQui()) return;
   if (!hySel || hySel.mode !== 'nouveau' || hySel.pid !== pid) hySelNouveau(p);
+  if (hySel.garderDuree && hyPeutGarder(hySel)) await hyGarderDurees(hySel);
   const r = await hyEcrireOuvert(hySelLigne());
   if (r.error) { showToast(hyErr(r.error), 'error'); return; }
   hy.ouv.push(r.data); hySel = null; hyFermer();
@@ -710,6 +768,7 @@ function hyAdminReglages() {
     return '<div style="font-weight:700;margin:12px 0 4px">' + escapeHtml(g.nom) + '</div>' + g.prods.map(function (p) {
       const id = escapeHtml(p.id), E = hyEtatsDe(p);
       return '<div class="hy-row"><input class="hy-in" style="flex:2;min-width:160px" value="' + escapeHtml(p.nom) + '" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{nom:this.value.trim()})">'
+        + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{metier:this.value||null})"><option value="">tous métiers</option>' + HY_METIERS.map(function (m) { return '<option value="' + m[0] + '"' + (p.metier === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select>'
         + '<select class="hy-in" onchange="hyAdminMaj(\'hy_produits\',\'' + id + '\',{famille:this.value})">' + HY_FAMILLES.map(function (f) { return '<option value="' + f[0] + '"' + (hyFamilleDe(p) === f[0] ? ' selected' : '') + '>' + escapeHtml(f[1]) + '</option>'; }).join('') + '</select>'
         + '<div style="display:flex;flex-direction:column;gap:4px;flex:3;min-width:260px">' + E.map(function (e, k) {
           return '<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><select class="hy-in" onchange="hyAdminEtat(\'' + id + '\',' + k + ',\'action\',this.value)">' + HY_ETATS.map(function (x) { return '<option value="' + x[0] + '"' + (e.action === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'

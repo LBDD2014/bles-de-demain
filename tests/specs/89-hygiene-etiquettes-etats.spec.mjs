@@ -17,6 +17,10 @@ function db() {
       etats: [{ action: 'fabrique', duree: 2, unite: 'j' }, { action: 'congele', duree: 90, unite: 'j' }, { action: 'decongele', duree: 24, unite: 'h' }] },
     { id: 'p_beurre', site: null, nom: 'Beurre', jours: 30, famille: 'cremerie', ordre: 2, actif: true, etats: [{ action: 'ouvert', duree: 30, unite: 'j' }] },
     { id: 'p_vieux', site: null, nom: 'Coulis', jours: 3, ordre: 3, actif: true },   // sans la migration : « ouvert », famille Autres
+    { id: 'met_pat_ech', site: 'veigne', nom: 'Eclair Chocolat', jours: 2, famille: 'patisserie', metier: 'patissier', product_id: 'ech', ordre: 1001, actif: true,
+      etats: [{ action: 'fabrique', duree: 2, unite: 'j' }, { action: 'congele', duree: 90, unite: 'j' }, { action: 'decongele', duree: 1, unite: 'j' }] },
+    { id: 'met_tou_cro', site: 'veigne', nom: 'Croissant', jours: 90, famille: 'viennoiserie', metier: 'tourier', ordre: 2001, actif: true,
+      etats: [{ action: 'congele', duree: 90, unite: 'j' }, { action: 'decongele', duree: 2, unite: 'j' }] },
   ];
   d.hy_ouverts = [{ id: 701, site: 'veigne', produit_id: 'p_beurre', nom: 'Beurre', action: 'ouvert', jours: 30, ouvert_le: iso('2026-07-20T08:00:00'), limite: '2026-08-19', par: 'Zora', clos_le: null }];
   return d;
@@ -97,6 +101,55 @@ export const tests = [
       const txt = await page.locator('#main-content').innerText();
       assert(txt.includes('Pâtes et préparations') && txt.includes('+ état'), txt);
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    },
+  },
+  {
+    name: 'Hygiène métiers + éphémère — Pâtissier / Tourier filtrent, produit éphémère écrit à la main (gardé ou non), appui long « garder cette durée »',
+    fn: async (ctx) => {
+      const page = await preparePage(ctx, { db: db() });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => { localStorage.removeItem('lbdd_hy_metier'); setVue('hygiene'); });
+      await page.waitForFunction(() => document.querySelector('.hy-tabs'));
+      await page.evaluate(() => { window.__printed = []; window.printLabels = (h) => window.__printed.push(h); hy.prenom = 'Zora'; hy.onglet = 'etq'; renderHygiene(); });
+      let txt = await page.locator('#main-content').innerText();
+      assert(txt.includes('Pâtissier') && txt.includes('Tourier') && txt.includes('Beurre') && txt.includes('Eclair Chocolat') && txt.includes('Autre produit'), 'txt : ' + txt);
+      await page.evaluate(() => hyChoisirMetier('patissier'));
+      txt = await page.locator('.hy-cols > div').first().innerText();
+      assert(txt.includes('Eclair Chocolat') && !txt.includes('Beurre') && !txt.includes('Croissant'), 'txt : ' + txt);
+      await page.evaluate(() => hyChoisirMetier('tourier'));
+      txt = await page.locator('.hy-cols > div').first().innerText();
+      assert(txt.includes('Croissant') && !txt.includes('Eclair Chocolat') && txt.includes('Congelé 90 j · Décongelé 2 j'), 'txt : ' + txt);
+      // éphémère sans nom → refusé ; avec nom, gardé dans la liste du tourier
+      await page.evaluate(() => hyOuvrirLibre());
+      let m = await page.locator('#hy-modal').innerText();
+      assert(m.includes('Produit éphémère') && m.includes('Garder ce produit dans la liste'), 'modal : ' + m);
+      await page.evaluate(async () => { await hyEnregistrerLibre(true); });
+      let n = await page.evaluate(() => window.__mockDB.hy_ouverts.length);
+      assert(n === 1, 'sans nom : rien ' + n);
+      await page.evaluate(async () => { hySelEtat(3); hySelSet('duree', '60'); hySel.garder = true; document.getElementById('hy-libre-nom').value = 'Brioche de Noël'; await hyEnregistrerLibre(true); });
+      const pr = await page.evaluate(() => window.__mockDB.hy_produits.find((x) => x.nom === 'Brioche de Noël'));
+      assert(pr && pr.site === 'veigne' && pr.metier === 'tourier' && pr.famille === 'viennoiserie' && pr.etats[0].action === 'congele' && pr.etats[0].duree === 60, JSON.stringify(pr));
+      const o = await page.evaluate(() => window.__mockDB.hy_ouverts.find((x) => x.nom === 'Brioche de Noël'));
+      assert(o && o.action === 'congele' && o.limite === '2026-09-20' && o.produit_id === pr.id, JSON.stringify(o));
+      const lab = await page.evaluate(() => window.__printed.pop());
+      assert(lab && lab.includes('Congelé le 22/07/2026') && lab.includes('Brioche de Noël'), 'étiquette : ' + lab);
+      txt = await page.locator('#main-content').innerText();
+      assert(txt.includes('Brioche de Noël'), 'gardé dans la liste : ' + txt);
+      // éphémère pas gardé
+      await page.evaluate(async () => { hyOuvrirLibre(); document.getElementById('hy-libre-nom').value = 'Tarte du moment'; await hyEnregistrerLibre(false); });
+      n = await page.evaluate(() => window.__mockDB.hy_produits.filter((x) => x.nom === 'Tarte du moment').length);
+      assert(n === 0, 'pas gardé');
+      // appui long sur un produit du site : « garder cette durée »
+      await page.evaluate(async () => { hyOuvrirProduit('met_tou_cro', true); hySelEtat(1); hySelSet('duree', '3'); hySel.garderDuree = true; await hyEnregistrerOuvert('met_tou_cro', false); });
+      const cro = await page.evaluate(() => window.__mockDB.hy_produits.find((x) => x.id === 'met_tou_cro'));
+      assert(cro.etats[1].action === 'decongele' && cro.etats[1].duree === 3 && cro.etats[0].duree === 90, JSON.stringify(cro));
+      // produit « tous les sites » : pas de case « garder » (BackOffice)
+      await page.evaluate(() => hyOuvrirProduit('p_vieux', true));
+      m = await page.locator('#hy-modal').innerText();
+      assert(!m.includes('Garder cette durée') && m.includes('BackOffice'), 'modal : ' + m);
+      assert(page.__pageErrors.length === 0, 'erreurs : ' + page.__pageErrors.map((e) => e && (e.stack || e.message || JSON.stringify(e))).join(' | '));
       await page.close();
     },
   },

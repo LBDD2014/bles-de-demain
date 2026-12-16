@@ -1066,6 +1066,16 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     viennoiserie / pains / nougats Veigné à 30-90 j = congelé, « Viennoiseries décongelées » = décongelé, pâtes / crèmes / dorure = fabriqué, traiteur cuit = fabriqué,
     crèmerie / fromages / charcuterie / condiments = ouvert) ; les états en plus (ex. Éclair décongelé) sont à ajouter par Phil. Sans la migration : étiquette notée
     sans état ni heure (toast). Test : spec 89 (+ spec 79).
+  - **v20.405 — métiers Pâtissier / Tourier + produits éphémères (16/12/2026, `migration-v20.405-hygiene-metiers-ephemeres.sql`)** : Phil : « reprends tout le
+    stock pâtissier, pareil pour les touriers, comme ça ils cliquent sur leur métier » + « des exemples vierges pour écrire un produit éphémère et l'enregistrer ».
+    `hy_produits.metier` (`patissier` / `tourier`) + `product_id`. Créés par la migration : **Pâtissier = Stock Pât. (57 fiches, site Veigné)** : fabriqué 2 j
+    (gâteaux secs 15 j, quiche 3 j), congelé 90 j (120 / 60 j là où Octopus le disait), décongelé 1 j ; **Tourier = Stock Tourier (45, site Le Local)** : congelé 90 j
+    (kouign 30, week-end 60), fabriqué 2 j (fonds / bretons 3 j), décongelé 2 j. Les durées Octopus de Phil sont gardées ; seule incohérence corrigée : la
+    pâtisserie Octopus de Veigné à 60-120 j « fabriqué » → « congelé » (même durée) + « décongelé 1 j ». Onglet Étiquettes : boutons **Tout / 🍰 Pâtissier /
+    🥐 Tourier** (mémorisés par tablette `lbdd_hy_metier`) ; case **« ✏️ Autre produit »** = nom tapé, état, durée, date (`hyOuvrirLibre`, `hyEnregistrerLibre`),
+    case « 📌 Garder ce produit dans la liste » = fiche du site (métier affiché). Appui long sur un produit du site : case « 📌 Garder cette durée pour la prochaine
+    fois » (`hyGarderDurees`). Droits : une boutique ajoute / modifie les produits de SON site (pas ceux « tous les sites »). Réglages BackOffice : métier par produit.
+    Test : spec 89.
 - **Étape 2 — v20.384 (14/12/2026, `migration-v20.384-controle-reception.sql`)** : contrôle à réception **dans le 📸 Bon** (Phil : approche A,
   une température par livraison, lot / DLC facultatifs). Fournisseur réglé dans BackOffice → 🧼 Hygiène → Réglages (`ach_fournisseurs.controle_froid` :
   `frais` +4 °C max / `surgele` −18 °C, hors norme au-dessus de −15 / `mixte` = l'équipe choisit / rien = farines) → bloc « 🌡️ Contrôle à réception »
