@@ -1066,7 +1066,7 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     viennoiserie / pains / nougats Veigné à 30-90 j = congelé, « Viennoiseries décongelées » = décongelé, pâtes / crèmes / dorure = fabriqué, traiteur cuit = fabriqué,
     crèmerie / fromages / charcuterie / condiments = ouvert) ; les états en plus (ex. Éclair décongelé) sont à ajouter par Phil. Sans la migration : étiquette notée
     sans état ni heure (toast). Test : spec 89 (+ spec 79).
-  - **v20.405 — métiers Pâtissier / Tourier + produits éphémères (16/12/2026, `migration-v20.405-hygiene-metiers-ephemeres.sql`)** : Phil : « reprends tout le
+  - **v20.405 — métiers Pâtissier / Tourier + produits éphémères (16/12/2026, `migration-v20.405-hygiene-metiers-ephemeres.sql`, **lancée par Phil le 16/12/2026**)** : Phil : « reprends tout le
     stock pâtissier, pareil pour les touriers, comme ça ils cliquent sur leur métier » + « des exemples vierges pour écrire un produit éphémère et l'enregistrer ».
     `hy_produits.metier` (`patissier` / `tourier`) + `product_id`. Créés par la migration : **Pâtissier = Stock Pât. (57 fiches, site Veigné)** : fabriqué 2 j
     (gâteaux secs 15 j, quiche 3 j), congelé 90 j (120 / 60 j là où Octopus le disait), décongelé 1 j ; **Tourier = Stock Tourier (45, site Le Local)** : congelé 90 j
