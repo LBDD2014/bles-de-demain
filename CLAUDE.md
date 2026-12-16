@@ -1054,7 +1054,7 @@ connectées (Phil va en acheter, modèle à donner). **Garder Octopus en marche*
     consigne = la liste des choses à faire (« (après usage) » pour ce qu'Octopus mettait après usage). Ids `oct_tours_*`.
   - **v20.383** : la pastille de l'onglet ne compte plus que les **températures à noter / sans réponse + produits à jeter** (le nettoyage
     garde sa pastille dans l'onglet). Règle : un site = une coche par zone et par fréquence, pas une coche par geste.
-  - **v20.404 — étiquettes par famille et par état (16/12/2026, `migration-v20.404-hygiene-familles-etats.sql`)** : Phil : « classe ça par famille »,
+  - **v20.404 — étiquettes par famille et par état (16/12/2026, `migration-v20.404-hygiene-familles-etats.sql`, **lancée par Phil le 16/12/2026**)** : Phil : « classe ça par famille »,
     « sur tous les produits tu as écrit ouvert le, alors que les éclairs et la pâtisserie c'est fabriqué ; d'autres c'est décongelé le, congelé le, mis sous vide le »
     (comparé à ePackPro / Komia / Traqfood), approche B + « jours et date modifiables avec un appui long ». `hy_produits.famille` (crèmerie, fromages, traiteur,
     pâtisserie, viennoiserie et congelés, pâtes et préparations, condiments, autres : `HY_FAMILLES`) + `etats` jsonb `[{action, duree, unite j|h}]`
