@@ -64,6 +64,9 @@ export const tests = [
       assert(ordre.every((x, i) => x !== -1 && (i === 0 || x > ordre[i - 1])), 'ordre des ingrédients : ' + lab);
       assert(lab.includes('Paris-Brest individuel') && lab.includes('Gluten, Œufs, Lait, Fruits à coque'), lab);
       assert(lab.includes('Poids net : 100 g') && lab.includes('14/12/2026') && lab.includes('Veigné'), lab);
+      // v20.414 — sans composition ou avec une matière inconnue : « à compléter », jamais « aucun »
+      const vide = await page.evaluate(() => [FTC.etiquetteHtml({ nom: 'X' }, { ingredients: [], allergenes: [], inconnus: [] }), FTC.etiquetteHtml({ nom: 'Y' }, { ingredients: [{ nom: 'Eau', g: 1 }], allergenes: [], inconnus: ['Sel'] }), FTC.etiquetteHtml({ nom: 'Z' }, { ingredients: [{ nom: 'Eau', g: 1 }], allergenes: [], inconnus: [] })]);
+      assert(vide[0].includes('à compléter') && vide[1].includes('à compléter') && vide[2].includes('aucun des 14'), vide.join('\n'));
       const html = await page.evaluate(() => { let got = null; window.printLabels = (h) => { got = h; }; etiqImprimer(); return got; });
       assert(html && (html.match(/class="lb lb-ft"/g) || []).length === 3, '3 étiquettes envoyées');
       assert(html.includes('<b>Praliné</b> (<b>fruits à coque</b>)'), 'allergène ajouté quand le nom ne le dit pas');

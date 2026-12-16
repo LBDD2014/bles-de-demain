@@ -109,7 +109,8 @@
     h += '<div class="lb-ft-marque">LES BLÉS DE DEMAIN</div>';
     h += '<div class="lb-ft-nom">' + esc(o.nom) + '</div>';
     h += '<div class="lb-ft-ing"><b>Ingrédients :</b> ' + (res.ingredients.length ? ingredientsHtml(res) : '—') + '.</div>';
-    h += '<div class="lb-ft-al">Allergènes : ' + (res.allergenes.length ? esc(allergenesTexte(res.allergenes)) : 'aucun des 14 allergènes réglementaires') + '</div>';
+    // v20.414 — sans composition, on ne sait rien : « à compléter », jamais « aucun » (aperçu Brookie du 16/12)
+    h += '<div class="lb-ft-al">Allergènes : ' + (res.allergenes.length ? esc(allergenesTexte(res.allergenes)) : !res.ingredients.length || (res.inconnus && res.inconnus.length) ? 'à compléter' : 'aucun des 14 allergènes réglementaires') + '</div>';
     if (o.poids_net_g) h += '<div class="lb-ft-l">Poids net : <b>' + esc(String(Math.round(o.poids_net_g)).replace('.', ',')) + ' g</b></div>';
     h += '<div class="lb-ft-l">Fabriqué le <b>' + dateFr(fab) + '</b></div>';
     if (o.dlc_jours != null && o.dlc_jours !== '') {
