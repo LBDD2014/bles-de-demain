@@ -1028,6 +1028,35 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
+## 🗂 Fiche produit unique (v20.406, 16/12/2026, maquette `fiche-produit-mockup.html`, migration `migration-v20.406-fiche-produit-unique.sql` à lancer)
+
+Phil : « quand on crée un produit, va chercher les allergènes de la recette, le prix, où on le vend, où c'est produit et envoyé, le prix de revient,
+la marge, et mets tout à jour en une seule fois » + compatible avec n'importe quelle caisse (Menlog veut 1 000 € pour son API : export fichier).
+Code : **`fiche-produit.js`** (chargé par `fiches.html`), ouvert depuis BackOffice → Produits (« 🗂 Fiche », « + Ajouter un produit (fiche complète) » ;
+l'ancien formulaire reste en « Formulaire rapide ») et Fiches → 🥐 Produits (`fiches.html?onglet=pv&pid=…` / `&nouveau=1`).
+- **Une fiche, « ✓ Enregistrer partout »** (`fpEnregistrer`) : `products` + `ft_compositions` + `ft_produits` (+ matière et prix d'achat pour un produit acheté).
+  Blocs : 1 Produit (type **🥖 Fabriqué par nous / 🛒 Acheté** — jamais « fait maison » sur les références, Phil —, nom, catégorie dont Gâteaux secs, Boissons,
+  Épicerie / revente, **Actif**, saison : toute l'année / **certains mois** (se réveille chaque année le 1er) / **dates éphémères**) · 2 Recette (composants d'une
+  pièce en grammes ou en pièces, ⇄ = **tuiles** pour changer une couche : pâte sucrée / sablé breton / fond acheté 🛒, allergènes et coût calculés, procédé,
+  étiquette, allergènes déclarés) ou Achat (fournisseur, prix du colis → prix d'une pièce, allergènes) · 3 Où (vendu par boutique, qui le fait, marchés,
+  usage, prix de cession pros) · 4 Prix (TTC, TVA, marge par boutique, Tours = prix du relevé 🤝, prix conseillé pour une cible %) · 5 Caisse · 6 **Ses ventes**.
+- **Produit acheté** = matière `fiches_seul` + prix en pièces (`ft_prix_achat`) ; composition `ft_compositions.pieces = 1` ; une facture qui change le prix change la marge.
+- **Saisons** : `products.saison` + `lbdd_saisons_du_jour()` (pg_cron `lbdd-saisons-ete` / `-hiver`) n'agit que les jours de bascule : un produit allumé / éteint à la main reste.
+- **Recettes** : **déclinaisons** (`ft_recettes.declinaison_de` : Ciabatta olives = 1re ligne la pâte Ciabatta en kg, sa farine pas comptée deux fois, garnitures
+  en **% de la pâte** `ft_lignes.pct_base`, qui suivent le poids de pâte ; rangées « ↳ » sous la base) ; « ou N pièces de X g » (2 % de pertes) ; **🖨 Fiche recette A4**
+  (cases ☐, sous-recettes détaillées, procédé, allergènes, Fait par / Lot) depuis la recette ou depuis la fiche produit (« quantités à produire » pour N pièces).
+- **Ses ventes** : jour / semaine / mois / année, comparé à la période d'avant, rang dans la catégorie, barres, par boutique, **camemberts** (ventes par catégorie,
+  sa part dans sa catégorie, couleurs par catégorie). Calcul = BackOffice → Pièces (journées validées, Matin vide → prévis), fonctions `lbdd_ventes_produit` /
+  `lbdd_ventes_periode`. Marchés, spéciales et pros pas encore comptés.
+- **Caisse** : `code_caisse` **LBDD-0001…** fixe, jamais réutilisé (donné par la base à la création), `nom_ticket` (20 lettres), `famille_caisse`, `ean`, `tva_pct`.
+  **🧾 Export caisse** (Fiches → Produits) par boutique, CSV (;, UTF-8) ou Excel : code, libellé ticket, libellé, famille, prix TTC, TVA, HT, unité, EAN, actif ;
+  « seulement ce qui a changé depuis le dernier export » (mémoire sur l'ordinateur). API plus tard avec la future caisse.
+- **📥 Importer des produits / ⬇️ Fichier des produits** : un seul format aller-retour (feuille « Produits »), colonnes reconnues par leur titre, case vide = pas touché,
+  code inconnu / catégorie inconnue = ligne refusée, **aperçu avant / après** (`pxAnalyse`, `pxAppliquer`).
+- **Accès** : BackOffice / maître = tout ; code **`communication`** (community manager) = Matières, Recettes, Produits, Prix d'achat, Marges ; code **`recettes`**
+  + chefs pâtissier / tourier = Matières, Recettes, Produits **sans aucun prix** (`ftPrix()`, classe `sans-prix`), pas de produit acheté. Codes réglés dans
+  BackOffice → Codes et accès, **uniques** (`CODES_FICHES`), lisibles seulement depuis le BackOffice. Tests : spec 90 (+ 72, 83 adaptées).
+
 ## 🧼 Hygiène (HACCP) — remplace Octopus (v20.382, 13/12/2026, maquette `hygiene-mockup.html`, migration `migration-v20.382-hygiene.sql`)
 
 Comparatif Otami / Kooklin / ChefsTouch (13/12) : le vrai manque de l'app = l'hygiène. Phil : « Remplacer Octopus » (logiciel HACCP

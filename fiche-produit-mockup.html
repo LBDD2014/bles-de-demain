@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Fiche produit unique (LBDD)</title>
+<style>
+:root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;--cream:#FAF6EE;--brown:#3D2B1F;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--grey-dark);font-size:15px}
+header{background:var(--grey-dark);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-family:'Playfair Display',Georgia,serif;font-size:20px;margin:0;font-weight:700}
+header h1 span{color:var(--gold)}
+.note{background:#FFF5DC;border-bottom:2px solid var(--gold);padding:8px 18px;font-size:13.5px}
+.wrap{max-width:1100px;margin:0 auto;padding:14px}
+.tabs,.roles{display:flex;gap:8px;flex-wrap:wrap}
+.tab,.role{border:2px solid #E5DCC8;background:#fff;border-radius:22px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer;color:var(--grey-dark)}
+.tab.on{background:var(--grey-dark);color:#fff;border-color:var(--gold)}
+.role{font-size:13px;padding:5px 12px}.role.on{background:#FFF5DC;border-color:var(--gold)}
+.roles{margin-left:auto;align-items:center;color:#ccc;font-size:13px}
+.screen{display:none}.screen.on{display:block}
+.card{background:#fff;border:1px solid #E5DCC8;border-radius:14px;padding:14px 16px;margin:12px 0}
+.card h2{margin:0 0 10px;font-size:16px;color:var(--gold-dark);display:flex;align-items:center;gap:8px}
+.card h2 .n{background:var(--gold);color:var(--grey-dark);border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
+label{font-size:13px;color:var(--grey-light);display:flex;flex-direction:column;gap:3px}
+input,select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid #D8CFBE;border-radius:8px;background:#fff}
+.chip{display:inline-block;border-radius:14px;padding:3px 10px;font-size:13px;font-weight:700;margin:2px}
+.chip.al{background:#FBE3E3;color:var(--red)}.chip.ok{background:#E4EFE6;color:var(--green)}.chip.o{background:#FFF1D6;color:var(--orange)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 8px;border-bottom:1px solid #EEE7D8;text-align:left;font-size:14px}
+th{font-size:12.5px;color:var(--grey-light);font-weight:600}
+td.r,th.r{text-align:right}
+.g{color:var(--green);font-weight:700}.o{color:var(--orange);font-weight:700}.rd{color:var(--red);font-weight:700}
+.seg{display:inline-flex;border:1px solid #D8CFBE;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;border-right:1px solid #EEE7D8}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--grey-dark);color:#fff}
+.big{font-size:26px;font-weight:800}
+.kpi{display:flex;gap:10px;flex-wrap:wrap}
+.kpi div{flex:1;min-width:130px;background:var(--cream);border-radius:12px;padding:10px 12px}
+.kpi small{display:block;color:var(--grey-light);font-size:12.5px}
+.bar{position:sticky;bottom:0;background:var(--grey-dark);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;border-radius:14px 14px 0 0;margin-top:14px}
+.btn{border:2px solid var(--gold);background:#fff;border-radius:22px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;color:var(--grey-dark)}
+.btn.p{background:var(--gold)}.btn.s{font-size:13px;padding:5px 12px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--grey-dark);flex-direction:row}
+.check input{width:20px;height:20px}
+.hide-cost .cost{display:none}
+.bubble{background:#EAF1F8;border-left:4px solid var(--blue);padding:8px 12px;border-radius:8px;font-size:13.5px;margin:8px 0}
+.drop{border:3px dashed var(--gold);border-radius:16px;padding:26px;text-align:center;background:#fff}
+.st{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:10px}
+.st.g{background:#E4EFE6}.st.o{background:#FFF1D6}.st.r{background:#FBE3E3}
+.ticket{font-family:monospace;background:#fff;border:1px dashed #bbb;padding:8px 12px;display:inline-block;font-size:13px}
+.sw{display:inline-flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}
+.sw i{width:52px;height:30px;border-radius:15px;background:var(--green);position:relative;display:inline-block}
+.sw i:after{content:'';position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.sw.off i{background:#bbb}.sw.off i:after{right:auto;left:3px}
+.mois{display:flex;gap:4px;flex-wrap:wrap}.mois button{border:1px solid #D8CFBE;background:#fff;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer;min-width:44px}
+.mois button.on{background:var(--green);color:#fff;border-color:var(--green)}
+ol.proc{margin:6px 0 0;padding-left:22px}ol.proc li{margin:4px 0}
+.a4{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:22px 26px;max-width:780px;margin:12px auto;font-size:14px}
+.a4 h3{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;font-size:22px}
+.a4 table td,.a4 table th{font-size:14px}
+.qte{font-size:20px;font-weight:800;width:90px;text-align:right}
+@media print{header,.note,.card,.bubble,.screen:not(#s-recette){display:none!important}#s-recette{display:block!important}.a4{box-shadow:none;margin:0;max-width:none}}
+.pie{width:170px;height:170px;border-radius:50%;flex:none;position:relative}
+.pie:after{content:'';position:absolute;inset:42px;background:#fff;border-radius:50%}
+.pie b{position:absolute;inset:0;display:grid;place-items:center;z-index:1;font-size:15px;text-align:center;line-height:1.2}
+.leg{font-size:13.5px}.leg div{display:flex;align-items:center;gap:6px;margin:3px 0}.leg i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.leg .me{font-weight:800}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:6px}
+.bars div{flex:1;background:#E8D5A3;border-radius:3px 3px 0 0;position:relative}
+.bars div.hl{background:var(--gold)}
+.bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--grey-light)}
+.vs{font-size:13px;font-weight:700}
+.tree{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.tnode{border:2px solid #E5DCC8;border-radius:12px;padding:8px 12px;background:#fff;cursor:pointer;font-size:14px;min-width:150px}
+.tnode.base{border-color:var(--gold);background:#FFF8E6}
+.tnode.on{border-color:var(--grey-dark);box-shadow:0 0 0 2px var(--gold)}
+.tnode small{display:block;color:var(--grey-light);font-size:12px}
+.tnode.add{border-style:dashed;color:var(--gold-dark);font-weight:700;display:grid;place-items:center}
+.tiles{display:flex;gap:10px;flex-wrap:wrap}
+.tile{border:2px solid #E5DCC8;border-radius:14px;padding:10px 12px;background:#fff;cursor:pointer;width:200px;font-size:13.5px;position:relative}
+.tile.on{border-color:var(--green);background:#F2F8F3}
+.tile.on:after{content:'✓';position:absolute;top:6px;right:10px;color:var(--green);font-weight:900;font-size:18px}
+.tile b{display:block;font-size:15px;margin-bottom:2px}
+.tile .tag{display:inline-block;font-size:11.5px;border-radius:8px;padding:1px 7px;margin-top:4px;background:#EEE7D8}
+.tile .tag.buy{background:#EAF1F8;color:var(--blue)}
+.couche{border-left:4px solid var(--gold);padding-left:12px;margin:14px 0}
+.couche h4{margin:0 0 6px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Les Blés de Demain · <span>Fiche produit unique</span></h1>
+  <div class="tabs">
+    <button class="tab on" onclick="show('fiche',this)">1 · Nouveau produit</button>
+    <button class="tab" onclick="show('construire',this)">2 · Recettes & déclinaisons</button>
+    <button class="tab" onclick="show('recette',this)">3 · Fiche recette</button>
+    <button class="tab" onclick="show('import',this)">4 · Import Excel</button>
+    <button class="tab" onclick="show('caisse',this)">5 · Export caisse</button>
+  </div>
+  <div class="roles">Je suis :
+    <button class="role on" onclick="role('phil',this)">BackOffice</button>
+    <button class="role" onclick="role('cm',this)">Community manager</button>
+    <button class="role" onclick="role('pat',this)">Pâtissier / boulanger</button>
+  </div>
+</header>
+<div class="note">🧪 <b>Maquette</b> : rien n'est enregistré. Les chiffres (prix d'achat, grammes) sont des <b>exemples</b> pour montrer le calcul. Change le rôle en haut à droite pour voir ce que chacun voit.</div>
+
+<div class="wrap" id="app">
+
+<!-- =============== 1 · FICHE =============== -->
+<section class="screen on" id="s-fiche">
+  <div class="bubble" id="roleMsg">👑 <b>BackOffice</b> : tu vois tout (prix de revient, marges) et « Enregistrer » met le produit en ligne tout de suite.</div>
+
+  <div class="card"><h2><span class="n">1</span> Le produit</h2>
+    <div class="row" style="margin-bottom:8px"><span style="font-weight:700">Type :</span>
+      <span class="seg" id="typeSeg"><button class="on" onclick="typ('maison',this)">🥖 Fabriqué par nous</button><button onclick="typ('revente',this)">🛒 Acheté (revente, boissons)</button></span>
+    </div>
+    <div class="row">
+      <label style="flex:2;min-width:220px">Nom (sur la tablette)<input id="pNom" value="Tartelette framboises pistache"></label>
+      <label>Catégorie<select id="pCat" onchange="cat(this.selectedIndex)"><option>Petits gâteaux</option><option>Gros gâteaux</option><option>Gâteaux secs</option><option>Viennoiserie</option><option>Pains</option><option>Traiteur</option><option>Boissons</option><option>Épicerie / revente</option></select></label>
+    </div>
+    <div class="row" style="margin-top:10px;gap:18px">
+      <span class="sw" onclick="this.classList.toggle('off');this.querySelector('b').textContent=this.classList.contains('off')?'Inactif (caché partout)':'Actif'"><i></i><b>Actif</b></span>
+      <span class="seg"><button onclick="saison(this,0)">Toute l'année</button><button class="on" onclick="saison(this,1)">Une partie de l'année</button><button onclick="saison(this,2)">Éphémère (une fois)</button></span>
+    </div>
+    <div id="saison1" style="margin-top:8px">
+      <div style="font-size:13px;color:var(--grey-light);margin-bottom:4px">Mois où il est fait (chaque année, il s'active et se désactive tout seul) :</div>
+      <div class="mois"><button onclick="this.classList.toggle('on')">Janv.</button><button onclick="this.classList.toggle('on')">Févr.</button><button onclick="this.classList.toggle('on')">Mars</button><button onclick="this.classList.toggle('on')">Avr.</button><button onclick="this.classList.toggle('on')">Mai</button><button class="on" onclick="this.classList.toggle('on')">Juin</button><button class="on" onclick="this.classList.toggle('on')">Juil.</button><button class="on" onclick="this.classList.toggle('on')">Août</button><button onclick="this.classList.toggle('on')">Sept.</button><button onclick="this.classList.toggle('on')">Oct.</button><button onclick="this.classList.toggle('on')">Nov.</button><button onclick="this.classList.toggle('on')">Déc.</button></div>
+      <div style="font-size:13px;color:var(--grey-light);margin-top:4px">Prochain réveil : <b>1er juin 2027</b> · désactivé le 1er septembre. Inactif = absent des Ventes, des réassorts, de la caisse (« retiré » dans l'export), mais la fiche et ses chiffres restent.</div>
+    </div>
+    <div id="saison2" style="display:none;margin-top:8px" class="row"><label>Du<input type="date" value="2027-02-01"></label><label>Au<input type="date" value="2027-02-14"></label><span style="font-size:13px;color:var(--grey-light)">ex. Saint-Valentin : se coupe seul le 15/02</span></div>
+  </div>
+
+  <div class="card" id="blocAchat" style="display:none"><h2><span class="n">2</span> <span id="achatTitre">L'achat → prix de revient calculé tout seul</span></h2>
+    <div class="row">
+      <label style="min-width:200px">Fournisseur<select id="aFour"><option>Fuseau (boissons)</option><option>Délices et Créations</option><option>Metro</option><option>+ nouveau fournisseur</option></select></label>
+      <label>Réf. fournisseur<input id="aRef" style="width:120px" value="COCA33"></label>
+      <label>Acheté par<select id="aCol"><option>pack de 24</option><option>carton de 12</option><option>à l'unité</option><option>colis de 6</option></select></label>
+      <label class="cost">Prix d'achat HT du colis<input id="aPrix" style="width:100px" value="12,48"></label>
+      <span class="cost" style="align-self:flex-end"><b>= <span id="aUnit">0,52 €</span> HT la pièce</b></span>
+    </div>
+    <div class="row">
+      <label>Code-barres (EAN) du produit<input id="aEan" style="width:170px" value="5449000000996"></label>
+      <button class="btn s" style="align-self:flex-end">📷 Scanner</button>
+      <label id="aContL">Contenance<input id="aCont" style="width:90px" value="33 cl"></label>
+      <label>Se conserve<select><option>DDM (date du fabricant)</option><option>Au frais après ouverture</option></select></label>
+    </div>
+    <div class="row" style="margin-top:6px"><b>Allergènes :</b>
+      <span id="aAll"><span class="chip ok">aucun (vérifié sur l'étiquette)</span></span>
+      <button class="btn s">📷 Photo de l'étiquette → lus par l'IA</button><button class="btn s">Cocher à la main</button>
+    </div>
+    <div class="bubble" id="achatNote">🧾 Le prix d'achat se met à jour <b>tout seul à chaque facture</b> lue (🧾 Factures) : la marge suit sans rien retaper.</div>
+  </div>
+
+  <div class="card" id="blocRecette"><h2><span class="n">2</span> La recette → allergènes et coût calculés tout seuls</h2>
+    <table>
+      <thead><tr><th>Composant (recette ou matière)</th><th class="r">Grammes / pièce</th><th class="r cost">Coût</th><th>Allergènes</th></tr></thead>
+      <tbody>
+        <tr><td>📒 Pâte sucrée amande</td><td class="r"><input style="width:70px;text-align:right" value="45"></td><td class="r cost">0,21 €</td><td><span class="chip al">Gluten</span><span class="chip al">Œufs</span><span class="chip al">Lait</span><span class="chip al">Fruits à coque</span></td></tr>
+        <tr><td>📒 Crème pistache</td><td class="r"><input style="width:70px;text-align:right" value="30"></td><td class="r cost">0,38 €</td><td><span class="chip al">Lait</span><span class="chip al">Œufs</span><span class="chip al">Fruits à coque</span></td></tr>
+        <tr><td>🍓 Framboises (matière)</td><td class="r"><input style="width:70px;text-align:right" value="40"></td><td class="r cost">0,52 €</td><td><span class="chip ok">aucun</span></td></tr>
+        <tr><td>🍯 Nappage neutre (matière)</td><td class="r"><input style="width:70px;text-align:right" value="5"></td><td class="r cost">0,03 €</td><td><span class="chip o">⚠️ allergènes pas renseignés</span></td></tr>
+        <tr><td colspan="4"><button class="btn s">+ composant</button> <span style="font-size:13px;color:var(--grey-light)">ou « Produit acheté, sans recette » → je coche les allergènes à la main</span></td></tr>
+      </tbody>
+    </table>
+    <div class="bubble" id="recetteSecs" style="display:none">🍪 <b>Catégorie Gâteaux secs</b> (financier, cookie, sablé, madeleine…) : même recette que la pâtisserie, mais il <b>se garde plus longtemps</b> (DDM, 15 j par défaut) et peut se vendre <b>à la pièce, au sachet ou au poids</b> ; l'étiquette sachet (ingrédients + allergènes + poids net + « à consommer de préférence avant ») sort sur la Brother.</div>
+    <div class="row" style="margin-top:8px">
+      <b>Allergènes du produit :</b> <span class="chip al">Gluten</span><span class="chip al">Œufs</span><span class="chip al">Lait</span><span class="chip al">Fruits à coque</span>
+      <span class="chip o">+ 1 matière à vérifier</span>
+    </div>
+    <details style="margin-top:10px" open><summary style="font-weight:700;cursor:pointer">📝 Procédé (repris des recettes, modifiable)</summary>
+      <ol class="proc">
+        <li><b>Pâte sucrée amande</b> : foncer les cercles de 8 cm, cuire à blanc 160 °C · 14 min.</li>
+        <li><b>Crème pistache</b> : pocher 30 g par fond, lisser.</li>
+        <li>Dresser 8 framboises en couronne, napper au pinceau.</li>
+        <li>Garder au froid (+4 °C), vendre dans les 48 h.</li>
+      </ol>
+      <div class="row"><button class="btn s">+ étape</button><button class="btn s" onclick="show('recette',document.querySelectorAll('.tab')[2])">🖨 Fiche recette (quantités à produire)</button></div>
+    </details>
+    <div class="row cost"><b>Prix de revient matière :</b> <span class="big">1,14 €</span> <span style="color:var(--grey-light);font-size:13px">par pièce, prix d'achat de la société 1 (Veigné / Local / St-Av)</span></div>
+  </div>
+
+  <div class="card"><h2><span class="n">3</span> Où il est vendu, fait et envoyé</h2>
+    <table>
+      <thead><tr><th>Lieu</th><th>Vendu ici ?</th><th>Fait par</th><th>Ce que ça déclenche</th></tr></thead>
+      <tbody>
+        <tr><td><b>Veigné</b></td><td><span class="seg"><button class="on">Oui</button><button>Non</button></span></td><td><span class="seg"><button class="on">Sur place</button><button>Le Local</button><button>Veigné</button></span></td><td style="font-size:13px">« À produire » de Veigné, Ventes de Veigné</td></tr>
+        <tr><td><b>Tours</b></td><td><span class="seg"><button class="on">Oui</button><button>Non</button></span></td><td><span class="seg"><button>Sur place</button><button>Le Local</button><button class="on">Veigné</button></span></td><td style="font-size:13px">Cmd Veigné Pât. de Tours → envoyé par Veigné · relevé 🤝</td></tr>
+        <tr><td><b>St-Avertin</b></td><td><span class="seg"><button class="on">Oui</button><button>Non</button></span></td><td><span class="seg"><button>Sur place</button><button>Le Local</button><button class="on">Veigné</button></span></td><td style="font-size:13px">Cmd Veigné Pât. de St-Av</td></tr>
+        <tr><td><b>Marchés</b></td><td><span class="seg"><button>Amboise</button><button class="on">Beaujardin</button><button>Aucun</button></span></td><td style="font-size:13px;color:var(--grey-light)">→ Veigné (pâtisserie)</td><td style="font-size:13px">case sur le Tableau marché</td></tr>
+        <tr><td><b>Pros</b></td><td><span class="seg"><button>Oui</button><button class="on">Non</button></span></td><td colspan="2" style="font-size:13px;color:var(--grey-light)">si oui : prix de cession + catalogue des pros</td></tr>
+      </tbody>
+    </table>
+    <div class="row" style="margin-top:6px">
+      <label class="check only-maison"><input type="checkbox" checked> Ajouter au <b>Stock Pât.</b> (Veigné, à la pièce)</label>
+      <label class="check only-achat" style="display:none"><input type="checkbox" checked> Se commande au fournisseur depuis <b>Cmd</b> de la boutique (réassort)</label>
+      <label class="check only-achat" style="display:none"><input type="checkbox"> Vendu <b>froid</b> (frigo boissons : relevé de température)</label>
+      <label class="check"><input type="checkbox" checked> Étiquette <b>Hygiène</b> : fabriqué 2 j · congelé 90 j · décongelé 1 j</label>
+      <label class="check"><input type="checkbox" checked> Étiquette <b>allergènes</b> + affiche A4 des boutiques</label>
+    </div>
+  </div>
+
+  <div class="card cost-card"><h2><span class="n">4</span> Prix et marge</h2>
+    <div class="row">
+      <label>Prix de vente TTC<input style="width:110px" value="4,90"></label>
+      <label>Vendu<select><option>à la pièce</option><option>au kg</option><option>aux 100 g</option></select></label>
+      <label>TVA<select id="pTva"><option>5,5 % (à emporter)</option><option>10 % (sur place)</option><option>20 % (alcool, confiserie…)</option></select></label>
+      <label class="cost">Ou : je vise un coût de<select><option>25 %</option><option selected>30 %</option><option>35 %</option></select></label>
+      <span class="cost" style="font-size:13px;color:var(--grey-light)">→ prix conseillé <b>4,00 €</b></span>
+    </div>
+    <div class="kpi cost">
+      <div><small>Prix HT</small><span class="big">4,64 €</span></div>
+      <div><small>Prix de revient</small><span class="big">1,14 €</span></div>
+      <div><small>Marge par pièce</small><span class="big g">3,50 €</span></div>
+      <div><small>Coût matière</small><span class="big g">25 %</span><small>vert ≤ 30 · orange ≤ 40 · rouge au-delà</small></div>
+    </div>
+    <table class="cost" style="margin-top:10px">
+      <thead><tr><th>Boutique</th><th class="r">Prix vente HT</th><th class="r">Son coût</th><th class="r">Marge</th><th class="r">Coût %</th></tr></thead>
+      <tbody>
+        <tr><td>Veigné</td><td class="r">4,64 €</td><td class="r">1,14 € <small>(matière)</small></td><td class="r g">3,50 €</td><td class="r g">25 %</td></tr>
+        <tr><td>St-Avertin</td><td class="r">4,64 €</td><td class="r">1,14 € <small>(même société)</small></td><td class="r g">3,50 €</td><td class="r g">25 %</td></tr>
+        <tr><td>Tours (autre société)</td><td class="r">4,64 €</td><td class="r">3,43 € <small>(prix entre nous, −26 %)</small></td><td class="r o">1,21 €</td><td class="r o">74 %</td></tr>
+      </tbody>
+    </table>
+    <div class="row nocost" style="display:none;font-size:13.5px;color:var(--grey-light)">🔒 Prix de revient et marges : visibles au BackOffice et par la community manager.</div>
+  </div>
+
+  <div class="card"><h2><span class="n">5</span> Caisse (pour n'importe quelle caisse)</h2>
+    <div class="two">
+      <div>
+        <div class="row">
+          <label>Code article (fixe, jamais réutilisé)<input value="LBDD-0412" readonly style="background:#F2EEE6"></label>
+          <label>Nom court sur le ticket (20 lettres)<input value="TARTEL FRAMB PISTA" maxlength="20"></label>
+        </div>
+        <div class="row">
+          <label>Famille caisse<select><option>Pâtisserie</option><option>Viennoiserie</option><option>Pains</option><option>Traiteur</option></select></label>
+          <label>Code-barres<select><option>Pas besoin</option><option>Généré (balance / étiquette)</option></select></label>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:13px;color:var(--grey-light);margin-bottom:4px">Ce que la caisse affichera :</div>
+        <div class="ticket">TARTEL FRAMB PISTA&nbsp;&nbsp;&nbsp;1 x 4,90<br>TVA 5,5 %&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;LBDD-0412</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card"><h2><span class="n">6</span> Ses ventes</h2>
+    <div class="row">
+      <span class="seg" id="perSeg"><button onclick="per('j',this)">Jour</button><button onclick="per('s',this)">Semaine</button><button class="on" onclick="per('m',this)">Mois</button><button onclick="per('a',this)">Année</button></span>
+      <span class="seg" id="unitSeg"><button class="on" onclick="unite('p',this)">Pièces</button><button class="cost" onclick="unite('e',this)">€ TTC</button></span>
+      <label style="flex-direction:row;align-items:center;gap:6px">Où<select id="vOu" onchange="drawV()"><option>Toutes</option><option>Veigné</option><option>Tours</option><option>St-Avertin</option><option>Marchés</option></select></label>
+    </div>
+    <div class="kpi" id="vKpi" style="margin-top:10px"></div>
+    <div class="two" style="margin-top:10px">
+      <div><div style="font-weight:700;font-size:14px" id="vBarsT"></div><div class="bars" id="vBars"></div><div style="height:20px"></div></div>
+      <div><div style="font-weight:700;font-size:14px">Par boutique</div><table id="vOuT"></table></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div style="display:flex;gap:14px;align-items:center"><div class="pie" id="pie1"></div><div class="leg" id="leg1"></div></div>
+      <div style="display:flex;gap:14px;align-items:center"><div class="pie" id="pie2"></div><div class="leg" id="leg2"></div></div>
+    </div>
+    <div class="bubble">📊 <b>D'où viennent les chiffres :</b> onglet Ventes des boutiques (journées validées) + marchés + commandes clients + pros. Les journées pas encore validées sont comptées en <span class="o">orange</span>. Le jour où la caisse aura une API ouverte, les ventes arriveront toutes seules, au ticket près.</div>
+  </div>
+
+  <div class="bar">
+    <span id="barTxt">✓ Tout est prêt · 1 matière sans allergènes à vérifier</span>
+    <span style="flex:1"></span>
+    <button class="btn" id="btnBrouillon">Garder en brouillon</button>
+    <button class="btn p" id="btnSave">✓ Enregistrer partout</button>
+  </div>
+  <div class="card" style="font-size:13.5px">
+    <b>« Enregistrer partout » écrit en une fois :</b> la fiche produit (boutiques, qui fait, prix), la recette et les grammes, les allergènes (étiquettes + affiche A4),
+    le Stock Pât., l'étiquette hygiène, la case marché, et le code caisse. Une modification plus tard = la même fiche, un seul bouton.
+  </div>
+</section>
+
+<!-- =============== 2 · RECETTES & DÉCLINAISONS =============== -->
+<section class="screen" id="s-construire">
+  <div class="card"><h2>📒 Recettes & déclinaisons</h2>
+    <div class="row"><span class="seg"><button class="on" onclick="cons('pain',this)">🥖 Déclinaison d'un pain (Ciabatta)</button><button onclick="cons('pat',this)">🍋 Assemblage d'une pâtisserie (Tartelette citron)</button></span></div>
+  </div>
+
+  <!-- PAIN -->
+  <div id="cPain">
+    <div class="card"><h2>La famille Ciabatta</h2>
+      <div class="tree" id="ciaTree"></div>
+      <div class="bubble">📐 <b>La règle du Local</b> : on pétrit la <b>pâte de base en kg de farine</b> (la pétrissée), puis chaque déclinaison <b>prend de la pâte sur cette pétrissée</b> et ajoute sa garniture. La farine et le levain ne sont comptés <b>qu'une fois</b>, sur la pétrissée.</div>
+    </div>
+    <div class="card"><h2 id="decTitre">Nouvelle déclinaison</h2>
+      <div class="row">
+        <label style="min-width:240px">Nom<input id="decNom" value="Ciabatta olives Kalamata" oninput="drawDec()"></label>
+        <label>Pâte de base<select><option>Ciabatta (pâte)</option><option>Tradition (pâte)</option><option>La Viennoise (pâte)</option></select></label>
+        <label>Pâte par bac<input id="decPate" style="width:80px" value="2,5" oninput="drawDec()"> </label><span style="align-self:flex-end">kg</span>
+      </div>
+      <table style="margin-top:8px">
+        <thead><tr><th>Ajout</th><th class="r">Quantité</th><th>Compté</th><th class="r">Par bac</th><th class="r cost">Coût / bac</th><th>Allergènes</th><th></th></tr></thead>
+        <tbody id="decAjouts"></tbody>
+      </table>
+      <div class="row"><select id="decPick" onchange="decAdd(this)"><option>+ ajouter une garniture…</option><option>Olives vertes</option><option>Comté</option><option>Noix</option><option>Tomates séchées</option><option>Romarin</option><option>Graines (mélange)</option></select></div>
+      <div class="kpi" id="decKpi" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><label>Pour la production : je fais<input id="decBacs" class="qte" value="4" oninput="drawDec()"></label><span style="align-self:flex-end;font-weight:700">bacs</span><span style="align-self:flex-end" id="decProd"></span></div>
+    </div>
+  </div>
+
+  <!-- PÂTISSERIE -->
+  <div id="cPat" style="display:none">
+    <div class="card"><h2>Tartelette citron : je construis couche par couche</h2>
+      <div style="font-size:13.5px;color:var(--grey-light)">Un appui = je choisis. Chaque couche peut être une <b>de nos recettes</b> ou un <b>produit acheté</b> (allergènes et prix pris sur sa fiche d'achat).</div>
+      <div id="couches"></div>
+      <div class="row" style="margin-top:6px"><button class="btn s">+ une couche (décor, insert…)</button></div>
+    </div>
+    <div class="card"><h2>Résultat</h2>
+      <div class="kpi" id="patKpi"></div>
+      <div class="row" style="margin-top:8px"><b>Allergènes :</b> <span id="patAll"></span></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn p">✓ Enregistrer « <span id="patNom">Tartelette citron</span> »</button>
+        <button class="btn">📑 Enregistrer comme déclinaison (garder l'original)</button>
+        <button class="btn" onclick="show('fiche',document.querySelectorAll('.tab')[0])">→ En faire un produit vendu</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============== 3 · FICHE RECETTE =============== -->
+<section class="screen" id="s-recette">
+  <div class="card"><h2>🖨 Fiche recette : je dis combien j'en fais, tout se recalcule</h2>
+    <div class="row">
+      <span class="seg"><button class="on" onclick="rec('pat',this)">🍰 Exemple pâtisserie</button><button onclick="rec('pain',this)">🥖 Exemple pain</button></span>
+      <span style="flex:1"></span>
+      <button class="btn s" onclick="setQ(qJour[cur])">📋 Prendre la quantité « À produire » du jour</button>
+      <button class="btn p s" onclick="window.print()">🖨 Imprimer A4</button>
+    </div>
+    <div class="row" id="ctrl" style="margin-top:10px"></div>
+    <div class="bubble" id="recNote"></div>
+  </div>
+  <div class="a4" id="a4"></div>
+</section>
+
+<!-- =============== 4 · IMPORT =============== -->
+<section class="screen" id="s-import">
+  <div class="card"><h2>📥 J'apporte mon fichier Excel</h2>
+    <div class="drop">📄 Glisse ton fichier ici ou <button class="btn s">Choisir un fichier</button><br>
+      <small style="color:var(--grey-light)">Excel ou CSV. Une ligne par produit. <a href="#" onclick="return false">⬇️ Télécharger le modèle</a> (colonnes : Nom · Catégorie · Actif · Mois · Recette · Grammes · Prix TTC · Vendu Veigné / Tours / St-Av · Fait par · Marchés · Procédé)</small>
+    </div>
+    <div class="bubble">💡 Pas besoin de respecter le modèle à la lettre : l'app <b>reconnaît les colonnes</b> par leur titre (« Prix », « PV TTC », « Tarif »…) et les recettes par leur nom. Ce qu'elle ne comprend pas, elle te le demande avant d'écrire.</div>
+  </div>
+  <div class="card"><h2>Aperçu avant d'écrire : « Carte été 2027.xlsx » · 6 produits</h2>
+    <table>
+      <thead><tr><th>Produit</th><th>Recette trouvée</th><th>Allergènes</th><th class="r cost">Coût</th><th class="r">Prix TTC</th><th class="r cost">Coût %</th><th>Où</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td>Tartelette framboises pistache</td><td>✓ Pâte sucrée + Crème pistache</td><td>G · Œ · L · FàC</td><td class="r cost">1,14 €</td><td class="r">4,90</td><td class="r cost g">25 %</td><td>V · T · SA</td><td><span class="st g">✓ prêt</span></td></tr>
+        <tr><td>Éclair fraise</td><td>✓ Pâte à choux + Crème pât.</td><td>G · Œ · L</td><td class="r cost">0,98 €</td><td class="r">4,20</td><td class="r cost g">25 %</td><td>V · T</td><td><span class="st g">✓ prêt</span></td></tr>
+        <tr><td>Pavlova mangue</td><td>✓ Meringue + Chantilly</td><td>Œ · L</td><td class="r cost">1,62 €</td><td class="r">4,50</td><td class="r cost o">38 %</td><td>V</td><td><span class="st o">⚠️ marge faible</span></td></tr>
+        <tr><td>Focaccia tomates séchées</td><td>✓ Focaccia (Fabrication)</td><td>G</td><td class="r cost">0,61 €</td><td class="r">3,80</td><td class="r cost g">17 %</td><td>Marchés</td><td><span class="st g">✓ prêt</span></td></tr>
+        <tr><td>Cookie citron</td><td><span class="rd">✗ « Pâte cookie citron » introuvable</span><br><select style="font-size:13px"><option>Choisir une recette…</option><option>Pâte cookie</option><option>Créer la recette après</option></select></td><td>—</td><td class="r cost">—</td><td class="r">2,50</td><td class="r cost">—</td><td>V · T · SA</td><td><span class="st r">à compléter</span></td></tr>
+        <tr><td>Financier amande <small>(gâteau sec)</small></td><td>✓ Pâte à financier</td><td>G · Œ · L · FàC</td><td class="r cost">0,28 €</td><td class="r">1,60</td><td class="r cost g">18 %</td><td>V · T · SA · marchés</td><td><span class="st g">✓ prêt</span></td></tr>
+        <tr><td>Coca-Cola 33 cl <small>(boisson)</small></td><td>🛒 Fuseau · pack de 24 · EAN lu</td><td>aucun</td><td class="r cost">0,52 €</td><td class="r">2,50</td><td class="r cost g">22 %</td><td>V · T · SA</td><td><span class="st g">✓ prêt</span></td></tr>
+        <tr><td>Tarte du moment</td><td>✓ Pâte sucrée</td><td>G · Œ · L</td><td class="r cost">0,85 €</td><td class="r"><span class="rd">vide</span></td><td class="r cost">—</td><td>V</td><td><span class="st o">sans prix (brouillon)</span></td></tr>
+      </tbody>
+    </table>
+    <div class="row" style="margin-top:10px">
+      <button class="btn p">✓ Créer les 4 produits prêts</button>
+      <button class="btn">Créer aussi les 2 autres en brouillon</button>
+      <span style="font-size:13px;color:var(--grey-light)">Un produit déjà existant (même nom) = mis à jour, l'aperçu dit ce qui change.</span>
+    </div>
+  </div>
+</section>
+
+<!-- =============== 5 · CAISSE =============== -->
+<section class="screen" id="s-caisse">
+  <div class="card"><h2>🧾 Catalogue pour la caisse</h2>
+    <div class="row">
+      <label>Boutique<select><option>Veigné</option><option>Tours</option><option>St-Avertin</option><option>Marchés</option></select></label>
+      <label>Format<select><option>Universel (Excel / CSV)</option><option>SumUp</option><option>Zettle (PayPal)</option><option>Tiller / SumUp POS Pro</option><option>L'Addition</option><option>Menlog (import MenComSI)</option></select></label>
+      <label>Quoi<select><option>Seulement ce qui a changé depuis le dernier envoi (3)</option><option>Tout le catalogue (148)</option></select></label>
+      <button class="btn p" style="align-self:flex-end">⬇️ Télécharger</button>
+    </div>
+    <table style="margin-top:8px">
+      <thead><tr><th>Code</th><th>Nom ticket</th><th>Famille</th><th class="r">Prix TTC</th><th>TVA</th><th>Unité</th><th>Changement</th></tr></thead>
+      <tbody>
+        <tr><td>LBDD-0412</td><td>TARTEL FRAMB PISTA</td><td>Pâtisserie</td><td class="r">4,90</td><td>5,5 %</td><td>pièce</td><td><span class="st g">nouveau</span></td></tr>
+        <tr><td>LBDD-0031</td><td>TRADITION</td><td>Pains</td><td class="r">1,40</td><td>5,5 %</td><td>pièce</td><td><span class="st o">prix 1,35 → 1,40</span></td></tr>
+        <tr><td>LBDD-0530<br><small>EAN 5449000000996</small></td><td>COCA 33CL</td><td>Boissons</td><td class="r">2,50</td><td>5,5 % · 10 % sur place</td><td>pièce</td><td><span class="st g">nouveau</span></td></tr>
+        <tr><td>LBDD-0207</td><td>CAKE CITRON</td><td>Pâtisserie</td><td class="r">8,00</td><td>5,5 %</td><td>pièce</td><td><span class="st r">retiré (fin d'éphémère)</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="two">
+    <div class="card"><h2>Aujourd'hui (sans API)</h2>
+      <p style="margin:0;font-size:14px">Tu télécharges le fichier, tu l'importes dans le logiciel de ta caisse. <b>Le code article est la clé</b> : même produit = même code, la caisse met à jour au lieu de créer un doublon. Ça marche avec toutes les caisses, sans payer d'API.</p>
+    </div>
+    <div class="card"><h2>Demain (nouvelle caisse avec API)</h2>
+      <p style="margin:0;font-size:14px">Si ta future caisse a une API ouverte (la plupart des caisses Android en ont une, souvent incluse dans l'abonnement) : bouton <b>« Envoyer à la caisse »</b>, et en retour <b>les ventes du jour remontent dans l'app</b> (fini la saisie des Ventes). À vérifier avant de choisir la caisse.</p>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+function show(id, b){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));}
+const MSG={
+  phil:['👑 <b>BackOffice</b> : tu vois tout (prix de revient, marges) et « Enregistrer » met le produit en ligne tout de suite.','✓ Enregistrer partout'],
+  cm:['📣 <b>Community manager</b> : elle remplit la fiche avec les infos que tu lui donnes et <b>voit les prix, prix de revient, marges et ventes en €</b>. Son bouton envoie le produit <b>« à valider par le BackOffice »</b> : une pastille s\'allume dans le BackOffice, validation en un appui.','📤 Envoyer au BackOffice'],
+  pat:['👨‍🍳 <b>Pâtissier / boulanger</b> : il <b>modifie les recettes et le procédé</b> (grammes, étapes, quantités à produire) et imprime ses fiches. <b>Aucun prix</b> : ni achat, ni revient, ni marge, ni ventes en € (il voit les ventes en pièces). Une recette modifiée s\'applique tout de suite, le BackOffice voit « modifiée par … le … » et peut revenir en arrière.','📤 Envoyer au BackOffice']};
+function role(r,b){document.querySelectorAll('.role').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('app').classList.toggle('hide-cost',r==='pat');
+  document.querySelectorAll('.nocost').forEach(x=>x.style.display=r==='pat'?'flex':'none');
+  ROLE=r;drawV();
+  document.getElementById('roleMsg').innerHTML=MSG[r][0];document.getElementById('btnSave').textContent=MSG[r][1];
+  document.getElementById('barTxt').textContent=r==='phil'?'✓ Tout est prêt · 1 matière sans allergènes à vérifier':'Brouillon · le BackOffice validera';}
+
+let ROLE='phil',PER='m',UNI='p';
+const CATS=[['Pains','#CEAB52'],['Viennoiserie','#D4701A'],['Petits gâteaux','#B83232'],['Gros gâteaux','#6B4226'],['Gâteaux secs','#8B6914'],['Traiteur','#4A7C59'],['Boissons','#2C5F8A'],['Revente','#5A5C66']];
+const V={ // pièces vendues de ce produit + part des catégories (en pièces)
+ j:{lib:'aujourd\'hui (mar. 15/12)',n:38,prev:31,cmp:'mardi dernier',bars:[['lun',0],['mar',38],['mer',29],['jeu',33],['ven',41],['sam',57],['dim',46]],bt:'Cette semaine, jour par jour',cats:[1180,820,340,60,150,210,95,40]},
+ s:{lib:'cette semaine',n:244,prev:221,cmp:'semaine dernière',bars:[['S47',198],['S48',205],['S49',221],['S50',244],['S51',0],['S52',0]],bt:'Les dernières semaines',cats:[7900,5600,2300,420,1010,1400,610,270]},
+ m:{lib:'en décembre',n:812,prev:905,cmp:'novembre',bars:'J F M A M J J A S O N D'.split(' ').map((m,i)=>[m,[0,0,0,0,0,640,980,1020,760,830,905,812][i]]),bt:'Mois par mois (2026)',cats:[31800,22900,9400,2800,4100,5900,2500,1100]},
+ a:{lib:'en 2026',n:5947,prev:0,cmp:'2025 (pas vendu)',bars:[['2024',0],['2025',0],['2026',5947]],bt:'Année par année',cats:[372000,265000,104000,26000,47000,68000,29000,12500]}};
+const PRIX=4.90;
+const OU=[['Veigné',.41],['Tours',.33],['St-Avertin',.18],['Marchés',.08]];
+function fN(x){return UNI==='e'?(x*PRIX).toLocaleString('fr-FR',{maximumFractionDigits:0})+' €':Math.round(x).toLocaleString('fr-FR');}
+function per(k,b){PER=k;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawV();}
+function unite(k,b){UNI=k;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawV();}
+function pie(el,parts){let a=0;const tot=parts.reduce((s,p)=>s+p[1],0);el.style.background='conic-gradient('+parts.map(p=>{const d=p[1]/tot*360,r=p[2]+' '+a+'deg '+(a+d)+'deg';a+=d;return r;}).join(',')+')';}
+function drawV(){if(ROLE==='pat'&&UNI==='e'){UNI='p';document.querySelectorAll('#unitSeg button').forEach((x,i)=>x.classList.toggle('on',i===0));}
+ const v=V[PER],ou=document.getElementById('vOu').value,k=ou==='Toutes'?1:OU.find(o=>o[0]===ou)[1],n=v.n*k,pv=v.prev*k;
+ const evo=pv?Math.round((n-pv)/pv*100):null;
+ const moy={j:n,s:n/7,m:n/16,a:n/203}[PER];
+ document.getElementById('vKpi').innerHTML='<div><small>Vendu '+v.lib+'</small><span class="big">'+fN(n)+'</span></div>'+
+  '<div><small>Par jour d\'ouverture</small><span class="big">'+fN(moy)+'</span></div>'+
+  '<div><small>Comparé à '+v.cmp+'</small><span class="big '+(evo==null?'':evo>=0?'g':'rd')+'">'+(evo==null?'nouveau':(evo>=0?'▲ +':'▼ ')+evo+' %')+'</span></div>'+
+  '<div><small>Rang dans les Petits gâteaux</small><span class="big">3<sup>e</sup></span><small>sur 24</small></div>';
+ const mx=Math.max(...v.bars.map(b=>b[1]))||1;
+ document.getElementById('vBarsT').textContent=v.bt;
+ document.getElementById('vBars').innerHTML=v.bars.map((b,i)=>'<div class="'+(b[1]===v.n?'hl':'')+'" style="height:'+(b[1]*k/mx/k*100||1)+'%" title="'+fN(b[1]*k)+'"><span>'+b[0]+'</span></div>').join('');
+ document.getElementById('vOuT').innerHTML='<tr><th>Où</th><th class="r">Vendu</th><th class="r">Part</th></tr>'+OU.map(o=>'<tr><td>'+o[0]+'</td><td class="r"><b>'+fN(v.n*o[1])+'</b></td><td class="r">'+Math.round(o[1]*100)+' %</td></tr>').join('');
+ // camembert 1 : toutes les ventes par catégorie
+ const c=v.cats.map((x,i)=>[CATS[i][0],x*k,CATS[i][1]]),tc=c.reduce((s,x)=>s+x[1],0);
+ pie(document.getElementById('pie1'),c);document.getElementById('pie1').innerHTML='<b>Toutes<br>les ventes</b>';
+ document.getElementById('leg1').innerHTML='<div style="font-weight:700;margin-bottom:4px">Ventes par catégorie</div>'+c.map(x=>'<div class="'+(x[0]==='Petits gâteaux'?'me':'')+'"><i style="background:'+x[2]+'"></i>'+x[0]+' · '+Math.round(x[1]/tc*100)+' %</div>').join('');
+ // camembert 2 : dans sa catégorie
+ const pg=v.cats[2]*k,others=[['Tartelette framboises pistache',n,'#B83232'],['Éclair chocolat',pg*.22,'#D97A7A'],['Flan 4 pers.',pg*.17,'#E8A5A5'],['Les 21 autres',Math.max(0,pg-n-pg*.39),'#F3D3D3']];
+ pie(document.getElementById('pie2'),others);document.getElementById('pie2').innerHTML='<b>Petits<br>gâteaux</b>';
+ document.getElementById('leg2').innerHTML='<div style="font-weight:700;margin-bottom:4px">Sa part dans les Petits gâteaux</div>'+others.map((x,i)=>'<div class="'+(i===0?'me':'')+'"><i style="background:'+x[2]+'"></i>'+x[0]+' · '+Math.round(x[1]/pg*100)+' %</div>').join('');}
+function cons(k,b){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('cPain').style.display=k==='pain'?'':'none';document.getElementById('cPat').style.display=k==='pat'?'':'none';}
+function fr(x,d){return x.toFixed(d==null?2:d).replace('.',',');}
+// ---- déclinaison pain
+const GARN={'Olives Kalamata':[3.95,''],'Olives vertes':[3.20,''],'Comté':[14.5,'Lait'],'Noix':[11.0,'Fruits à coque'],'Tomates séchées':[9.8,''],'Romarin':[18,''],'Graines (mélange)':[4.6,'Sésame']};
+let AJ=[['Olives Kalamata',20,'pct']];
+const CIA=[['Ciabatta (pâte)','pétrissée · kg de farine',1],['Ciabatta nature','2,5 kg de pâte / bac'],['Ciabatta olives Kalamata','2,5 kg + 20 % olives'],['Ciabatta comté noix','2,5 kg + 300 g comté + 200 g noix']];
+function drawTree(){document.getElementById('ciaTree').innerHTML=CIA.map((c,i)=>'<div class="tnode '+(c[2]?'base':'')+(i===2?' on':'')+'"><b>'+(c[2]?'🟡 ':'↳ ')+c[0]+'</b><small>'+c[1]+'</small></div>').join('')+'<div class="tnode add" onclick="document.getElementById(\'decNom\').focus()">+ déclinaison</div>';}
+function decAdd(sel){if(sel.selectedIndex>0){AJ.push([sel.value,300,'g']);sel.selectedIndex=0;drawDec();}}
+function decSet(i,k,v){AJ[i][k]=k===1?(parseFloat(String(v).replace(',','.'))||0):v;drawDec();}
+function drawDec(){const pate=parseFloat(document.getElementById('decPate').value.replace(',','.'))||0,bacs=+document.getElementById('decBacs').value||0;
+ const cPate=pate*0.62;let cout=cPate,all=new Set(['Gluten']),poids=pate;
+ document.getElementById('decAjouts').innerHTML='<tr style="background:#FFF8E6"><td>🟡 Pâte Ciabatta <small>(prise sur la pétrissée)</small></td><td class="r">'+fr(pate,1)+' kg</td><td>par bac</td><td class="r">'+fr(pate,1)+' kg</td><td class="r cost">'+fr(cPate)+' €</td><td><span class="chip al">Gluten</span></td><td></td></tr>'+
+ AJ.map((a,i)=>{const kg=a[2]==='pct'?pate*a[1]/100:a[1]/1000,g=GARN[a[0]]||[5,''];cout+=kg*g[0];poids+=kg;if(g[1])all.add(g[1]);
+  return '<tr><td>➕ '+a[0]+'</td><td class="r"><input style="width:64px;text-align:right" value="'+String(a[1]).replace('.',',')+'" onchange="decSet('+i+',1,this.value)"></td><td><select onchange="decSet('+i+',2,this.value)"><option value="pct"'+(a[2]==='pct'?' selected':'')+'>% de la pâte</option><option value="g"'+(a[2]==='g'?' selected':'')+'>g par bac</option></select></td><td class="r"><b>'+(kg<1?Math.round(kg*1000)+' g':fr(kg,2)+' kg')+'</b></td><td class="r cost">'+fr(kg*g[0])+' €</td><td>'+(g[1]?'<span class="chip al">'+g[1]+'</span>':'<span class="chip ok">aucun</span>')+'</td><td><button class="btn s" onclick="AJ.splice('+i+',1);drawDec()">✕</button></td></tr>';}).join('');
+ const pieces=Math.round(poids/0.35);
+ document.getElementById('decKpi').innerHTML='<div><small>Poids d\'un bac</small><span class="big">'+fr(poids,2)+' kg</span></div><div><small>Pièces de 350 g</small><span class="big">'+pieces+'</span></div><div class="cost"><small>Coût d\'une pièce</small><span class="big">'+fr(cout/pieces)+' €</span></div><div><small>Allergènes</small>'+[...all].map(a=>'<span class="chip al">'+a+'</span>').join('')+'</div>';
+ document.getElementById('decProd').innerHTML='→ prendre <b>'+fr(pate*bacs,1)+' kg</b> de pâte sur la pétrissée Ciabatta'+AJ.map(a=>{const kg=(a[2]==='pct'?pate*a[1]/100:a[1]/1000)*bacs;return ' + <b>'+(kg<1?Math.round(kg*1000)+' g':fr(kg,2)+' kg')+'</b> '+a[0].toLowerCase();}).join('')+' · la farine n\'est pas recomptée';
+ document.getElementById('decTitre').textContent='Déclinaison : '+document.getElementById('decNom').value;}
+// ---- assemblage pâtisserie
+const COUCHES=[['🥧 Le fond',[['Pâte sucrée','notre recette',25,0.09,['Gluten','Œufs','Lait']],['Sablé breton','notre recette',30,0.14,['Gluten','Œufs','Lait']],['Pâte sucrée amande','notre recette',25,0.11,['Gluten','Œufs','Lait','Fruits à coque']],['Fond sucré 8 cm','acheté · Fuseau',1,0.32,['Gluten','Œufs','Lait','Soja'],1]]],
+ ['🍋 La garniture',[['Crème citron','notre recette',35,0.22,['Œufs','Lait']],['Crème citron yuzu','notre recette',35,0.31,['Œufs','Lait']],['Lemon curd','acheté · Metro',35,0.27,['Œufs','Lait'],1]]],
+ ['✨ La finition',[['Meringue italienne','notre recette',15,0.04,['Œufs']],['Zestes + nappage','notre recette',3,0.03,[]],['Rien','',0,0,[]]]]];
+let CH=[0,0,0];
+function pick(c,i){CH[c]=i;drawPat();}
+function drawPat(){let cout=0,poids=0,all=new Set(),noms=[];
+ document.getElementById('couches').innerHTML=COUCHES.map((c,ci)=>'<div class="couche"><h4>'+c[0]+'</h4><div class="tiles">'+c[1].map((o,oi)=>{if(CH[ci]===oi){cout+=o[3];poids+=o[2]===1?0:o[2];o[4].forEach(a=>all.add(a));if(o[0]!=='Rien')noms.push(o[0]);}
+  return '<div class="tile'+(CH[ci]===oi?' on':'')+'" onclick="pick('+ci+','+oi+')"><b>'+o[0]+'</b>'+(o[0]==='Rien'?'<span style="color:var(--grey-light)">sans finition</span>':(o[2]===1?'1 pièce':o[2]+' g')+'<span class="cost"> · '+fr(o[3])+' €</span><br><span class="tag'+(o[5]?' buy':'')+'">'+(o[5]?'🛒 ':'📒 ')+o[1]+'</span> '+(o[4].length?'<span style="font-size:11.5px;color:var(--red)">'+o[4].join(', ')+'</span>':''))+'</div>';}).join('')+'</div></div>').join('');
+ const nom='Tartelette citron'+(CH[2]===0?' meringuée':'')+(CH[1]===1?' yuzu':'');
+ document.getElementById('patNom').textContent=nom;
+ document.getElementById('patKpi').innerHTML='<div><small>Nom proposé</small><span class="big" style="font-size:19px">'+nom+'</span></div><div><small>Poids (hors fond acheté)</small><span class="big">'+poids+' g</span></div><div class="cost"><small>Coût d\'une pièce</small><span class="big">'+fr(cout)+' €</span></div><div class="cost"><small>Vendue 4,20 € → coût</small><span class="big '+(cout/3.98<=.3?'g':'o')+'">'+Math.round(cout/3.98*100)+' %</span></div>';
+ document.getElementById('patAll').innerHTML=[...all].map(a=>'<span class="chip al">'+a+'</span>').join('');}
+drawTree();drawDec();drawPat();
+const TYP={
+ maison:{nom:'Tartelette framboises pistache',cat:0,tva:0},
+ secs:{nom:'Financier amande',cat:2,tva:0},
+ revente:{nom:'Confiture fraise 340 g',cat:7,tva:0,four:'Délices et Créations',ref:'CONF340',col:'carton de 12',prix:'27,60',unit:'2,30 €',ean:'3760123450012',cont:'340 g',all:'<span class="chip ok">aucun</span>',titre:'L\'achat (revente) → prix de revient calculé tout seul'},
+ boisson:{nom:'Coca-Cola 33 cl',cat:6,tva:0,four:'Fuseau (boissons)',ref:'COCA33',col:'pack de 24',prix:'12,48',unit:'0,52 €',ean:'5449000000996',cont:'33 cl',all:'<span class="chip ok">aucun (vérifié sur l\'étiquette)</span>',titre:'L\'achat (boisson) → prix de revient calculé tout seul'}};
+function cat(i){const seg=document.querySelectorAll('#typeSeg button');
+ if(i===6)typ('boisson',seg[1],true);else if(i===7)typ('revente',seg[1],true);else if(i===2)typ('secs',seg[0],true);else typ('maison',seg[0],true,i);}
+function typ(k,b,parCat,ci){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const t=TYP[k];
+ if(parCat&&ci!=null&&k==='maison'){document.getElementById('recetteSecs').style.display='none';document.getElementById('blocAchat').style.display='none';document.getElementById('blocRecette').style.display='';
+   if(document.getElementById('pNom').value===TYP.revente.nom||document.getElementById('pNom').value===TYP.boisson.nom||document.getElementById('pNom').value===TYP.secs.nom)document.getElementById('pNom').value=TYP.maison.nom;
+   document.querySelectorAll('.only-maison').forEach(x=>x.style.display='');document.querySelectorAll('.only-achat').forEach(x=>x.style.display='none');return;}
+ document.getElementById('pNom').value=t.nom;document.getElementById('pCat').selectedIndex=t.cat;
+ const achat=k==='revente'||k==='boisson';
+ document.getElementById('blocAchat').style.display=achat?'':'none';document.getElementById('blocRecette').style.display=achat?'none':'';
+ if(achat){document.getElementById('achatTitre').textContent=t.titre;[...document.getElementById('aFour').options].forEach(o=>o.selected=o.text===t.four);
+  document.getElementById('aRef').value=t.ref;[...document.getElementById('aCol').options].forEach(o=>o.selected=o.text===t.col);
+  document.getElementById('aPrix').value=t.prix;document.getElementById('aUnit').textContent=t.unit;document.getElementById('aEan').value=t.ean;
+  document.getElementById('aCont').value=t.cont;document.getElementById('aAll').innerHTML=t.all;}
+ document.getElementById('recetteSecs').style.display=k==='secs'?'':'none';
+ document.querySelectorAll('.only-maison').forEach(x=>x.style.display=achat?'none':'');
+ document.querySelectorAll('.only-achat').forEach(x=>x.style.display=achat?'':'none');}
+function saison(b,i){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('saison1').style.display=i===1?'':'none';document.getElementById('saison2').style.display=i===2?'flex':'none';}
+// ---- fiche recette
+const R={
+ pat:{titre:'Tartelette framboises pistache',base:12,unite:'tartelettes',
+   blocs:[['Pâte sucrée amande (45 g / pièce)',[['Farine T55',240,'g'],['Beurre',135,'g'],['Sucre glace',90,'g'],['Poudre d\'amande',30,'g'],['Œufs',50,'g']]],
+          ['Crème pistache (30 g / pièce)',[['Lait',200,'g'],['Jaunes d\'œufs',40,'g'],['Sucre',45,'g'],['Pâte de pistache',35,'g'],['Maïzena',18,'g'],['Beurre',22,'g']]],
+          ['Garniture',[['Framboises',480,'g'],['Nappage neutre',60,'g']]]],
+   proc:['Pâte sucrée : sabler farine + beurre, ajouter sucre glace, amande, œufs. Repos 2 h au froid.','Foncer les cercles de 8 cm (45 g), cuire à blanc 160 °C · 14 min.','Crème pistache : cuire comme une crème pâtissière, ajouter pâte de pistache et beurre à 40 °C. Filmer au contact.','Pocher 30 g par fond, dresser 8 framboises en couronne, napper.','Froid +4 °C, à vendre dans les 48 h.'],
+   note:'La recette est écrite <b>pour 12</b>. Tape 36 : chaque ligne est multipliée par 3, arrondie au gramme.'},
+ pain:{titre:'Tradition',base:10,unite:'kg de farine',pieces:350,
+   blocs:[['Pâte (pourcentages du boulanger)',[['Farine Tradition',100,'%'],['Eau',68,'%'],['Levain liquide',20,'%'],['Sel',1.8,'%'],['Levure',0.2,'%']]]],
+   proc:['Autolyse farine + eau 45 min.','Pétrissage 1re vitesse 5 min + levain, sel, levure ; 2e vitesse 3 min. Pâte à 24 °C.','Pointage 1 h 30 avec 1 rabat.','Diviser à 350 g, préformer en boule, détente 20 min.','Façonner en baguette, apprêt 45 min, cuire 250 °C · 22 min avec buée.'],
+   note:'Un pain se calcule <b>en kg de farine ou en nombre de pièces</b> : tape 80 baguettes de 350 g, l\'app trouve la farine (et inversement). Pertes au façonnage comptées : 2 %.'}};
+let cur='pat'; const qJour={pat:36,pain:80}; let Q={pat:12,pain:{mode:'pieces',v:60}};
+function rec(k,b){cur=k;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawRec();}
+function setQ(v){if(cur==='pat')Q.pat=v;else Q.pain={mode:'pieces',v:v};drawRec();}
+function fg(x){return x>=1000?(x/1000).toFixed(2).replace('.',',')+' kg':Math.round(x)+' g';}
+function drawRec(){const r=R[cur];let c='',h='';
+ if(cur==='pat'){const f=Q.pat/r.base;
+  c='<label>Je fais<input class="qte" value="'+Q.pat+'" oninput="Q.pat=+this.value||0;drawRec2()"></label><span style="align-self:flex-end;font-weight:700">'+r.unite+'</span><span style="align-self:flex-end;font-size:13px;color:var(--grey-light)">(recette de base : '+r.base+' · coefficient × '+f.toFixed(2).replace('.',',')+')</span>';
+  h='<h3>'+r.titre+'</h3><div style="color:#666;margin-bottom:10px">Pour <b>'+Q.pat+' '+r.unite+'</b> · imprimée le 16/12/2026 · Veigné</div>'+r.blocs.map(b=>'<div style="font-weight:700;margin:10px 0 4px">'+b[0]+'</div><table>'+b[1].map(l=>'<tr><td>'+l[0]+'</td><td class="r"><b>'+fg(l[1]*f)+'</b></td><td style="width:40px">☐</td></tr>').join('')+'</table>').join('');
+ }else{const P=r.pieces, tot=r.blocs[0][1].reduce((a,l)=>a+l[1],0)/100;let kg;
+  if(Q.pain.mode==='pieces'){kg=Q.pain.v*P/1000/tot/0.98;}else kg=Q.pain.v;const n=Math.floor(kg*tot*0.98*1000/P);
+  c='<label>Je fais<input class="qte" value="'+(Q.pain.mode==='pieces'?Q.pain.v:n)+'" oninput="Q.pain={mode:\'pieces\',v:+this.value||0};drawRec2()"></label><span style="align-self:flex-end;font-weight:700">baguettes de 350 g</span><span style="align-self:flex-end">ou</span><label>kg de farine<input class="qte" value="'+kg.toFixed(1).replace('.',',')+'" oninput="Q.pain={mode:\'kg\',v:parseFloat(this.value.replace(\',\',\'.\'))||0};drawRec2()"></label>';
+  h='<h3>'+r.titre+'</h3><div style="color:#666;margin-bottom:10px">'+n+' baguettes de 350 g · <b>'+kg.toFixed(1).replace('.',',')+' kg de farine</b> · pâte totale '+(kg*tot).toFixed(1).replace('.',',')+' kg · imprimée le 16/12/2026 · Le Local</div><table><tr><th>Ingrédient</th><th class="r">%</th><th class="r">Quantité</th><th></th></tr>'+r.blocs[0][1].map(l=>'<tr><td>'+l[0]+'</td><td class="r">'+String(l[1]).replace('.',',')+' %</td><td class="r"><b>'+fg(kg*1000*l[1]/100)+'</b></td><td style="width:40px">☐</td></tr>').join('')+'</table>';}
+ h+='<div style="font-weight:700;margin:14px 0 4px">Procédé</div><ol class="proc">'+r.proc.map(x=>'<li>'+x+'</li>').join('')+'</ol><div style="margin-top:12px;font-size:13px;color:#666">Allergènes : '+(cur==='pat'?'Gluten, Œufs, Lait, Fruits à coque':'Gluten')+' · Fait par : ________ · Lot : ________</div>';
+ document.getElementById('ctrl').innerHTML=c;document.getElementById('a4').innerHTML=h;document.getElementById('recNote').innerHTML='💡 '+r.note;}
+function drawRec2(){const a=document.activeElement, i=[...document.querySelectorAll('#ctrl input')].indexOf(a), pos=a&&a.selectionStart;drawRec();const b=document.querySelectorAll('#ctrl input')[i];if(b){b.focus();try{b.setSelectionRange(pos,pos)}catch(e){}}}
+drawRec();drawV();
+</script>
+</body>
+</html>

@@ -352,6 +352,12 @@
         .sort(function (x, y) { return ids.indexOf(x.boutique_id) - ids.indexOf(y.boutique_id); })[0];
       return r ? r.boutique_id : null;
     },
+    // v20.406 — ventes d'un produit / d'une période (même calcul que la migration)
+    lbdd_ventes_produit: function (a) { return ventesJours(a.p_d0, a.p_d1, a.p_pid).filter(function (x) { return x.v > 0 || !x.ok; }).map(function (x) { return [x.d, x.s, x.v, x.ok]; }); },
+    lbdd_ventes_periode: function (a) {
+      const g = {}; ventesJours(a.p_d0, a.p_d1, null).filter(function (x) { return x.ok; }).forEach(function (x) { const k = x.p + '|' + x.c + '|' + x.s; g[k] = (g[k] || 0) + x.v; });
+      return Object.keys(g).filter(function (k) { return g[k] > 0; }).map(function (k) { const t = k.split('|'); return [t[0], t[1], t[2], g[k]]; });
+    },
     // v20.305 — compteur de numéros de commande du jour (boutique × jour)
     next_order_num: function (a) {
       const rows = tableRows('order_day_counters');
@@ -368,6 +374,15 @@
       return true;
     }
   };
+  function ventesJours(d0, d1, pid) {
+    const prods = tableRows('products'), prev = tableRows('previs'), SORTIE = ['patisserie_petits', 'patisserie_gros', 'traiteur', 'gateaux_secs'];
+    return tableRows('sales').filter(function (r) { return r.date >= d0 && r.date <= d1 && (!pid || r.product_id === pid); }).map(function (r) {
+      const p = prods.find(function (x) { return x.id === r.product_id; }) || {};
+      let m = r.matin != null ? +r.matin : (SORTIE.indexOf(p.category) !== -1 ? 0 : ((prev.find(function (v) { return v.boutique_id === r.boutique_id && v.product_id === r.product_id && v.service_date === r.date; }) || {}).qty || 0));
+      const v = Math.max(0, m + (+r.aprem || 0) - (+r.reste_j1 || 0) - (+r.reste_j2 || 0) - (+r.perte || 0));
+      return { d: r.date, s: r.boutique_id, p: r.product_id, c: p.category, v: v, ok: r.day_closed === true };
+    });
+  }
   function rpc(name, args) {
     const run = function () {
       if (!RPC[name]) return { data: null, error: { message: 'function ' + name + ' does not exist' } };

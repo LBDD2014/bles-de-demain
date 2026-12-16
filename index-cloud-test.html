@@ -3100,8 +3100,8 @@ body.mf-open{overflow:hidden}
 <div class="np-overlay" id="code-overlay" onclick="if(event.target===this)codeCancel()"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="fiches-calcul.js?v=20.390"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
-<script src="hygiene.js?v=20.405"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
+<script src="fiches-calcul.js?v=20.406"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
+<script src="hygiene.js?v=20.406"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3113,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.405';
+const APP_VERSION  = 'v20.406';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3135,7 +3135,9 @@ const CAT_LABELS = {
   'bases_patisserie':  'Bases Pâtisserie',
   'ingredients':       'Ingrédients',
   'traiteur':          'Traiteur',
-  'gateaux_secs':      'Gâteaux Secs'
+  'gateaux_secs':      'Gâteaux Secs',
+  'boissons':          'Boissons',          // v20.406
+  'revente':           'Épicerie / revente' // v20.406
 };
 
 // v20.178 — Prod. Boulangers (Le Local) = catégorie « pains » + quelques produits d'autres
@@ -12636,6 +12638,10 @@ adminCatFilter = cat;
 renderAdminProducts();
 }
 
+// v20.406 — fiche produit unique : page des fiches techniques (même session BackOffice)
+function openFicheProduit(pid) {
+  location.href = 'fiches.html?onglet=pv&' + (pid ? 'pid=' + encodeURIComponent(pid) : 'nouveau=1');
+}
 function toggleNewProductForm() {
 adminNewProductOpen = !adminNewProductOpen;
 if (adminNewProductOpen) {
@@ -15174,7 +15180,9 @@ function renderAccessCodes() {
     ['local_tour_chef', '🥐 Chef tourier (gérer catalogue)'],
     ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)'],
     ['backoffice', '🔒 BackOffice'],   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
-    ['allergenes', '🥜 Page Allergènes (Élodie)']   // v20.393 — n'ouvre que allergenes.html
+    ['allergenes', '🥜 Page Allergènes (Élodie)'],   // v20.393 — n'ouvre que allergenes.html
+    ['communication', '📣 Fiches produits · community manager (avec les prix)'],   // v20.406 — n'ouvre que fiches.html
+    ['recettes', '👩‍🍳 Recettes · boulangers et pâtissiers (sans les prix)']        // v20.406 — n'ouvre que fiches.html
   ];
   let h = '<div class="info-banner"><strong>Codes d\'accès par boutique</strong><br>'
     + 'Code à taper pour entrer dans une boutique. L\'appareil se souvient ensuite de sa boutique (pas de code à re-taper). '
@@ -15193,7 +15201,10 @@ function renderAccessCodes() {
       + '</div>'
       + (r[0] === 'allergenes' ? '<div style="font-size:12.5px;color:var(--grey-light);padding:0 4px 10px">Ce code n\'ouvre <strong>que</strong> la page des allergènes (ni boutique, ni BackOffice). Lien à lui envoyer : '
         + '<a href="' + ALLERGENES_URL + '" target="_blank" rel="noopener">' + escapeHtml(ALLERGENES_URL.replace(/^https:\/\//, '')) + '</a>'
-        + ' <button type="button" class="btn-gold-sm" style="padding:3px 8px;font-size:12px" onclick="copierLienAllergenes()">📋 Copier</button></div>' : '');
+        + ' <button type="button" class="btn-gold-sm" style="padding:3px 8px;font-size:12px" onclick="copierLienAllergenes()">📋 Copier</button></div>' : '')
+      + (CODES_FICHES.indexOf(r[0]) !== -1 ? '<div style="font-size:12.5px;color:var(--grey-light);padding:0 4px 10px">Ce code n\'ouvre <strong>que</strong> les fiches produits et recettes (ni boutique, ni BackOffice'
+        + (r[0] === 'recettes' ? ', aucun prix ni marge à l\'écran' : ' ; prix d\'achat, marges et ventes visibles') + '). Lien : '
+        + '<a href="' + FICHES_URL + '" target="_blank" rel="noopener">' + escapeHtml(FICHES_URL.replace(/^https:\/\//, '')) + '</a>. Les chefs pâtissier et tourier y entrent aussi avec leur code.</div>' : '');
   });
   h += '</div>';
   // v20.305 — coupure matin / après-midi (tickets et récap du jour), par site
@@ -15247,6 +15258,9 @@ function verrouPretHtml() {
 }
 // v20.373 — un code est la clé de la base : 6 chiffres, pas évident ; v20.394 : jamais celui du BackOffice / maître pour une boutique
 const CODES_PERSO = ['master', 'backoffice'];
+// v20.406 — codes des fiches produits (community manager, recettes) : uniques, jamais égaux à un autre code (ils ouvrent fiches.html)
+const CODES_FICHES = ['communication', 'recettes'];
+const FICHES_URL = 'https://lbdd2014.github.io/bles-de-demain/fiches.html';
 function codeTropFaible(code, bid) {
   const c = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(c)) return 'Le code doit faire 6 chiffres';
@@ -15257,6 +15271,10 @@ function codeTropFaible(code, bid) {
   // v20.394 — Phil (14/12) : le même code peut servir à plusieurs boutiques ; seuls BackOffice et maître restent à part
   // (un code boutique égal au BackOffice ouvrirait le BackOffice à l'équipe). BackOffice = maître reste permis (ses codes à lui).
   const perso = CODES_PERSO.indexOf(bid) !== -1;
+  const fiche = Object.keys(boutiqueCodes || {}).find(function(k) {
+    return k !== bid && String(boutiqueCodes[k] || '').trim() === c && (CODES_FICHES.indexOf(k) !== -1 || CODES_FICHES.indexOf(bid) !== -1);
+  });
+  if (fiche) return 'Ce code est déjà pris : les codes « Fiches produits » et « Recettes » doivent être uniques';
   const autre = Object.keys(boutiqueCodes || {}).find(function(k) {
     return k !== bid && String(boutiqueCodes[k] || '').trim() === c && (CODES_PERSO.indexOf(k) !== -1) !== perso;
   });
@@ -18198,7 +18216,9 @@ html += '<div class="prod-kpi-bar">'
 
 // Bouton + Nouveau produit + form
 if (!adminNewProductOpen) {
-html += '<div style="padding:10px 14px 6px"><button class="btn-gold" onclick="toggleNewProductForm()" style="width:100%;padding:12px;font-size:14px">+ Ajouter un produit</button></div>';
+// v20.406 — la fiche produit unique (recette, allergènes, où, prix, marge, caisse) ; l'ancien formulaire rapide reste
+html += '<div style="padding:10px 14px 6px;display:flex;gap:8px"><button class="btn-gold" onclick="openFicheProduit(null)" style="flex:1;padding:12px;font-size:14px">+ Ajouter un produit (fiche complète)</button>'
+  + '<button class="btn-grey" onclick="toggleNewProductForm()" style="padding:12px;font-size:13px">Formulaire rapide</button></div>';
 } else {
 const catOptions = Object.keys(CAT_LABELS).map(function(c) {
 return '<option value="' + c + '"' + (adminNewProductDraft.category === c ? ' selected' : '') + '>' + escapeHtml(CAT_LABELS[c]) + '</option>';
@@ -18455,6 +18475,7 @@ html += '<div class="' + rowCls + '">'
   + '<select class="adr-select" onchange="setProductSupply(\'' + p.id + '\', \'saint-avertin\', this.value)">' + supplyOpts(supSA) + '</select></div>'
   + '</div>'
   + '<div class="admin-row-actions">'
+  + '<button class="act-btn act-edit" onclick="openFicheProduit(\'' + p.id + '\')" title="Fiche complète : recette, allergènes, prix, marge, caisse">🗂 Fiche</button>' // v20.406
   + '<button class="act-btn act-edit" onclick="startEditProduct(\'' + p.id + '\')" title="Éditer">&#9998; Éditer</button>'
   + '<button class="act-btn act-dup" onclick="duplicateProduct(\'' + p.id + '\')" title="Dupliquer">&#128203; Dupliquer</button>'
   + '<button class="act-btn act-del" onclick="deleteProduct(\'' + p.id + '\')" title="Supprimer">&#10006; Supprimer</button>'

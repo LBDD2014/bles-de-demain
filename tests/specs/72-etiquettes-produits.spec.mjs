@@ -100,13 +100,13 @@ export const tests = [
       const l = await page.locator('#pvList').innerText();
       assert(l.includes('Paris-Brest') && l.includes('Éclair') && l.includes('pas de composition'), l);
       await page.evaluate(async () => {
-        pvOpen('vp_rien');
-        pvEd.c.push({ id: 'n1', product_id: 'vp_rien', recette_id: 'r_choux', grammes: 50 });
-        pvEd.f.dlc_jours = 1; renderPvEd();
+        pvOpen('vp_rien'); // v20.406 — ouvre la fiche produit unique
+        fpe.c.push({ id: 'n1', product_id: 'vp_rien', recette_id: 'r_choux', grammes: 50 });
+        fpe.f.dlc_jours = 1; fpRender();
       });
       const ap = await page.locator('#pvApercu').innerText();
       assert(ap.includes('Farine de blé T65') && ap.includes('Gluten, Œufs'), ap);
-      await page.evaluate(async () => { await pvSave(); });
+      await page.evaluate(async () => { await fpEnregistrer(); });
       const r = await page.evaluate(() => ({ c: window.__mockDB.ft_compositions.filter((c) => c.product_id === 'vp_rien').length, f: window.__mockDB.ft_produits.find((x) => x.product_id === 'vp_rien') }));
       assert(r.c === 1 && r.f && r.f.dlc_jours === 1, JSON.stringify(r));
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));

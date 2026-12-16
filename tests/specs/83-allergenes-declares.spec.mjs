@@ -77,11 +77,11 @@ export const tests = [
       const al = await page.locator('#pvAlerte').innerText();
       assert(al.includes('pas les mêmes allergènes') && al.includes('Lait'), al);
       // Sans rien : on déclare Gluten puis on enregistre
-      await page.evaluate(async () => { ftClose(); pvOpen('vp_vide'); pvDeclToggle('gluten'); await pvSave(); });
+      await page.evaluate(async () => { ftClose(); pvOpen('vp_vide'); fpDeclToggle('gluten'); await fpEnregistrer(); });
       const f = await page.evaluate(() => window.__mockDB.ft_produits.find((x) => x.product_id === 'vp_vide'));
       assert(f && JSON.stringify(f.allergenes) === '["gluten"]' && f.allergenes_source === 'backoffice', JSON.stringify(f));
       // le croissant réenregistré sans toucher aux allergènes les garde
-      await page.evaluate(async () => { pvOpen('vp_cro'); pvEd.f.dlc_jours = 1; await pvSave(); });
+      await page.evaluate(async () => { pvOpen('vp_cro'); fpe.f.dlc_jours = 1; await fpEnregistrer(); });
       const c = await page.evaluate(() => window.__mockDB.ft_produits.find((x) => x.product_id === 'vp_cro'));
       assert(c.allergenes.length === 3 && c.allergenes_source === 'catalogue' && c.dlc_jours === 1, JSON.stringify(c));
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));

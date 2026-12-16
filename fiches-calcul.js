@@ -252,7 +252,10 @@
         if (eur == null && !s.sansPrix.length) res.sansPrix.push(nom);
       } else if (c.ingredient_id) {
         var m = cm.matOf(c.ingredient_id), pk = cm.kg(c.ingredient_id); nom = m ? m.nom : '?';
-        if (pk != null) eur = g / 1000 * pk; else if (res.sansPrix.indexOf(nom) === -1) res.sansPrix.push(nom);
+        if (c.pieces != null) { // v20.406 — produit acheté : compté en pièces
+          var pp = cm.piece(c.ingredient_id);
+          if (pp != null) eur = (+c.pieces || 0) * pp; else if (res.sansPrix.indexOf(nom) === -1) res.sansPrix.push(nom);
+        } else if (pk != null) eur = g / 1000 * pk; else if (res.sansPrix.indexOf(nom) === -1) res.sansPrix.push(nom);
       }
       if (eur != null) res.cout += eur;
       res.lignes.push({ nom: nom, g: g, eur: eur });

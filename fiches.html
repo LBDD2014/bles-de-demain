@@ -10,7 +10,8 @@
 <meta name="theme-color" content="#2E3044">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="fiches-calcul.js?v=20.390"></script>
+<script src="fiches-calcul.js?v=20.406"></script>
+<script src="fiche-produit.js?v=20.406"></script>
 <style>
 :root{--gold:#CEAB52;--gold-light:#E8D5A3;--gold-dark:#8B6914;--grey:#474950;--grey-dark:#2E3044;--grey-light:#5A5C66;
   --cream:#FAF6EE;--brown:#3D2B1F;--brown-mid:#6B4226;--green:#4A7C59;--red:#B83232;--orange:#D4701A;--blue:#2C5F8A;--white:#fff;--violet:#6B4C9A}
@@ -79,6 +80,35 @@ table.l select{padding:6px}
 .plist div{padding:9px 10px;border-bottom:1px solid #eee3c8;cursor:pointer;font-size:15px}
 .plist div:active{background:#f6efdc}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}table.l input.qte{width:70px}}
+/* v20.406 — fiche produit unique */
+.fp-c h3{margin:0 0 10px;font-size:17px;color:var(--gold-dark);display:flex;align-items:center;gap:8px}
+.fp-n{background:var(--gold);color:var(--grey-dark);border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px;font-family:Georgia,serif}
+.fp-seg{display:inline-flex;border:1px solid #cdbf9c;border-radius:9px;overflow:hidden;vertical-align:middle}
+.fp-seg button{border:0;border-right:1px solid #eee3c8;background:#fff;padding:8px 12px;font-family:Georgia,serif;font-size:14px;cursor:pointer;color:var(--grey-dark)}
+.fp-seg button:last-child{border-right:0}.fp-seg button.on{background:var(--grey-dark);color:var(--cream)}
+.fp-sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.fp-sw i{width:52px;height:30px;border-radius:15px;background:var(--green);position:relative;display:inline-block;flex:none}
+.fp-sw i:after{content:'';position:absolute;right:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.fp-sw.off i{background:#bbb}.fp-sw.off i:after{right:auto;left:3px}
+.fp-mois{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.fp-mois button{border:1px solid #cdbf9c;background:#fff;border-radius:8px;padding:8px 9px;font-family:Georgia,serif;font-size:13.5px;min-width:52px;cursor:pointer}
+.fp-mois button.on{background:var(--green);border-color:var(--green);color:#fff}
+.fp-tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.fp-tuile{border:2px solid #E5DCC8;border-radius:14px;padding:10px 12px;background:#fff;cursor:pointer;font-size:14px;position:relative}
+.fp-tuile.on{border-color:var(--green);background:#F2F8F3}.fp-tuile.on:after{content:'✓';position:absolute;top:6px;right:10px;color:var(--green);font-weight:900;font-size:18px}
+.fp-tuile b{display:block;font-size:15px;margin-bottom:2px;padding-right:18px}
+.fp-kpi{display:flex;gap:10px;flex-wrap:wrap}.fp-kpi div{flex:1;min-width:140px;background:var(--cream);border-radius:12px;padding:10px 12px}
+.fp-kpi small{display:block;color:var(--grey-light);font-size:12.5px}.fp-kpi b{font-size:24px}
+.fp-bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin:6px 0 22px}
+.fp-bars div{flex:1;background:var(--gold-light);border-radius:3px 3px 0 0;position:relative;min-width:6px}.fp-bars div.hl{background:var(--gold)}
+.fp-bars span{position:absolute;bottom:-18px;left:-4px;right:-4px;text-align:center;font-size:10.5px;color:var(--grey-light)}
+.fp-pie-w{display:flex;gap:14px;align-items:center}
+.fp-pie{width:160px;height:160px;border-radius:50%;flex:none;position:relative}
+.fp-pie:after{content:'';position:absolute;inset:40px;background:#fff;border-radius:50%}
+.fp-pie b{position:absolute;inset:0;padding:0 44px;display:grid;place-items:center;z-index:1;font-size:12px;text-align:center;line-height:1.2}
+.fp-leg{font-size:13.5px}.fp-leg div{display:flex;align-items:center;gap:6px;margin:3px 0}.fp-leg i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+body.sans-prix .fp-cout{display:none!important}
+.fp-bar{position:sticky;bottom:0;background:var(--grey-dark);color:var(--cream);padding:10px 14px;display:flex;gap:10px;align-items:center;border-radius:12px 12px 0 0;margin-top:12px;z-index:5}
 </style>
 </head>
 <body>
@@ -86,13 +116,13 @@ table.l select{padding:6px}
   <div><div class="logo">Les Bl<span class="e">é</span>s de Demain</div><div style="font-size:11px;opacity:.7">📒 Fiches techniques</div></div>
   <div class="sp"></div>
   <div class="site">Je regarde :
-    <select id="siteSel" onchange="ftSetSite(this.value)"></select></div>
+    <select id="siteSel" onchange="ftSetSite(this.value)"></select> <span id="ftQui" class="muted" style="margin-left:8px"></span></div>
   <a href="index-cloud-test.html">← Retour à l'app</a>
 </header>
 <nav id="tabs" style="display:none">
   <button data-t="mat" onclick="ftTab('mat')">🥕 Matières</button>
   <button data-t="rec" onclick="ftTab('rec')">📒 Recettes</button>
-  <button data-t="pv" onclick="ftTab('pv')">🥐 Produits vendus</button>
+  <button data-t="pv" onclick="ftTab('pv')">🥐 Produits</button>
   <button data-t="pa" onclick="ftTab('pa')">💶 Prix d'achat</button>
   <button data-t="mg" onclick="ftTab('mg')">📊 Marges</button>
   <button data-t="fac" onclick="ftTab('fac')">🧾 Factures</button>
@@ -119,7 +149,7 @@ const FT_UNITES_LIG=['kg','g','L','cl','pièce'];
 const FT_ALL=FTC.ALL, FT_ALL_LBL=FTC.ALL_LBL;
 let compte='', ftSite='', ftTabCur=(function(){try{const o=new URLSearchParams(location.search).get('onglet');return ['mat','rec','pv','pa','mg','fac','imp'].indexOf(o)!==-1?o:'rec';}catch(e){return 'rec';}})(), ftFam='', ftQ='', ftMatQ='', ftMatFiltre='', ftVoirArch=false;
 let mats=[], recs=[], lignes=[], fabLignes={}, fabRend={};
-let prods=[], compos=[], ftProd={}, pvQ='', pvFiltre='', pvEd=null, pvManque=false; // v20.375 — produits vendus
+let prodsAll=[], prods=[], compos=[], ftProd={}, pvQ='', pvFiltre='', pvEd=null, pvManque=false; // v20.375 — produits vendus
 let ed=null; // recette en cours d'édition {r, l:[...], neuve}
 let ftScale=null;
 
@@ -138,15 +168,16 @@ async function ftStart(){
   try{ftSite=localStorage.getItem('lbdd_ft_site')||'';}catch(e){}
   document.getElementById('siteSel').value=ftSite;
   compte=await ftCompte();
-  if(compte!=='backoffice'&&compte!=='master'){ftLogin();return;}
-  document.getElementById('tabs').style.display='flex';
-  await ftLoad();
-  ftTab(ftTabCur);
+  if(FT_COMPTES.indexOf(compte)===-1){ftLogin();return;}
+  await ftEntrer();
+}
+function fpDepuisUrl(){ // v20.406 — fiches.html?onglet=pv&pid=X (ou &nouveau=1) ouvre la fiche produit
+  try{const u=new URLSearchParams(location.search);if(u.get('nouveau'))fpOpen(null);else if(u.get('pid')&&prodsAll.some(p=>p.id===u.get('pid')))fpOpen(u.get('pid'));}catch(e){}
 }
 function ftLogin(msg){
   document.getElementById('tabs').style.display='none';
-  document.getElementById('main').innerHTML='<div id="login" class="card"><h3 style="margin-top:0">🔒 Code BackOffice</h3>'
-    +'<div class="muted">Les fiches techniques sont réservées au BackOffice.</div>'
+  document.getElementById('main').innerHTML='<div id="login" class="card"><h3 style="margin-top:0">🔒 Fiches produits et recettes</h3>'
+    +'<div class="muted">Tape ton code : BackOffice, community manager, recettes ou chef.</div>'
     +'<input id="code" type="password" inputmode="numeric" autocomplete="off" onkeydown="if(event.key===\'Enter\')ftLoginGo()">'
     +'<div id="lerr" style="color:var(--red);min-height:20px">'+esc(msg||'')+'</div>'
     +'<button class="b gold" style="width:100%" onclick="ftLoginGo()">Valider</button></div>';
@@ -155,12 +186,24 @@ function ftLogin(msg){
 async function ftLoginGo(){
   const c=String(document.getElementById('code').value||'').trim();if(!c)return;
   document.getElementById('lerr').textContent='…';
-  for(const b of ['backoffice','master']){
+  for(const b of FT_COMPTES){
     try{const r=await supa.auth.signInWithPassword({email:b+'@lbdd.app',password:c});if(!r.error&&r.data&&r.data.session){compte=b;break;}}catch(e){}
   }
-  if(compte!=='backoffice'&&compte!=='master'){document.getElementById('lerr').textContent='Code incorrect';document.getElementById('code').value='';return;}
+  if(FT_COMPTES.indexOf(compte)===-1){await new Promise(r=>setTimeout(r,500));document.getElementById('lerr').textContent='Code incorrect';document.getElementById('code').value='';return;}
+  await ftEntrer();
+}
+// v20.406 — qui entre ici : BackOffice / maître (tout), community manager (fiches + prix + marges), boulangers et pâtissiers (recettes et fiches, sans prix)
+const FT_COMPTES=['backoffice','master','communication','recettes','veigne_pat_chef','local_tour_chef'];
+const FT_ONGLETS={communication:['mat','rec','pv','pa','mg'],recettes:['mat','rec','pv'],veigne_pat_chef:['mat','rec','pv'],local_tour_chef:['mat','rec','pv']};
+async function ftEntrer(){
+  const ok=FT_ONGLETS[compte];
+  document.querySelectorAll('#tabs button').forEach(b=>{b.style.display=!ok||ok.indexOf(b.dataset.t)!==-1?'':'none';});
+  if(ok&&ok.indexOf(ftTabCur)===-1)ftTabCur=ok.indexOf('pv')!==-1&&/pid=|nouveau=/.test(location.search)?'pv':'rec';
+  document.body.classList.toggle('sans-prix',!ftPrix());
+  const qui={communication:'📣 Community manager',recettes:'👩‍🍳 Recettes',veigne_pat_chef:'🧁 Chef pâtissier',local_tour_chef:'🥐 Chef tourier'}[compte];
+  const t=document.getElementById('ftQui');if(t)t.textContent=qui?qui+(ftPrix()?'':' · sans les prix'):'';
   document.getElementById('tabs').style.display='flex';
-  await ftLoad();ftTab(ftTabCur);
+  await ftLoad();ftTab(ftTabCur);fpDepuisUrl();
 }
 
 // ---------- Chargement ----------
@@ -180,9 +223,9 @@ async function ftLoad(){
     fabLignes={};fl.forEach(x=>{(fabLignes[x.recette_id]=fabLignes[x.recette_id]||[]).push(x);});
     fabRend={};fr.forEach(x=>{fabRend[x.id]=x.rendement_base;});
     // v20.375 — produits vendus (fiches de l'app) et leur composition ; tables absentes = SQL v20.375 pas lancé
-    const [pr,co,fp]=await Promise.all([ftAll('products','id,name,category,usage,supply_by_boutique,actif,prix_vente,prix_vente_unite'),
+    const [pr,co,fp]=await Promise.all([ftAll('products','*'),
       ftAll('ft_compositions','*').catch(()=>null),ftAll('ft_produits','*').catch(()=>null)]);
-    prods=pr.filter(x=>x.actif!==false&&(x.usage==='ventes'||x.usage==='both'));
+    prodsAll=pr;fpMajProds(); // v20.406 — toutes les fiches (inactives comprises) pour la fiche produit unique
     pvManque=co===null||fp===null;compos=co||[];ftProd={};(fp||[]).forEach(x=>{ftProd[x.product_id]=x;});
     // v20.377 — prix d'achat, TVA, sociétés, relevé 🤝 (tables absentes = SQL v20.377 pas lancé)
     const [st,pr2,tv,icc,icf,icp]=await Promise.all([ftAll('ft_sites','*').catch(()=>[]),ftAll('ft_prix_achat','*').catch(()=>null),ftAll('ft_tva','*').catch(()=>null),
@@ -196,6 +239,7 @@ async function ftLoad(){
   }
 }
 function matById(id){return mats.find(m=>m.id===id);}
+function fpMajProds(){prods=prodsAll.filter(x=>x.actif!==false&&(x.usage==='ventes'||x.usage==='both'));}
 function recById(id){return recs.find(r=>r.id===id);}
 function lignesDe(id){return lignes.filter(l=>l.recette_id===id).sort((a,b)=>(a.position||0)-(b.position||0));}
 function versionDe(refId,site){return site?recs.find(r=>r.parent_id===refId&&r.site===site):null;}
@@ -351,9 +395,11 @@ function renderRecsList(){
   let h='';
   Object.keys(g).sort().forEach(k=>{
     h+='<div class="grp">'+esc(k)+'</div>';
-    g[k].sort((a,b)=>norm(a.nom).localeCompare(norm(b.nom))).forEach(ref=>{
+    const cle=r=>{const b=r.declinaison_de?recById(r.declinaison_de):null;return norm(b?b.nom:r.nom)+(b?' 1 ':' 0 ')+norm(r.nom);}; // v20.406 — déclinaisons sous leur base
+    g[k].sort((a,b)=>cle(a).localeCompare(cle(b))).forEach(ref=>{
       const e=effective(ref,ftSite),A=recAllergenes(e,ftSite),ec=!e.site?ecartFab(ref):null;
-      h+='<div class="row" onclick="recOpen(\''+esc(ref.id)+'\')"><div class="n">'+esc(e.nom)
+      h+='<div class="row" onclick="recOpen(\''+esc(ref.id)+'\')"'+(ref.declinaison_de?' style="margin-left:26px"':'')+'><div class="n">'+(ref.declinaison_de?'↳ ':'')+esc(e.nom)
+        +(recDeclinaisons(ref.id).length?'<span class="badge v">🧬 '+recDeclinaisons(ref.id).length+' déclinaison'+(recDeclinaisons(ref.id).length>1?'s':'')+'</span>':'')
         +(e.site?'<span class="badge v">version '+esc(siteNom(e.site))+'</span>':'')
         +(ref.actif===false?'<span class="badge w">archivée</span>':'')
         +(ec&&ec.length?'<span class="badge w">≠ Fabrication</span>':'')
@@ -397,13 +443,17 @@ function renderEd(){
     const ec=!r.site?ecartFab(ed.ref):null;
     if(ec&&ec.length)h+='<div class="banner warn">≠ Fabrication (la recette d\'atelier a changé, ou la fiche) :<br>'+ec.map(esc).join('<br>')+'</div>';
   }
+  h+=recDeclHtml(); // v20.406 — déclinaisons
   h+='<div class="grid2"><div><label>Nom</label><input value="'+esc(r.nom)+'"'+ro+' oninput="ed.r.nom=this.value"></div>'
     +'<div><label>Famille</label><select'+ro+' onchange="ed.r.famille=this.value">'+FT_FAMILLES.map(f=>'<option value="'+f[0]+'"'+(f[0]===r.famille?' selected':'')+'>'+f[1]+'</option>').join('')+'</select></div>'
     +'<div><label>Sous-catégorie</label><input list="scl" value="'+esc(r.sous_cat||'')+'"'+ro+' oninput="ed.r.sous_cat=this.value"><datalist id="scl">'+[...new Set(recs.map(x=>x.sous_cat).filter(Boolean))].sort().map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></div>'
     +'<div><label>Cette recette donne</label><div style="display:flex;gap:6px"><input inputmode="decimal" style="width:45%" value="'+esc(fq(r.rendement))+'"'+ro+' oninput="ed.r.rendement=num(this.value);renderEdLines()">'
     +'<select style="flex:1"'+ro+' onchange="ed.r.unite=this.value;renderEdLines()">'+FT_UNITES_REC.concat(FT_UNITES_REC.indexOf(r.unite)===-1&&r.unite?[r.unite]:[]).map(u=>'<option'+(u===r.unite?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select></div></div></div>';
   h+='<div class="card" style="margin-top:12px;padding:10px"><div class="bar" style="margin-bottom:4px"><b style="flex:1">Ingrédients</b>'
-    +'<span class="muted">Pour faire</span><input id="scaleIn" inputmode="decimal" style="width:80px" placeholder="'+esc(fq(r.rendement))+'" value="'+esc(ftScale==null?'':fq(ftScale))+'" oninput="ftScale=num(this.value);renderEdLines()"><span class="muted">'+esc(r.unite||'')+'</span></div>'
+    +'<span class="muted">Pour faire</span><input id="scaleIn" inputmode="decimal" style="width:80px" placeholder="'+esc(fq(r.rendement))+'" value="'+esc(ftScale==null?'':fq(ftScale))+'" oninput="ftScale=num(this.value);renderEdLines()"><span class="muted">'+esc(r.unite||'')+'</span>'
+    +'<span class="muted">ou</span><input id="scPcs" inputmode="numeric" style="width:60px" placeholder="80"><span class="muted">pièces de</span><input id="scG" inputmode="numeric" style="width:60px" placeholder="350"><span class="muted">g</span>'
+    +'<button class="b sm" onclick="recEchelleDepuisPieces(num(document.getElementById(\'scPcs\').value),num(document.getElementById(\'scG\').value))">=</button>'
+    +'<button class="b sm" onclick="recImprimer()">🖨 Fiche recette</button></div>'
     +'<div id="edLines"></div>'+(edit?'<button class="b sm" style="margin-top:6px" onclick="edAddLine()">+ Ajouter une ligne</button>':'')+'</div>';
   h+='<div><label class="muted">Allergènes de la recette (calculés)</label><div>'+alChips([...al],unk.length)+'</div>'
     +(unk.length?'<div class="muted" style="margin-top:4px">À renseigner dans Matières : '+[...new Set(unk)].map(esc).join(', ')+'</div>':'')+'</div>';
@@ -418,19 +468,22 @@ function renderEd(){
 function renderEdLines(){
   const el=document.getElementById('edLines');if(!el)return;
   const edit=edEditable(), f=(ftScale!=null&&ed.r.rendement)?ftScale/ed.r.rendement:null;
-  let h='<table class="l"><tr><th>Matière ou recette</th><th style="text-align:right">Quantité</th><th>Unité</th>'+(f!=null?'<th style="text-align:right">Pour '+fq(ftScale)+'</th>':'')+'<th>Note</th>'+(edit?'<th></th>':'')+'</tr>';
+  const decl=!!ed.r.declinaison_de;
+  let h='<table class="l"><tr><th>Matière ou recette</th>'+(decl?'<th style="text-align:right">% pâte</th>':'')+'<th style="text-align:right">Quantité</th><th>Unité</th>'+(f!=null?'<th style="text-align:right">Pour '+fq(ftScale)+'</th>':'')+'<th>Note</th>'+(edit?'<th></th>':'')+'</tr>';
   ed.l.forEach((l,i)=>{
     const m=l.ingredient_id?matById(l.ingredient_id):null, sr=l.sous_recette_id?recById(l.sous_recette_id):null;
     const nom=m?m.nom:sr?'📒 '+sr.nom:(l.ingredient_id||'— choisir —');
+    const estBase=decl&&l.sous_recette_id===ed.r.declinaison_de;
     h+='<tr><td>'+(edit?'<button class="pick'+(sr?' sr':'')+'" onclick="edPick('+i+')">'+esc(nom)+'</button>':esc(nom))+'</td>'
-      +'<td class="num">'+(edit?'<input class="qte" inputmode="decimal" value="'+esc(fq(l.quantite))+'" oninput="ed.l['+i+'].quantite=num(this.value);edScaleRefresh()">':fq(l.quantite))+'</td>'
+      +(decl?'<td class="num">'+(estBase?'<span class="muted">base</span>':edit?'<input class="qte" style="width:64px" inputmode="decimal" value="'+esc(l.pct_base==null?'':fq(l.pct_base))+'" placeholder="—" onchange="recPctSet('+i+',this.value)"> %':(l.pct_base==null?'':fq(l.pct_base)+' %'))+'</td>':'')
+      +'<td class="num">'+(edit?'<input class="qte" inputmode="decimal" value="'+esc(fq(l.quantite))+'" oninput="ed.l['+i+'].quantite=num(this.value);'+(estBase?'':'ed.l['+i+'].pct_base=null;')+'edScaleRefresh()"'+(estBase?' onchange="recPctRecalc();renderEdLines()"':'')+'>':fq(l.quantite))+'</td>'
       +'<td>'+(edit?'<select onchange="ed.l['+i+'].unite=this.value;edCoutMaj()">'+FT_UNITES_LIG.concat(FT_UNITES_LIG.indexOf(l.unite)===-1&&l.unite?[l.unite]:[]).map(u=>'<option'+(u===(l.unite||'kg')?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select>':esc(l.unite||'kg'))+'</td>'
       +(f!=null?'<td class="num sc" style="font-weight:700">'+fq((+l.quantite||0)*f)+' '+esc(l.unite||'kg')+'</td>':'')
       +'<td>'+(edit?'<input style="width:100%" value="'+esc(l.note||'')+'" oninput="ed.l['+i+'].note=this.value">':esc(l.note||''))+'</td>'
       +(edit?'<td><button class="b sm" onclick="ed.l.splice('+i+',1);renderEd()">✕</button></td>':'')+'</tr>';
   });
   const tot={};ed.l.forEach(l=>{const u=l.unite||'kg';tot[u]=(tot[u]||0)+(+l.quantite||0)*(f!=null?f:1);});
-  h+='<tr><td class="muted">Total</td><td colspan="'+(f!=null?4:3)+'" class="muted">'+Object.keys(tot).map(u=>fq(tot[u])+' '+u).join(' + ')+'</td></tr></table>';
+  h+='<tr><td class="muted">Total</td><td colspan="'+((f!=null?4:3)+(decl?1:0))+'" class="muted">'+Object.keys(tot).map(u=>fq(tot[u])+' '+u).join(' + ')+'</td></tr></table>';
   el.innerHTML=h;edCoutMaj();
 }
 function edScaleRefresh(){if(ftScale!=null)renderEdLines();else edCoutMaj();}
@@ -458,9 +511,11 @@ function pickList(){
 }
 function pickSet(t,id){pickClose();if(pickCb)pickCb(t,id);}
 
-function ligneRow(l,recId,i){return {id:nid('fl'),recette_id:recId,ingredient_id:l.ingredient_id||null,sous_recette_id:l.sous_recette_id||null,quantite:l.quantite==null?null:+l.quantite,unite:l.unite||'kg',note:(l.note||'').trim()||null,position:i+1};}
+function ligneRow(l,recId,i){const o={id:nid('fl'),recette_id:recId,ingredient_id:l.ingredient_id||null,sous_recette_id:l.sous_recette_id||null,quantite:l.quantite==null?null:+l.quantite,unite:l.unite||'kg',note:(l.note||'').trim()||null,position:i+1};
+  if(l.pct_base!=null)o.pct_base=+l.pct_base;return o;} // v20.406 — garniture en % de la pâte
 function recRow(r){return {id:r.id,tenant_id:TENANT,nom:String(r.nom||'').trim(),famille:r.famille||'boulangerie',sous_cat:(r.sous_cat||'').trim()||null,rendement:r.rendement==null?null:+r.rendement,unite:r.unite||'kg',
-  procede:(r.procede||'').trim()||null,site:r.site||null,parent_id:r.parent_id||null,fab_recette_id:r.fab_recette_id||null,actif:r.actif!==false,maj_le:new Date().toISOString(),maj_par:compte};}
+  procede:(r.procede||'').trim()||null,site:r.site||null,parent_id:r.parent_id||null,fab_recette_id:r.fab_recette_id||null,actif:r.actif!==false,maj_le:new Date().toISOString(),maj_par:compte,
+  ...(r.declinaison_de?{declinaison_de:r.declinaison_de}:{})};} // v20.406 — déclinaison d'une recette de base
 // écrit une recette + ses lignes (lignes remplacées)
 async function recEcrire(r,ls,neuve){
   const row=recRow(r);
@@ -529,20 +584,24 @@ function renderPv(){
   if(pvManque){document.getElementById('main').innerHTML='<div class="card banner warn">Le fichier SQL v20.375 (composition des produits) n\'est pas encore lancé.</div>';return;}
   const vis=prods.filter(p=>prodVenduPar(p,ftSite));
   const avec=vis.filter(p=>composDe(p.id).length).length;
-  let h='<div class="bar"><input class="q" placeholder="🔍 Chercher un produit vendu" value="'+esc(pvQ)+'" oninput="pvQ=this.value;renderPvList()">'
-    +'<label class="b sm" style="cursor:pointer">📥 Importer (Excel)<input type="file" accept=".xlsx,.xls" style="display:none" onchange="coImpFichier(this)"></label>'
+  let h='<div class="bar"><button class="b gold" onclick="fpOpen(null)">+ Nouveau produit</button><input class="q" placeholder="🔍 Chercher un produit vendu" value="'+esc(pvQ)+'" oninput="pvQ=this.value;renderPvList()">'
+    +'<label class="b sm" style="cursor:pointer">📥 Importer des produits<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="pxImpFichier(this)"></label>'
+    +'<button class="b sm" onclick="pxExportProduits()">⬇️ Fichier des produits</button>'
+    +'<button class="b sm" onclick="pxCaisseOuvrir()">🧾 Export caisse</button>'
+    +'<label class="b sm" style="cursor:pointer">📥 Compositions<input type="file" accept=".xlsx,.xls" style="display:none" onchange="coImpFichier(this)"></label>'
     +'<button class="b sm" onclick="coExport()">⬇️ Fichier des compositions</button></div>'
     +'<div class="bar"><span class="chip'+(pvFiltre===''?' on':'')+'" onclick="pvFiltre=\'\';renderPv()">Tous ('+vis.length+')</span>'
     +'<span class="chip'+(pvFiltre==='sans'?' on':'')+'" onclick="pvFiltre=\'sans\';renderPv()">Sans composition ('+(vis.length-avec)+')</span>'
     +'<span class="chip'+(pvFiltre==='avec'?' on':'')+'" onclick="pvFiltre=\'avec\';renderPv()">Avec composition ('+avec+')</span>'
-    +'<span class="chip'+(pvFiltre==='noal'?' on':'')+'" onclick="pvFiltre=\'noal\';renderPv()">Sans allergènes ('+vis.filter(p=>!pvAllergenes(p.id)).length+')</span></div>'
+    +'<span class="chip'+(pvFiltre==='noal'?' on':'')+'" onclick="pvFiltre=\'noal\';renderPv()">Sans allergènes ('+vis.filter(p=>!pvAllergenes(p.id)).length+')</span>'
+    +'<span class="chip'+(pvFiltre==='inactifs'?' on':'')+'" onclick="pvFiltre=\'inactifs\';renderPv()">Inactifs ('+prodsAll.filter(p=>p.actif===false).length+')</span></div>'
     +'<div class="muted" style="margin-bottom:8px">Les produits vendus'+(ftSite?' par <b>'+esc(siteNom(ftSite))+'</b>':'')+' (fiches de l\'app). La composition donne les ingrédients et allergènes de l\'étiquette et de l\'affiche des boutiques.</div>'
     +'<div id="coRes"></div><div id="pvList"></div>';
   document.getElementById('main').innerHTML=h;renderPvList();if(coPlan)renderCoPlan();
 }
 function renderPvList(){
   const q=norm(pvQ);
-  let list=prods.filter(p=>prodVenduPar(p,ftSite)&&(!q||norm(p.name).indexOf(q)!==-1));
+  let list=(pvFiltre==='inactifs'?prodsAll.filter(p=>p.actif===false):prods.filter(p=>prodVenduPar(p,ftSite))).filter(p=>!q||norm(p.name).indexOf(q)!==-1);
   if(pvFiltre==='sans')list=list.filter(p=>!composDe(p.id).length);
   if(pvFiltre==='avec')list=list.filter(p=>composDe(p.id).length);
   if(pvFiltre==='noal')list=list.filter(p=>!pvAllergenes(p.id));
@@ -560,7 +619,8 @@ function renderPvList(){
   });
   document.getElementById('pvList').innerHTML=h||'<div class="muted">Aucun produit.</div>';
 }
-function pvOpen(pid){
+function pvOpen(pid){if(typeof fpOpen==='function')return fpOpen(pid); // v20.406 — fiche produit unique
+
   const p=prods.find(x=>x.id===pid), f=ftProd[pid]||{};
   pvEd={p:p,c:composDe(pid).map(x=>Object.assign({},x)),f:{denomination:f.denomination||'',poids_net_g:f.poids_net_g==null?null:+f.poids_net_g,dlc_jours:f.dlc_jours==null?null:+f.dlc_jours,conservation:f.conservation||'',allergenes:Array.isArray(f.allergenes)?f.allergenes.slice():null,allergenes_source:f.allergenes_source||null}};
   renderPvEd();
@@ -1027,7 +1087,7 @@ function mgExcel(){
 // coût dans la fiche recette (lignes à l'écran)
 function edCoutMaj(){
   const el=document.getElementById('edCout');if(!el||!ed)return;
-  if(paManque){el.innerHTML='';return;}
+  if(paManque||!ftPrix()){el.innerHTML='';return;} // v20.406 — boulangers / pâtissiers : pas de prix
   const tmp=ed.l.map(l=>Object.assign({},l,{recette_id:ed.r.id}));
   const r=FTC.recetteCout(coutCtx(ftSite,tmp,ed.r.id),Object.assign({},ed.r,{site:ed.r.site||null}));
   const u=norm(ed.r.unite);
