@@ -1025,6 +1025,15 @@ comptes **backoffice / master** (même session que l'app ; sinon code demandé).
   **Tours** (sur place, 5,50 €) ; « Wrap mexicain » (`wrap_mexicain_wzj1t4`, 6,50 €) est maintenant aussi **Tours = sur place**. Ventes (64 jours) et
   prévis (46) de Tours + 2 lignes de spéciales passées sur le Wrap ; fiche Mexicain **désactivée** ; ses 9 lignes de ventes restantes (Veigné / St-Av,
   vides, en double du Wrap) restent dessus. Sauvegarde `data-backups/2026-12-14-mexicain-fusion-avant.json`.
+- **Factures fournisseurs et marges des pains (16/12/2026, données seulement)** : 132 factures saisies et validées (Fuseau, Délices & Créations,
+  Metro, GAEC Mimosas, Les Renouées, **Minoterie Girardeau** `four_suire` 44, **Minoterie Bellot** `four_bellot` (Belle Jaune 67 €/q, prix inchangé
+  depuis 2024), **D.A.R. S.R.L.** `four_dar` (fruits secs, Italie, sans TVA)). Girardeau : client 03633 = Tours (société 2), 00764 = Veigné,
+  « livré à ESVRES » = Local. Rattachements de Phil : Émilie T65 = Tradition conventionnelle, Pain Maison T65 = Belle Jaune, gruau = T45 Fine 45,
+  améliorant = Top Fournil, farine de maïs = maïs topping, beurre fondu / noisette = beurre doux. **Pâtes de base = sous-recettes** dans les fiches
+  (Pâte de Tradition et pâte fermentée → Tradition, Pâte à viennoise → La Viennoise, Pâte Essentiel/Idéal → Essentiel/Idéal, Empois de maïs).
+  **Pains : composition = poids de pâte crue d'une pièce** (bac ÷ 20, burgers ÷ 30 ; Tradition 340 g, ficelle = demi-tradition 170 g, tourte 500 g / 1 kg…),
+  ids `cmp_<product_id>` : 22 pains, 6 à 21 % de coût matière. En attente : burger rouge (cochenille), encre du burger noir, olives Kalamata / herbes
+  (Metro), citrouille, recette du mélange fruité, allergènes du maïs topping, poids de vente des pains au kg.
 - **Étapes suivantes** : (2bis) frais / main d'œuvre par famille (coefficient, plus tard) ; (4) factures, fournisseur & clients (remise % par famille sur le TTC, facture électronique Kolecto / Henrri à confirmer avec la comptable).
 - Test : spec 71.
 
