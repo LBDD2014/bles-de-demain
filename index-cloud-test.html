@@ -3113,7 +3113,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.415';
+const APP_VERSION  = 'v20.416';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -10658,8 +10658,10 @@ if (isToursProd) {
 const activeMarkets = MARKET_IDS.filter(function(mid) {
 if (!(marketUpcomingData[mid] && marketUpcomingData[mid]._products && Object.keys(marketUpcomingData[mid]._products).length > 0)) return false;
 // v20.401 — Prod. Boulangers : le pain du marché se cuit le jour même → seulement le marché de ce jour-là
-// (Phil, 14/12 : « pourquoi j'ai Beaujardin le vendredi »). Touriers : horizon de 3 jours inchangé.
-if (isLocalBoul && marketUpcomingData[mid]._date !== currentReapproDate) return false;
+// (Phil, 14/12 : « pourquoi j'ai Beaujardin le vendredi »).
+// v20.416 — Touriers pareil (Phil, 17/12 : « le marché d'Amboise apparaît toute la semaine », « comme St-Avertin ») :
+// la colonne du marché n'apparaît que le jour du marché.
+if ((isLocalBoul || isLocalTour) && marketUpcomingData[mid]._date !== currentReapproDate) return false;
 return true;
 });
 // v20.41 — Le Local (Prod. Boulangers + Touriers) : forcer l'affichage de la

@@ -80,6 +80,13 @@ export const tests = [
       const cols = await page.evaluate(async () => { currentBoutique = 'local'; currentVue = 'prod_boul'; currentReapproDate = '2026-07-24'; await setVue('prod_boul'); currentReapproDate = '2026-07-24'; await changeProductionDate(0);
         return [...document.querySelectorAll('.prod-table-header .col-c')].map((e) => e.textContent).join('|'); });
       assert(/Amb/.test(cols) && !/Beauj/.test(cols), 'colonnes du vendredi : ' + cols);
+      // v20.416 — Prod. Touriers pareil : mercredi = aucun marché affiché (avant : Amboise + Beaujardin dès 3 jours avant)
+      const tour = await page.evaluate(async () => { currentVue = 'prod_tour'; await setVue('prod_tour'); currentReapproDate = '2026-07-22'; await changeProductionDate(0);
+        const mer = [...document.querySelectorAll('.prod-table-header .col-c')].map((e) => e.textContent).join('|');
+        currentReapproDate = '2026-07-24'; await changeProductionDate(0);
+        return [mer, [...document.querySelectorAll('.prod-table-header .col-c')].map((e) => e.textContent).join('|')]; });
+      assert(!/Amb|Beauj/.test(tour[0]), 'touriers mercredi : ' + tour[0]);
+      assert(/Amb/.test(tour[1]) && !/Beauj/.test(tour[1]), 'touriers vendredi : ' + tour[1]);
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }
