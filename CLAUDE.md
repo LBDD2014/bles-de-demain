@@ -349,6 +349,23 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
   cookies choco + caramel noisette, flans = 4 pers. au marché, focaccia = 4 sortes, tartes gourmandes = Tarte rustique. Fiches créées : Tarte fine tomate,
   Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes), Pain comté noix, Mont-Blanc (pâtisserie → Veigné) ; 47 fiches cochées sur les deux marchés (Pain du Mois `vp_moi` compris).
 
+**📷 Commandes clients des marchés — photo du carnet (v20.417, 17/12/2026, migration `migration-v20.417-marche-commandes-carnet.sql`)** : Phil : l'équipe
+note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T) », « Le Fortier : 3 blés anciens BC + 8 p. raisins ») ; choix « façon A ».
+- Tableau marché → bloc **« 🧾 Commandes clients »** : **📷 Photo du carnet** (photos ou PDF, plusieurs à la fois) → `lire-facture` avec `{ carnet: true }`
+  (tout compte de l'équipe ; la liste des produits du marché est envoyée pour rapprocher) → écran de vérification : un bloc par client, produit (liste du
+  marché puis les autres), − N +, 🔪 Tranché, BC / PTC, précision (« 7 cm »), « carnet : « … » » ; **orange** = mal lu ou produit à choisir (✓ Valider
+  bloqué tant qu'une ligne n'a pas de produit) ; « Ce qui change dans le Tableau marché : Cmd 3 → 6 ». **✏️ À la main** = même écran vide ; ✏️ / 🗑 par client.
+- **Pas de téléphone** (Phil : au marché on ne le prend pas). **Doublons** : un client déjà enregistré ce jour-là (nom sans accents / majuscules) →
+  « Remplacer par celle-ci » (par défaut) / « Ajouter en plus » / « Garder l'ancienne ».
+- `marche_commandes` (une ligne par client × produit : `client`, `product_id` TEXT, `qty`, `tranche`, `cuisson` bc/ptc, `note`, `lot`). **Les cases Cmd et
+  Cmd 🔪 (et BC / PTC des commandes) d'un produit qui a des commandes = leur somme, en lecture seule** (`marcheCmdAppliquer`, `marcheCmdVerrou`) : la production
+  lit toujours `market_entries`, rien n'est compté deux fois. Produit sans commande du carnet : cases tapées à la main comme avant.
+- **Feuille de marché** : « 👤 Le Fortier 3 BC · Donnio 2 🔪 (1 kg) » sous chaque produit (écran + A4) ; **🥐 Touriers et 🍰 Pâtisserie sans colonne ni chiffre
+  « tranchées »** ; lignes **dans l'ordre de l'atelier** : pains par bandeaux du Planning (couleurs), le reste par catégorie comme leur écran de production
+  (`marcheFeuilleSeq`). **Prod. Boulangers** : colonne **« Amb. 🔪 »** à côté du marché le jour du marché (cachée s'il n'y a rien à trancher), la colonne du
+  marché montre le reste (`marketTrMids`). « Reprendre la semaine d'avant » n'efface plus les commandes du jour.
+- Module `marche-carnet.js` (chargé par l'app). Sans la migration : message dans le bloc, rien d'autre ne change. Test : spec 93.
+
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge
 **🚑 Dépannage** (`openProDepannage`, `adminProsView = 'depannage'`) = le formulaire habituel (`renderProOrderForm`), date du jour par défaut,

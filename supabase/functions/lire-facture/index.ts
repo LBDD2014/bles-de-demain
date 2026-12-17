@@ -7,6 +7,9 @@
 //     (lignes déjà apprises, total juste, pas d'écart > 15 %) ; sinon « à vérifier » avec les raisons (motifs).
 //  3. (v20.381) Depuis la tablette d'une boutique (local, veigne, tours, saint-avertin) avec { bon: true } : lit un BON DE
 //     LIVRAISON photographié à la réception (lignes + quantités livrées), rien n'est écrit ici.
+//  4. (v20.417) Depuis n'importe quelle tablette de l'équipe avec { carnet: true } : lit la PAGE DU CARNET des commandes
+//     clients d'un marché (client : produits + BC / PTC / (T) tranché) et rapproche chaque produit de la liste du marché
+//     envoyée par l'app ; rien n'est écrit ici, l'équipe vérifie et valide à l'écran.
 // La clé Anthropic vient du secret ANTHROPIC_API_KEY : jamais exposée au front. Réglage « Verify JWT » : OFF.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -84,6 +87,13 @@ Deno.serve(async (req) => {
     const compte = String(u?.data?.user?.email || "").split("@")[0];
     const body = await req.json();
     const boutique = ["local", "veigne", "tours", "saint-avertin"].includes(compte);
+    if (body && body.carnet === true) { // v20.417 — carnet des commandes du marché : tout compte de l'équipe
+      if (!["local", "veigne", "tours", "saint-avertin", "marche", "livreur", "backoffice", "master"].includes(compte)) return json({ error: "Connecte la tablette avec le code de l'équipe pour lire le carnet" }, 403);
+      if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "Clé API manquante côté serveur (secret ANTHROPIC_API_KEY)" }, 500);
+      if (!body.fichier) return json({ error: "Aucune photo reçue" }, 400);
+      const c = await lectureCarnet(String(body.fichier), String(body.mimeType || "image/jpeg"), body.produits || [], String(body.marche || ""), String(body.date || ""));
+      return c.erreur ? json({ error: c.erreur }, c.status || 422) : json({ ok: true, lecture: c.lecture, modele: c.modele, usage: c.usage });
+    }
     if (compte !== "backoffice" && compte !== "master" && !(boutique && body && body.bon === true)) return json({ error: "Réservé au BackOffice" }, 403);
 
     if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "Clé API manquante côté serveur (secret ANTHROPIC_API_KEY)" }, 500);
@@ -144,6 +154,85 @@ ${catalogue || "(vide : ingredient_id à null partout)"}`;
 
   if (msg.stop_reason === "refusal") return { erreur: "Lecture refusée par l'IA. Saisis cette facture à la main.", status: 422 };
   if (msg.stop_reason === "max_tokens") return { erreur: "Facture trop longue pour une seule lecture : envoie-la en plusieurs morceaux (pages).", status: 422 };
+  const txt = (msg.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+  try { return { lecture: videsEnNull(JSON.parse(txt)), modele: msg.model, usage: msg.usage }; }
+  catch { return { erreur: "Lecture impossible (réponse illisible)", status: 502 }; }
+}
+
+// ===================== v20.417 — carnet des commandes d'un marché =====================
+const SCHEMA_CARNET = {
+  type: "object",
+  additionalProperties: false,
+  required: ["date_lue", "clients", "remarques"],
+  properties: {
+    date_lue: str,
+    remarques: str,
+    clients: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["client", "lignes"],
+        properties: {
+          client: str,
+          lignes: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["texte", "produit_id", "qte", "tranche", "cuisson", "note", "confiance"],
+              properties: {
+                texte: str,
+                produit_id: str,
+                qte: nb,
+                tranche: { type: "boolean" },
+                cuisson: { type: "string", enum: ["bc", "ptc", ""] },
+                note: str,
+                confiance: { type: "string", enum: ["haute", "moyenne", "basse"] },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+async function lectureCarnet(data: string, mimeType: string, produits: any[], marche: string, date: string): Promise<any> {
+  const catalogue = produits.map((p: any) => `- id="${p.id}" · ${p.nom}${p.note ? ` (${p.note})` : ""}`).join("\n");
+  const prompt = `Tu lis la photo d'une page de carnet : les commandes que les clients d'un marché ont passées la semaine d'avant, pour une boulangerie artisanale française (Les Blés de Demain). Marché : ${marche || "?"}, jour : ${date || "?"}.
+Chaque ligne du carnet = un client (nom souligné ou suivi de « : »), puis ce qu'il commande. Une ligne peut contenir plusieurs produits séparés par « + ».
+
+Pour chaque client, une entrée dans "clients" : client = le nom tel qu'écrit (« Le Fortier », « J-F », « Michel »).
+Pour chaque produit commandé par ce client, une entrée dans "lignes" :
+- texte : ce qui est écrit pour ce produit, recopié (« 3 blés anciens BC », « 7 T. de fruité »).
+- qte : le nombre de pièces (le chiffre devant le produit). « 1 kg d'intégral », « 700 g intégral » = 1 pièce (le poids dit quelle fiche choisir). « 7 T. de fruité », « 7 cm de fruité » = 1 morceau : qte 1, note « 7 tranches » ou « 7 cm ».
+- produit_id : l'id du produit de la liste ci-dessous qui correspond. Le poids choisit la fiche : « Mathis 1 kg » ≠ « Mathis 1,5 kg », « intégral 700 g » = la fiche Intégral 700 g. Abréviations courantes : « Kho » = Khorasan, « Bag. » ou « Bag » = baguette, « p. raisins » = pain aux raisins, « épeautres » sans plus de précision = baguettes épeautre, « petit épeautre » = la fiche Petit Épeautre (500 g). Si aucun produit ne correspond sûrement : "" (vide), l'équipe choisira.
+- tranche : true si c'est à trancher : « (T) », « tranché », « tranchés ».
+- cuisson : "bc" = « BC » (bien cuit), "ptc" = « PTC » (pas trop cuit), sinon "".
+- note : précision à garder pour l'équipe (« 7 cm », « entier », « 7 tranches », un poids sans fiche exacte), sinon "".
+- confiance : "basse" si le mot est mal lisible ou si tu as dû deviner le produit ou la quantité.
+Les traits de surligneur ou les ratures ne changent rien : recopie la commande. N'invente rien ; un texte absent vaut "".
+date_lue = la date écrite en haut de la page au format AAAA-MM-JJ, sinon "". Dans "remarques", une phrase courte si quelque chose cloche, sinon "".
+
+PRODUITS du marché :
+${catalogue || "(liste vide : produit_id vide partout)"}`;
+
+  const doc = mimeType === "application/pdf"
+    ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data } }
+    : { type: "image" as const, source: { type: "base64" as const, media_type: mimeType as "image/jpeg", data } };
+  const client = new Anthropic();
+  const stream = client.beta.messages.stream({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA_CARNET } },
+    messages: [{ role: "user", content: [doc, { type: "text", text: prompt }] }],
+  } as any);
+  const msg: any = await stream.finalMessage();
+  if (msg.stop_reason === "refusal") return { erreur: "Lecture refusée. Tape les commandes à la main.", status: 422 };
+  if (msg.stop_reason === "max_tokens") return { erreur: "Page trop longue : prends-la en deux photos.", status: 422 };
   const txt = (msg.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   try { return { lecture: videsEnNull(JSON.parse(txt)), modele: msg.model, usage: msg.usage }; }
   catch { return { erreur: "Lecture impossible (réponse illisible)", status: 502 }; }
