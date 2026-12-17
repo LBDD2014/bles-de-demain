@@ -349,7 +349,7 @@ Phil : ses feuilles Excel « Quantités MARCHE d'AMBOISE / BEAUJARDIN » (Cmd / 
   cookies choco + caramel noisette, flans = 4 pers. au marché, focaccia = 4 sortes, tartes gourmandes = Tarte rustique. Fiches créées : Tarte fine tomate,
   Tarte fine courgettes (exclusives marché), Focaccia (marché, 4 sortes), Pain comté noix, Mont-Blanc (pâtisserie → Veigné) ; 47 fiches cochées sur les deux marchés (Pain du Mois `vp_moi` compris).
 
-**📷 Commandes clients des marchés — photo du carnet (v20.417, 17/12/2026, migration `migration-v20.417-marche-commandes-carnet.sql`)** : Phil : l'équipe
+**📷 Commandes clients des marchés — photo du carnet (v20.417, 17/12/2026, migration `migration-v20.417-marche-commandes-carnet.sql` **lancée par Phil le 17/12/2026**)** : Phil : l'équipe
 note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T) », « Le Fortier : 3 blés anciens BC + 8 p. raisins ») ; choix « façon A ».
 - Tableau marché → bloc **« 🧾 Commandes clients »** : **📷 Photo du carnet** (photos ou PDF, plusieurs à la fois) → `lire-facture` avec `{ carnet: true }`
   (tout compte de l'équipe ; la liste des produits du marché est envoyée pour rapprocher) → écran de vérification : un bloc par client, produit (liste du
