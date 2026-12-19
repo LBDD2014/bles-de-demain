@@ -477,6 +477,14 @@ journées non validées comptées et signalées en orange), % perte. Raccord par
 **Raccord** réassort ↔ vente : `pbVenteKey` = la fiche `ventes`/`both` de même nom (comme `tourierStockPidFor`). Ingrédients et consommables exclus,
 marchés pas encore. Lecture paginée (`oublisFetchAll`, > 1000 lignes). CSV Boutique;Catégorie;Produit;Commandé;Livré;Vendu;Perte. Test : spec 60.
 
+**Planning (Fabrication) — déplacer une ligne (v20.418, 19/12/2026)** : Phil : « le fruité, je ne peux pas le mettre où je veux avec les
+petites flèches ». Cause : ↑↓ échangeaient les places de deux lignes, et Fruité / Sarrasin (comme Tradition graines / petit pain) avaient la même
+place (12) → rien ne bougeait. Désormais chaque flèche **renumérote le bandeau dans l'ordre affiché** (10, 20, 30…, `planRenumeroter`).
+**Appui long (0,55 s) sur le nom d'une ligne** du Planning (sans « Modifier la liste ») = sa fenêtre : nom, **bandeau** (section), unité, **pâte de base**,
+**« Place dans le bandeau »** (en premier / après une ligne, `planPosOptions`), kg de farine, pièces par bac. Une déclinaison reste rangée sous sa pâte
+(rappel dans la fenêtre : vider ou changer « Pâte de base » pour la sortir). L'ordre du Planning sert partout (Prod. Boulangers, feuille de marché,
+Prod Noël, `planGroupBreads`). Pas de SQL. Test : spec 94.
+
 **Fabrication — Bilan bio, feuille BV tous sites (v20.295, 27/10/2026, jour du contrôle Bureau Veritas)** :
 bouton « 🖨️ Feuille BV tous sites » (code maître seulement) = un document : tableau consolidé entreprise farine par
 farine (les envois entre sites s'annulent : Entrées = bons seulement, Sorties = production + pertes, Compté = somme

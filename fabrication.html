@@ -207,7 +207,7 @@
   .plan-tbl{width:100%;border-collapse:collapse;font-size:13px}
   .plan-tbl th,.plan-tbl td{border:1px solid #e3ddcf;padding:3px;text-align:center}
   .plan-tbl th{background:var(--gold-light);color:var(--brown);font-size:11.5px;line-height:1.2}
-  .plan-tbl td.pname{text-align:left;min-width:130px;font-weight:bold;font-size:12.5px}
+  .plan-tbl td.pname{text-align:left;min-width:130px;font-weight:bold;font-size:12.5px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .plan-tbl .pu{font-size:10px;color:var(--grey-light);font-weight:normal}
   .plan-ctrls{display:flex;gap:2px;margin-top:2px}
   /* v20.203 — boutons compacts : ils servaient rarement mais imposaient la largeur
@@ -3024,7 +3024,7 @@ function planRender(){
     // v20.267 — une seule ligne par produit : le nom, et les boutons À CÔTÉ (plus sur un 2e
     // étage) uniquement quand « ✏️ Modifier la liste » est coché. Phil s'en sert, mais la
     // grille sert d'abord à LIRE sa semaine (tablette surtout en consultation).
-    let r='<tr><td class="pname'+(mere?' pdecl':'')+'" style="border-left-color:'+col+'"><div class="pname-row"><span>'
+    let r='<tr><td class="pname'+(mere?' pdecl':'')+'" data-plid="'+lg.id+'" title="Appui long : déplacer, changer de bandeau, renommer" style="border-left-color:'+col+'"><div class="pname-row"><span>'
       +(mere?'<span class="parr">↳</span>':'')+lg.nom+' <span class="pu">'+planUniteLbl(lg)+'</span>'
       +(mere&&!mereVisible?'<span class="pmere">sort de '+mere.nom+'</span>':'')
       +(levKey?'<span class="pu" style="color:var(--gold-dark)"> · calcul auto</span>':'')
@@ -3290,27 +3290,78 @@ function planEditLine(id){
     +'<label>Unité</label><input id="ple_unite" value="'+esc(lg.unite)+'">'
     +'<label>Pâte de base <span style="font-weight:400;color:var(--grey-light)">(pour regrouper au pétrin — ex : Tradition, Viennoise, Essentiel)</span></label><input id="ple_pate" list="plePates" value="'+esc(lg.pate)+'"><datalist id="plePates">'+pates.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
     +'<label>Kg de farine pour 1 '+esc(lg.unite||'unité')+' <span style="font-weight:400;color:var(--grey-light)">(la calculette multiplie par la quantité du jour)</span></label><input type="text" inputmode="decimal" id="ple_far" value="'+(lg.kg_farine_unite!=null?String(lg.kg_farine_unite).replace('.',','):'')+'">'
+    +'<label>Place dans le bandeau</label><select id="ple_pos"></select><div id="ple_pos_hint" class="hint" style="margin-top:4px"></div>'
     +(planColPiecesOK?'<label>Pièces par bac <span style="font-weight:400;color:var(--grey-light)">(pour ce magasin — ex : 40 à Veigné, 30 au Local ; vide = la recette décide)</span></label><input type="text" inputmode="numeric" id="ple_pieces" value="'+(lg.pieces_par_bac!=null?lg.pieces_par_bac:'')+'">':'')
     +'<div class="btn-row"><button class="btn" onclick="planSaveLine('+id+')">Enregistrer</button><button class="btn ghost" onclick="closeModal()">Annuler</button></div>';
   document.getElementById('modalBg').classList.add('show');
+  const majPos=()=>planPosOptions(lg);
+  document.getElementById('ple_section').onchange=majPos;document.getElementById('ple_pate').oninput=majPos;
+  majPos();
+}
+// v20.418 — menu « Place dans le bandeau » : en premier, ou après une ligne du bandeau choisi
+function planPosOptions(lg){
+  const sel=document.getElementById('ple_pos'),hint=document.getElementById('ple_pos_hint');if(!sel)return;
+  const sec=document.getElementById('ple_section').value||'pains',pate=document.getElementById('ple_pate').value.trim();
+  const ici=planSecOf(lg)===sec;
+  const liste=planLignesAffichees(sec).filter(x=>x.lg.id!==lg.id);
+  let avant=null;if(ici){const a=planLignesAffichees(sec);const k=a.findIndex(x=>x.lg.id===lg.id);for(let i=k-1;i>=0;i--){if(!a[i].mere||a[i].mere.id!==lg.id){avant=a[i].lg;break;}}}
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  sel.innerHTML=(ici?'<option value="">Ne pas bouger</option>':'')
+    +'<option value="first"'+(!ici?' selected':'')+'>En premier</option>'
+    +liste.filter(x=>!x.mere||x.mere.id!==lg.id).map(x=>'<option value="'+x.lg.id+'">après '+(x.mere?'↳ ':'')+esc(x.lg.nom)+'</option>').join('');
+  // une déclinaison reste sous sa pâte : on le dit, pour ne pas croire à une panne
+  const mere=(lg.unite!=='kg'&&pate)?planLignes.find(l=>l.id!==lg.id&&planSecOf(l)===sec&&l.unite==='kg'&&(l.pate||l.nom)===pate):null;
+  hint.textContent=mere?'↳ Reste rangée sous la pâte « '+mere.nom+' ». Pour la sortir, vide ou change « Pâte de base ».':'';
 }
 async function planSaveLine(id){
   const v=x=>{const e=document.getElementById(x);return e?e.value:'';};
   const row={nom:v('ple_nom').trim(),section:v('ple_section')||'pains',unite:v('ple_unite').trim(),pate:v('ple_pate').trim()||null,kg_farine_unite:parseFloat(v('ple_far').replace(',','.'))||null};
   if(planColPiecesOK)row.pieces_par_bac=parseInt(v('ple_pieces'),10)||null;   // v20.268
   if(!row.nom){toast('Mets un nom');return;}
-  const q=await supa.from('fab_planning_lignes').update(row).eq('id',id);
-  if(q.error){toast(q.error.message);return;}
+  const lg=planLignes.find(l=>l.id===id),pos=v('ple_pos');
+  if(lg&&(pos||planSecOf(lg)!==row.section)){
+    // v20.418 — place choisie : le bandeau d'arrivée est renuméroté avec la ligne à sa nouvelle place
+    const liste=planLignesAffichees(row.section).map(x=>x.lg).filter(x=>x.id!==id);
+    let k=0;if(pos&&pos!=='first'){const t=liste.findIndex(x=>String(x.id)===pos);k=t<0?liste.length:t+1+planNbFilles(liste[t],row.section);}
+    const moi=Object.assign({},lg,row);liste.splice(Math.min(k,liste.length),0,moi);
+    if(!await planRenumeroter(liste,{id:id,row:row}))return;
+  }else{
+    const q=await supa.from('fab_planning_lignes').update(row).eq('id',id);
+    if(q.error){toast(q.error.message);return;}
+  }
   closeModal();await planLoad();planRender();toast('Ligne mise à jour ✓');
 }
+// v20.418 — appui long (0,55 s) sur le nom d'une ligne = sa fenêtre (place, bandeau, pâte, nom), sans « Modifier la liste »
+(function(){let t=null,x0=0,y0=0;
+  const stop=()=>{if(t){clearTimeout(t);t=null;}};
+  document.addEventListener('pointerdown',e=>{const td=e.target.closest&&e.target.closest('td.pname[data-plid]');if(!td||e.target.closest('button'))return;
+    x0=e.clientX;y0=e.clientY;stop();t=setTimeout(()=>{t=null;planEditLine(+td.dataset.plid);},550);});
+  document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)stop();});
+  ['pointerup','pointercancel','scroll'].forEach(ev=>document.addEventListener(ev,stop,true));
+  document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('td.pname[data-plid]'))e.preventDefault();});
+})();
 async function planMove(id,dir){
   const lg=planLignes.find(l=>l.id===id);if(!lg)return;
   const sibs=planVoisins(lg); // v20.226 — on se déplace dans son groupe, pas à travers les pâtes
   const k=sibs.indexOf(lg),j=k+dir;if(j<0||j>=sibs.length)return;
-  const a=sibs[k],b=sibs[j];
-  await supa.from('fab_planning_lignes').update({ordre:b.ordre||0}).eq('id',a.id);
-  await supa.from('fab_planning_lignes').update({ordre:a.ordre||0}).eq('id',b.id);
+  // v20.418 — on ne s'échange plus les places (deux lignes à la même place ne bougeaient pas) :
+  // tout le bandeau est renuméroté dans l'ordre affiché, la ligne prend la place de sa voisine
+  const sec=planSecOf(lg),b=sibs[j];
+  const liste=planLignesAffichees(sec).map(x=>x.lg).filter(x=>x.id!==lg.id);
+  let pos=liste.indexOf(b);if(dir>0)pos+=1+planNbFilles(b,sec);
+  liste.splice(Math.max(0,pos),0,lg);
+  await planRenumeroter(liste);
   await planLoad();planRender();
+}
+// v20.418 — nombre de déclinaisons rangées sous une ligne (une pâte descend avec ses filles)
+function planNbFilles(lg,sec){const g=planGroupes(sec);return (g.enfants[lg.id]||[]).length;}
+// v20.418 — places 10, 20, 30… dans l'ordre donné ; seules les lignes qui changent sont écrites
+async function planRenumeroter(liste,extra){
+  const maj=[];
+  liste.forEach((l,i)=>{const o=(i+1)*10;const ex=extra&&extra.id===l.id?extra.row:null;
+    if(ex||(l.ordre||0)!==o)maj.push({id:l.id,row:Object.assign({},ex||{},{ordre:o})});});
+  for(const m of maj){const q=await supa.from('fab_planning_lignes').update(m.row).eq('id',m.id);if(q.error){toast(q.error.message);return false;}}
+  return true;
 }
 
 /* ---------- SCAN PHOTO DE LA FEUILLE (IA → remplit le planning) ---------- */
