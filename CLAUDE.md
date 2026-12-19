@@ -371,6 +371,12 @@ note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T
   la feuille 🧺, ni pain ni Veigné) : basque, focaccia, pâte feuilletée, tarte rustique, plateaux, bouchées. Avant : seulement viennoiserie,
   brioches et pâtisserie St-Av. **Marchés de Noël 2026 déplacés au jeudi** (Amboise 24 et 31/12) : rien à régler, tout se lit par date ;
   le 19/12 une tablette avait saisi Amboise sur le ven. 25 → passé sur le 24. **v20.422 : mignardises (plateaux mini sucrés) = Veigné** (feuille 🍰, tiroir 🧺 de Veigné, pas chez les touriers). Test : spec 96.
+- **v20.423 (19/12) — la feuille 🧺 se modifie** (Phil : « je vois mes marchés mais je n'arrive pas à les modifier ») : un appui sur une ligne
+  (✏️) = fenêtre (`marcheFeuilleEditer`, `mfEdEnregistrer`) : Marché − N +, Cmd / Cmd 🔪 à la main **ou**, si le produit a des commandes du carnet,
+  une ligne par client (quantité, 🔪, BC / PTC ; à 0 = ligne retirée, Cmd recalculée), BC / PTC (pains), retour + destination, consigne.
+  **« + Ajouter un produit »** (produits cochés pour ce marché, recherche 2 lettres = tous) pour un produit qui n'a rien ce jour-là.
+  **« Reprendre la semaine d'avant » = le dernier marché tenu dans les 14 jours** (avant : 7 jours pile → un marché déplacé ne trouvait rien,
+  d'où Amboise saisi sur le ven. 25). **Beaujardin le mercredi 23/12/2026** (exceptionnel). Test : spec 97.
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge

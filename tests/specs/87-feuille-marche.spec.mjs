@@ -58,7 +58,7 @@ export const tests = [
       await page.evaluate(() => openMarcheFeuille('beaujardin', '2026-07-25'));
       await page.waitForSelector('#mf-ov .mf-t tr[data-k="vt_trad"]');
       const cells = await page.evaluate(() => [...document.querySelector('#mf-ov tr[data-k="vt_trad"]').cells].map((c) => c.innerText.replace(/\s+/g, ' ').trim()));
-      assertEq(cells[0], 'Tradition 7 cm', 'note en rouge sous le nom');
+      assertEq(cells[0], 'Tradition ✏️ 7 cm', 'note en rouge sous le nom');
       assertEq([cells[1], cells[3], cells[4], cells[5], cells[6]], ['2', '20 5 BC15 dorés', '22', '− 3', '19'], 'cmd / marché + cuisson / total / retour Amboise / à faire');
       assert(!(await page.$('#mf-ov tr[data-k="vp_croissant"]')), 'le croissant est chez les touriers');
       const tabs = await page.evaluate(() => [...document.querySelectorAll('#mf-ov .pn-days button')].map((b) => b.textContent));

@@ -2926,6 +2926,33 @@ body.mf-open{overflow:hidden}
 .mc-foot .btn-gold[disabled]{opacity:.45}
 .mc-pb{flex:1 1 100%;color:var(--red);font-size:13.5px;font-weight:600}
 .mf-t td:first-child{min-width:150px}
+.mf-edit-row{cursor:pointer}.mf-edit-row:hover td{background:#FFF8E6}.mf-pen{font-size:12px;opacity:.55}
+.mfe-add{display:block;margin:10px 0;padding:11px 16px;border:1.5px dashed var(--gold);border-radius:10px;background:#fff;color:var(--gold-dark);font:inherit;font-weight:700;cursor:pointer}
+.mfe-ov{position:fixed;inset:0;z-index:960;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}
+.mfe{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:520px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.mfe-title{font-family:'Playfair Display',Georgia,serif;font-size:20px;font-weight:700;color:var(--brown)}
+.mfe-sub{font-size:13px;color:var(--grey-light);margin-bottom:10px}
+.mfe-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #F0E8D8}
+.mfe-row>b{min-width:90px}.mfe-row small{color:var(--grey-light)}
+.mfe-step{display:inline-flex;align-items:center;margin-left:auto}
+.mfe-step button{width:42px;height:42px;border:1.5px solid #E0D8C8;background:#FBF7EF;font-size:20px;font-weight:700;cursor:pointer;color:var(--brown)}
+.mfe-step button:first-child{border-radius:10px 0 0 10px}.mfe-step button:last-child{border-radius:0 10px 10px 0}
+.mfe-step input{width:58px;height:42px;border:1.5px solid #E0D8C8;border-left:0;border-right:0;text-align:center;font:inherit;font-size:17px;font-weight:700}
+.mfe-cu{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 8px 12px}.mfe-cu .mfe-step{margin-left:0}
+.mfe-cu .mfe-step button{width:34px;height:34px;font-size:17px}.mfe-cu .mfe-step input{width:44px;height:34px;font-size:15px}
+.mfe-sec{margin-top:8px;padding:8px 0 4px;border-top:1px solid #F0E8D8;font-weight:700;color:var(--brown-mid)}
+.mfe-cl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 0}.mfe-cn{flex:1 1 140px;font-weight:600}
+.mfe-cl .mfe-step{margin-left:0}.mfe-cl .mfe-step button{width:36px;height:36px}.mfe-cl .mfe-step input{width:46px;height:36px}
+.mfe-off .mfe-cn{text-decoration:line-through;color:var(--grey-light)}.mfe-del{color:var(--red);font-weight:600}
+.mfe-tg{min-height:34px;padding:0 10px;border-radius:17px;border:1.5px solid #e2d6bb;background:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.mfe-tg.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.mfe-dest{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 8px 12px;font-size:13px}
+.mfe-note input{flex:1 1 200px;font:inherit;padding:9px;border:1.5px solid #E0D8C8;border-radius:8px}
+.mfe-hint{font-size:12.5px;color:var(--grey-light);padding:4px 0}
+.mfe-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.mfe-foot button{padding:12px 18px;font-size:15px}
+.mfe-search{width:100%;font:inherit;font-size:16px;padding:10px;border:1.5px solid #E0D8C8;border-radius:10px;margin-bottom:8px;box-sizing:border-box}
+.mfe-liste{display:flex;flex-wrap:wrap;gap:6px;max-height:50vh;overflow:auto}
+.mfe-pick{padding:10px 12px;border:1.5px solid #e2d6bb;border-radius:10px;background:#FBF7EF;font:inherit;font-size:14px;cursor:pointer}
 .mf-sub{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;background:#FBF7EF;border:1px dashed var(--gold-light);border-radius:10px;padding:7px 10px;margin:2px 8px 6px}
 .mf-cu,.mf-ret{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .mf-cu-l{font-size:12px;font-weight:700;color:var(--brown-mid)}
@@ -3165,7 +3192,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.422';
+const APP_VERSION  = 'v20.423';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -11532,9 +11559,15 @@ renderMarket();
 async function copyFromLastMarket() {
 // Meme marche, semaine d'avant - on ne reprend que le volume "Marché" (walk-in)
 // et les notes produit. Les commandes clients ne se reportent pas (specifiques chaque semaine).
-const d = new Date(currentMarketDate + 'T12:00');
-d.setDate(d.getDate() - 7);
-const prevISO = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+// v20.423 — le dernier marché tenu avant ce jour (14 jours), pas 7 jours pile : un marché déplacé (Amboise jeudi 24/12,
+// Beaujardin mercredi 23/12) retrouve celui de la semaine d'avant (avant : « Aucune base », saisi sur le mauvais jour).
+let prevISO = addDaysISO(currentMarketDate, -7);
+try {
+  const lr = await supa.from('market_entries').select('service_date').eq('tenant_id', TENANT_ID).eq('market_id', currentMarketId)
+    .lt('service_date', currentMarketDate).gte('service_date', addDaysISO(currentMarketDate, -14)).not('marche', 'is', null)
+    .order('service_date', { ascending: false }).limit(1);
+  if (lr.data && lr.data[0]) prevISO = lr.data[0].service_date;
+} catch (e) {}
 const prevData = await loadMarketEntriesForDate(currentMarketId, prevISO);
 const pids = Object.keys(prevData).filter(function(pid) {
 const v = prevData[pid];
@@ -11838,7 +11871,7 @@ async function marcheFeuilleCharger() {
 }
 function marcheFeuilleSet(mid, date) { marcheFeuille.mid = mid; marcheFeuille.date = date; marcheFeuilleCharger(); }
 function marcheFeuilleFam(f) { marcheFeuille.fam = f; try { localStorage.setItem('lbdd_mf_fam', f); } catch (e) {} renderMarcheFeuille(); }
-function marcheFeuilleFermer() { marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open'); }
+function marcheFeuilleFermer() { mfEd = null; const ed = document.getElementById('mfe-ov'); if (ed) ed.remove(); marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open'); }
 // Lignes de la famille affichée, dans l'ordre du Tableau marché
 function marcheFeuilleLignes() {
   const s = marcheFeuille, out = [], vus = {};
@@ -11871,6 +11904,143 @@ function marcheFeuilleSeq(L) {
   cats.forEach(function(c) { seq.push({ _sec: { label: CAT_LABELS[c] || c, color: null }, at: by[c][0].at }); by[c].forEach(function(r) { seq.push(r); }); });
   return seq;
 }
+// ===== v20.423 — Modifier depuis la feuille (Phil, 19/12 : « je vois mes marchés mais je n'arrive pas à les modifier ») =====
+// Un appui sur une ligne = fenêtre : Marché − N +, Cmd / Cmd 🔪 (à la main si pas de commande du carnet, sinon une ligne
+// par client à corriger), BC / PTC (pains), retour + destination, consigne. Écrit market_entries (+ marche_commandes).
+// « + Ajouter un produit » : un produit qui n'a encore rien ce jour-là (ex. les quantités du stand du 31/12).
+let mfEd = null;
+function mfEdNum(v) { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) || n < 0 ? 0 : n; }
+function marcheFeuilleEditer(pid) {
+  const s = marcheFeuille; if (!s || s.loading) return;
+  const e = (s.rows && s.rows[pid]) || {};
+  const cu = JSON.parse(JSON.stringify(e.cuisson || {}));
+  const lignes = ((s.clients && s.clients[pid]) || []).map(function(l) { return Object.assign({}, l, { _q0: +l.qty || 0, _t0: !!l.tranche, _c0: l.cuisson || null, qty: +l.qty || 0 }); });
+  mfEd = { pid: pid, marche: marcheNum(e.marche), commande: marcheNum(e.commande), commande_tranchee: marcheNum(e.commande_tranchee),
+    cu: { marche: cu.marche || { bc: 0, ptc: 0 }, commande: cu.commande || { bc: 0, ptc: 0 }, commande_tranchee: cu.commande_tranchee || { bc: 0, ptc: 0 } },
+    retour: marcheNum(e.retour), dest: e.retour_dest || null, note: e.product_notes || '', lignes: lignes, busy: false };
+  mfEdRender();
+}
+function mfEdProd() { return (products || []).find(function(x) { return x.id === mfEd.pid; }) || null; }
+function mfEdPain() { return marcheFamille(mfEdProd(), mfEd.pid) === 'pains'; }
+function mfEdStepHtml(val, onMinus, onPlus, oninput) {
+  return '<span class="mfe-step"><button type="button" onclick="' + onMinus + '">−</button><input type="text" inputmode="decimal" value="' + (val ? formatQty(val) : '0') + '" onfocus="this.select()" onchange="' + oninput + '"><button type="button" onclick="' + onPlus + '">+</button></span>';
+}
+function mfEdCuHtml(k, qty) {
+  if (!mfEdPain() || !marcheV397 || !qty) return '';
+  const c = mfEd.cu[k], reste = qty - (+c.bc || 0) - (+c.ptc || 0);
+  return '<div class="mfe-cu">' + ['bc', 'ptc'].map(function(t) {
+    return '<span class="mf-chip ' + t + '">' + t.toUpperCase() + '</span>' + mfEdStepHtml(+c[t] || 0, 'mfEdCu(\'' + k + '\',\'' + t + '\',-1)', 'mfEdCu(\'' + k + '\',\'' + t + '\',1)', 'mfEdCuSet(\'' + k + '\',\'' + t + '\',this.value)');
+  }).join(' ') + (reste > 0 ? ' <span class="mf-chip dore">' + formatQty(reste) + ' doré' + (reste > 1 ? 's' : '') + '</span>' : '') + '</div>';
+}
+function mfEdRender() {
+  let el = document.getElementById('mfe-ov');
+  if (!mfEd) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'mfe-ov'; el.className = 'mfe-ov'; document.body.appendChild(el); }
+  const s = marcheFeuille, p = mfEdProd(), avecCarnet = mfEd.lignes.length > 0, pain = mfEdPain();
+  let h = '<div class="mfe"><div class="mfe-title">✏️ ' + escapeHtml(p ? p.name : mfEd.pid) + '</div>'
+    + '<div class="mfe-sub">' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + '</div>';
+  h += '<div class="mfe-row"><b>🧺 Marché</b> <small>(le stand)</small>' + mfEdStepHtml(mfEd.marche, 'mfEdStep(\'marche\',-1)', 'mfEdStep(\'marche\',1)', 'mfEdSet(\'marche\',this.value)') + '</div>' + mfEdCuHtml('marche', mfEd.marche);
+  if (avecCarnet) {
+    h += '<div class="mfe-sec">👤 Commandes clients (carnet)</div>';
+    mfEd.lignes.forEach(function(l, i) {
+      h += '<div class="mfe-cl' + (l.qty ? '' : ' mfe-off') + '"><span class="mfe-cn">' + escapeHtml(l.client) + (l.note ? ' <small>(' + escapeHtml(l.note) + ')</small>' : '') + '</span>'
+        + mfEdStepHtml(l.qty, 'mfEdLigne(' + i + ',-1)', 'mfEdLigne(' + i + ',1)', 'mfEdLigneSet(' + i + ',this.value)')
+        + (pain ? '<button type="button" class="mfe-tg' + (l.tranche ? ' on' : '') + '" onclick="mfEdLigneTr(' + i + ')">🔪</button>'
+          + ['bc', 'ptc'].map(function(t) { return '<button type="button" class="mfe-tg' + (l.cuisson === t ? ' on' : '') + '" onclick="mfEdLigneCu(' + i + ',\'' + t + '\')">' + t.toUpperCase() + '</button>'; }).join('') : '')
+        + (l.qty ? '' : '<small class="mfe-del">sera retirée</small>') + '</div>';
+    });
+    const so = marcheCmdSomme(mfEd.pid, mfEd.lignes);
+    h += '<div class="mfe-hint">Cmd = ' + formatQty(so.commande) + (pain ? ' · Cmd 🔪 = ' + formatQty(so.commande_tranchee) : '') + ' (somme du carnet). À 0 = la ligne du client est retirée.</div>';
+  } else {
+    h += '<div class="mfe-row"><b>Cmd</b>' + mfEdStepHtml(mfEd.commande, 'mfEdStep(\'commande\',-1)', 'mfEdStep(\'commande\',1)', 'mfEdSet(\'commande\',this.value)') + '</div>' + mfEdCuHtml('commande', mfEd.commande);
+    if (pain) h += '<div class="mfe-row"><b>Cmd 🔪</b> <small>(tranchées)</small>' + mfEdStepHtml(mfEd.commande_tranchee, 'mfEdStep(\'commande_tranchee\',-1)', 'mfEdStep(\'commande_tranchee\',1)', 'mfEdSet(\'commande_tranchee\',this.value)') + '</div>' + mfEdCuHtml('commande_tranchee', mfEd.commande_tranchee);
+  }
+  if (marcheV397) {
+    h += '<div class="mfe-row"><b>↩️ Retour</b>' + mfEdStepHtml(mfEd.retour, 'mfEdStep(\'retour\',-1)', 'mfEdStep(\'retour\',1)', 'mfEdSet(\'retour\',this.value)') + '</div>';
+    if (mfEd.retour) h += '<div class="mfe-dest">part à : ' + MARCHE_DEST.filter(function(d) { return d[0] !== s.mid && (d[0] !== 'beaujardin' || s.mid === 'amboise'); }).map(function(d) {
+      return '<button type="button" class="mfe-tg' + (mfEd.dest === d[0] ? ' on' : '') + '" onclick="mfEdDest(\'' + d[0] + '\')">' + escapeHtml(d[1]) + '</button>'; }).join('') + '</div>';
+  }
+  h += '<div class="mfe-row mfe-note"><b>Consigne</b><input type="text" value="' + escapeHtml(mfEd.note) + '" placeholder="7 cm, bien emballé…" oninput="mfEd.note=this.value"></div>';
+  h += '<div class="mfe-foot"><button type="button" class="btn-grey" onclick="mfEd=null;mfEdRender()">Annuler</button>'
+    + '<button type="button" class="btn-gold" ' + (mfEd.busy ? 'disabled' : '') + ' onclick="mfEdEnregistrer()">' + (mfEd.busy ? '⏳ Enregistrement…' : '✓ Enregistrer') + '</button></div></div>';
+  el.innerHTML = h;
+}
+function mfEdPlafond() {   // BC + PTC ne dépassent jamais le chiffre de la case
+  ['marche', 'commande', 'commande_tranchee'].forEach(function(k) {
+    const q = mfEd[k], c = mfEd.cu[k];
+    c.bc = Math.min(+c.bc || 0, q); c.ptc = Math.min(+c.ptc || 0, Math.max(0, q - c.bc));
+  });
+}
+function mfEdStep(k, d) { mfEd[k] = Math.max(0, mfEd[k] + d); mfEdPlafond(); mfEdRender(); }
+function mfEdSet(k, v) { mfEd[k] = mfEdNum(v); mfEdPlafond(); mfEdRender(); }
+function mfEdCu(k, t, d) { const c = mfEd.cu[k], autre = t === 'bc' ? 'ptc' : 'bc'; c[t] = Math.max(0, Math.min((+c[t] || 0) + d, mfEd[k] - (+c[autre] || 0))); mfEdRender(); }
+function mfEdCuSet(k, t, v) { const c = mfEd.cu[k], autre = t === 'bc' ? 'ptc' : 'bc'; c[t] = Math.max(0, Math.min(mfEdNum(v), mfEd[k] - (+c[autre] || 0))); mfEdRender(); }
+function mfEdLigne(i, d) { const l = mfEd.lignes[i]; l.qty = Math.max(0, l.qty + d); mfEdRender(); }
+function mfEdLigneSet(i, v) { mfEd.lignes[i].qty = mfEdNum(v); mfEdRender(); }
+function mfEdLigneTr(i) { mfEd.lignes[i].tranche = !mfEd.lignes[i].tranche; mfEdRender(); }
+function mfEdLigneCu(i, t) { const l = mfEd.lignes[i]; l.cuisson = l.cuisson === t ? null : t; mfEdRender(); }
+function mfEdDest(d) { mfEd.dest = mfEd.dest === d ? null : d; mfEdRender(); }
+async function mfEdEnregistrer() {
+  const s = marcheFeuille; if (!mfEd || mfEd.busy || !s) return;
+  mfEd.busy = true; mfEdRender();
+  try {
+    const pid = mfEd.pid;
+    // 1. Lignes du carnet corrigées
+    if (mfEd.lignes.length) {
+      const aSuppr = mfEd.lignes.filter(function(l) { return !l.qty && l.id; }).map(function(l) { return l.id; });
+      const aMaj = mfEd.lignes.filter(function(l) { return l.qty && (l.qty !== l._q0 || !!l.tranche !== l._t0 || (l.cuisson || null) !== l._c0); });
+      for (const l of aMaj) {
+        const r = await supa.from('marche_commandes').update({ qty: l.qty, tranche: !!l.tranche, cuisson: l.cuisson || null, updated_at: new Date().toISOString() }).eq('id', l.id);
+        if (r.error) throw new Error(r.error.message);
+      }
+      if (aSuppr.length) { const r = await supa.from('marche_commandes').delete().in('id', aSuppr); if (r.error) throw new Error(r.error.message); }
+      const so = marcheCmdSomme(pid, mfEd.lignes.filter(function(l) { return l.qty; }));
+      mfEd.commande = so.commande; mfEd.commande_tranchee = so.commande_tranchee;
+      mfEd.cu.commande = so.cuCmd; mfEd.cu.commande_tranchee = so.cuTr;
+    }
+    // 2. La ligne du Tableau marché
+    const cu = {};
+    ['marche', 'commande', 'commande_tranchee'].forEach(function(k) { const c = mfEd.cu[k]; if (mfEd[k] && ((+c.bc || 0) || (+c.ptc || 0))) cu[k] = { bc: +c.bc || 0, ptc: +c.ptc || 0 }; });
+    const row = { tenant_id: TENANT_ID, market_id: s.mid, service_date: s.date, product_id: pid,
+      marche: mfEd.marche || null, commande: mfEd.commande || null, commande_tranchee: mfEd.commande_tranchee || null,
+      product_notes: (mfEd.note || '').trim() || null, updated_by: DEVICE_ID, updated_at: new Date().toISOString() };
+    if (marcheV397) Object.assign(row, { cuisson: Object.keys(cu).length ? cu : null, retour: mfEd.retour || null, retour_dest: mfEd.retour ? (mfEd.dest || null) : null });
+    const r = await supa.from('market_entries').upsert(row, { onConflict: 'tenant_id,market_id,service_date,product_id' });
+    if (r.error) throw new Error(r.error.message);
+    // Le Tableau marché ouvert sur ce jour-là : mêmes chiffres
+    if (typeof marketEntriesData !== 'undefined' && currentMarketId === s.mid && currentMarketDate === s.date) {
+      const m = marketEntriesData[pid] = marketEntriesData[pid] || { pertes: '' };
+      ['marche', 'commande', 'commande_tranchee', 'retour'].forEach(function(k) { m[k] = row[k] == null ? '' : String(row[k]).replace('.', ','); });
+      m.product_notes = row.product_notes || ''; if (marcheV397) { m.cuisson = row.cuisson; m.retour_dest = row.retour_dest; }
+    }
+    showToast('✓ ' + ((mfEdProd() || {}).name || pid) + ' enregistré', 'ok');
+    mfEd = null; mfEdRender();
+    await marcheFeuilleCharger();
+    if (currentBoutique === 'local' && (currentVue === 'prod_boul' || currentVue === 'prod_tour') && typeof changeProductionDate === 'function') changeProductionDate(0);
+  } catch (e) {
+    showToast('Pas enregistré : ' + e.message, 'error');
+    if (mfEd) { mfEd.busy = false; mfEdRender(); }
+  }
+}
+// + Ajouter un produit : liste des produits cochés pour ce marché (sinon tous), qui n'ont encore rien ce jour-là
+let mfAjoutQ = '';
+function marcheFeuilleAjouter() { mfAjoutQ = ''; mfAjoutRender(); }
+function mfAjoutRender() {
+  let el = document.getElementById('mfe-ov');
+  if (!el) { el = document.createElement('div'); el.id = 'mfe-ov'; el.className = 'mfe-ov'; document.body.appendChild(el); }
+  const s = marcheFeuille, q = mcNormTxt(mfAjoutQ);
+  const coches = (products || []).filter(function(p) { return p.actif !== false && Array.isArray(p.marches) && p.marches.indexOf(s.mid) !== -1; });
+  const base = (q.length >= 2 ? (products || []).filter(function(p) { return p.actif !== false; }) : (coches.length ? coches : (products || [])))
+    .filter(function(p) { return marcheFamille(p, p.id) === s.fam && (!q || mcNormTxt(p.name).indexOf(q) !== -1); })
+    .filter(function(p) { const e = s.rows[p.id]; return !e || !(marcheNum(e.marche) + marcheNum(e.commande) + marcheNum(e.commande_tranchee)); })
+    .sort(function(a, b) { return a.name.localeCompare(b.name, 'fr'); }).slice(0, 60);
+  el.innerHTML = '<div class="mfe"><div class="mfe-title">+ Ajouter un produit</div><div class="mfe-sub">' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + escapeHtml((MF_FAMS.find(function(x) { return x[0] === s.fam; }) || [0, ''])[1]) + '</div>'
+    + '<input type="search" class="mfe-search" placeholder="🔍 Chercher (2 lettres)" value="' + escapeHtml(mfAjoutQ) + '" oninput="mfAjoutQ=this.value;mfAjoutRender();const i=document.querySelector(\'.mfe-search\');i.focus();i.setSelectionRange(i.value.length,i.value.length)">'
+    + '<div class="mfe-liste">' + (base.length ? base.map(function(p) { return '<button type="button" class="mfe-pick" onclick="marcheFeuilleEditer(\'' + p.id + '\')">' + escapeHtml(p.name) + '</button>'; }).join('') : '<div class="mfe-hint">Aucun produit. Essaie un autre nom.</div>') + '</div>'
+    + '<div class="mfe-foot"><button type="button" class="btn-grey" onclick="mfEd=null;mfEdRender()">Fermer</button></div></div>';
+}
+function mcNormTxt(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+
 // Qui a commandé (carnet) : « Le Fortier 3 BC · Boun 4 BC 🔪 »
 function marcheFeuilleClients(pid) {
   const l = (marcheFeuille && marcheFeuille.clients && marcheFeuille.clients[pid]) || [];
@@ -11884,7 +12054,7 @@ function renderMarcheFeuille() {
   const mlab = function(mid) { return MARKET_LABELS_SHORT[mid] || BOUTIQUE_NAMES[mid] || mid; };
   let h = '<div class="mf"><div class="pn-head"><button type="button" class="pn-print" onclick="marcheFeuillePrint()">🖨 Imprimer A4</button>'
     + '<button type="button" class="mf-close" onclick="marcheFeuilleFermer()">✕ Fermer</button><h2>🧺 Feuille de marché</h2>'
-    + '<span class="pn-sub">Total = commandes + commandes 🔪 tranchées + marché. Les consignes restent sous le chiffre. Pour changer un chiffre : Tableau marché.</span></div>';
+    + '<span class="pn-sub">Total = commandes + commandes 🔪 tranchées + marché. Les consignes restent sous le chiffre. <b>Pour changer un chiffre : touche la ligne ✏️.</b></span></div>';
   if (s.dates) h += '<div class="pn-tabs pn-days">' + s.dates.map(function(x) { return '<button class="' + (x.mid === s.mid && x.date === s.date ? 'on' : '') + '" onclick="marcheFeuilleSet(\'' + x.mid + '\',\'' + x.date + '\')">' + nomJ(x.date) + ' · ' + escapeHtml(mlab(x.mid)) + '</button>'; }).join('') + '</div>';
   h += '<div class="pn-tabs pn-fam">' + MF_FAMS.map(function(x) { return '<button class="' + (x[0] === s.fam ? 'on' : '') + '" onclick="marcheFeuilleFam(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
   if (s.loading) { ov.innerHTML = h + '<div class="loading">Chargement...</div></div>'; return; }
@@ -11898,7 +12068,8 @@ function renderMarcheFeuille() {
   if (!avecTr) L.forEach(function(r) { r.q.commande += r.q.commande_tranchee; r.q.commande_tranchee = 0; });
   h += '<div class="pn-kpis">' + [[sum(function(r) { return r.q.commande; }), 'commandes']].concat(avecTr ? [[sum(function(r) { return r.q.commande_tranchee; }), 'commandes 🔪 tranchées']] : []).concat([[sum(function(r) { return r.q.marche; }), 'marché'], [sum(function(r) { return avecDed ? r.af : r.tot; }), avecDed ? 'à faire' : 'total à charger']])
     .map(function(x) { return '<div class="pn-kpi"><b>' + formatQty(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
-  if (!L.length) { ov.innerHTML = h + '<div class="pn-info">Rien de saisi pour cette famille ce jour-là (Tableau marché).</div></div>'; return; }
+  const ajout = '<button type="button" class="mfe-add" onclick="marcheFeuilleAjouter()">+ Ajouter un produit</button>';   // v20.423
+  if (!L.length) { ov.innerHTML = h + '<div class="pn-info">Rien de saisi pour cette famille ce jour-là.</div>' + ajout + '</div>'; return; }
   h += '<div class="pn-scroll"><table class="pn-t mf-t"><thead><tr><th>Produit</th><th class="pn-26">Cmd</th>' + (avecTr ? '<th class="pn-26">Cmd 🔪</th>' : '') + '<th class="pn-26">Marché</th><th class="pn-26">Total</th>'
     + (avecDed ? '<th class="pn-26">Retour Amboise</th><th class="pn-26">À faire</th>' : '') + '<th class="pn-26">Retour</th></tr></thead><tbody>';
   let g = null;
@@ -11910,12 +12081,12 @@ function renderMarcheFeuille() {
     const sousNom = (r.note ? '<span class="mf-red">' + escapeHtml(r.note) + '</span>' : '')
       + (r.dec && r.p && r.p.decoupe_config ? '<div>' + decoupeBadgeHtml(r.p.decoupe_config, r.dec, r.tot) + '</div>' : '')
       + (marcheFeuilleClients(r.pid) ? '<span class="mf-clients">👤 ' + escapeHtml(marcheFeuilleClients(r.pid)) + '</span>' : '');
-    h += '<tr data-k="' + r.pid + '"><td>' + escapeHtml(r.n) + sousNom + '</td>' + cell('commande') + (avecTr ? cell('commande_tranchee') : '') + cell('marche')
+    h += '<tr data-k="' + r.pid + '" class="mf-edit-row" onclick="marcheFeuilleEditer(\'' + r.pid + '\')"><td>' + escapeHtml(r.n) + ' <span class="mf-pen">✏️</span>' + sousNom + '</td>' + cell('commande') + (avecTr ? cell('commande_tranchee') : '') + cell('marche')
       + '<td class="pn-26 pn-mag">' + f(r.tot) + '</td>'
       + (avecDed ? '<td class="pn-26">' + (r.ded ? '<span class="pn-neg">− ' + formatQty(r.ded) + '</span>' : '<span class="pn-na">—</span>') + '</td><td class="pn-26 pn-mag">' + f(r.af) + '</td>' : '')
       + '<td class="pn-26">' + (r.ret ? '<b>' + formatQty(r.ret) + '</b><small>' + (r.dest ? '→ ' + escapeHtml((MARCHE_DEST.find(function(d) { return d[0] === r.dest; }) || [0, r.dest])[1]) : 'où ?') + '</small>' : '<span class="pn-na">—</span>') + '</td></tr>';
   });
-  h += '</tbody></table></div><div class="pn-leg"><span class="mf-chip bc">BC</span> bien cuit <span class="mf-chip ptc">PTC</span> pas trop cuit <span class="mf-chip dore">doré</span> le reste</div></div>';
+  h += '</tbody></table></div>' + ajout + '<div class="pn-leg"><span class="mf-chip bc">BC</span> bien cuit <span class="mf-chip ptc">PTC</span> pas trop cuit <span class="mf-chip dore">doré</span> le reste</div></div>';
   ov.innerHTML = h;
 }
 function marcheFeuillePrint() {
