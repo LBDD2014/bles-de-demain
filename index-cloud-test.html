@@ -3165,7 +3165,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.421';
+const APP_VERSION  = 'v20.422';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -11795,6 +11795,7 @@ function marcheFamille(p, pid) {
   if (!p) return /b[ûu]che/i.test(pid || '') ? 'p' : 'pains';
   if (p.category === 'pains') return 'pains';
   if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc|\bcake/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc, cakes : Veigné
+  if (/mignardise|plateau mini.? sucr/i.test(p.name || '')) return 'p';   // v20.422 — mignardises (plateaux mini sucrés) : Veigné (Phil, 19/12)
   return 't';   // tout le reste du marché (viennoiserie, tartes, flans, cookies, focaccia…) : Local
 }
 // v20.421 — Prod. Touriers : le produit a un chiffre au marché du jour affiché et c'est le Local qui le fait

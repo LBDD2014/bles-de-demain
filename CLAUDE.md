@@ -370,7 +370,7 @@ note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T
 - **v20.421 (19/12) — Prod. Touriers montre tout produit du marché du jour fait au Local** (`marcheTourierDuJour` : même règle que
   la feuille 🧺, ni pain ni Veigné) : basque, focaccia, pâte feuilletée, tarte rustique, plateaux, bouchées. Avant : seulement viennoiserie,
   brioches et pâtisserie St-Av. **Marchés de Noël 2026 déplacés au jeudi** (Amboise 24 et 31/12) : rien à régler, tout se lit par date ;
-  le 19/12 une tablette avait saisi Amboise sur le ven. 25 → passé sur le 24. Test : spec 96.
+  le 19/12 une tablette avait saisi Amboise sur le ven. 25 → passé sur le 24. **v20.422 : mignardises (plateaux mini sucrés) = Veigné** (feuille 🍰, tiroir 🧺 de Veigné, pas chez les touriers). Test : spec 96.
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge
