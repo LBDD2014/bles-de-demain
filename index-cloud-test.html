@@ -19,6 +19,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <style>
 :root {
+  /* v20.425 — code couleur commun à tous les écrans (Phil, 19/12) : 🧺 marchés orange, ⭐ commandes clients doré,
+     🔪 à trancher rouge, 💼 pros bleu, Veigné violet, Tours vert, St-Avertin turquoise, Le Local jaune, réassorts / pertes / zéros gris */
+  --c-veigne: #6B4FA0; --c-veigne-bg: #EFEAF8; --c-sa: #1E8A8A; --c-sa-bg: #E4F3F3; --c-local: #9A7400; --c-gris: #8A8F98;
   --gold: #CEAB52;
   --gold-light: #E8D5A3;
   --gold-dark: #8B6914;
@@ -641,9 +644,14 @@ background: #FAF8F4; font-family: inherit; -moz-appearance: textfield;
 .prod-input.matin-v-input.has-prod { background: #EEF7F2; border-color: var(--green); }
 .prod-input.matin-v-input:focus { background: white; border-color: var(--green); }
 /* v20.11 — Matin SA input éditable : bleu pour distinguer */
-.prod-input.matin-sa-input { background: white; border-color: #CFDDE8; color: var(--blue) !important; }
-.prod-input.matin-sa-input.has-prod { background: #EEF4FA; border-color: var(--blue); }
-.prod-input.matin-sa-input:focus { background: white; border-color: var(--blue); }
+.prod-input.matin-sa-input { background: white; border-color: #C6E2E2; color: var(--c-sa) !important; }
+.prod-input.matin-sa-input.has-prod { background: var(--c-sa-bg); border-color: var(--c-sa); }
+.prod-input.matin-sa-input:focus { background: white; border-color: var(--c-sa); }
+.prod-input.aprem-sa-input { color: var(--c-sa) !important; }
+.prod-input.aprem-sa-input.has-prod { background: var(--c-sa-bg); border-color: var(--c-sa); }
+.prod-input.matin-v-input.shop-ve { border-color: #DDD3EE; color: var(--c-veigne) !important; }
+.prod-input.matin-v-input.shop-ve.has-prod { background: var(--c-veigne-bg); border-color: var(--c-veigne); }
+.prod-input.matin-v-input.shop-ve:focus { border-color: var(--c-veigne); }
 .prod-input.just-updated { animation: flash 1s; }
 /* v20.197 — Net à produire PAR BOUTIQUE, sous sa case de prévis.
    Avant, les restes de Veigné et de St-Avertin étaient fusionnés dans une seule
@@ -728,10 +736,10 @@ background: #FAF8F4; font-family: inherit; -moz-appearance: textfield;
 .market-input::-webkit-outer-spin-button,
 .market-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .market-input:focus { outline: none; border-color: var(--gold); background: white; }
-.market-input.has-marche             { background: #EFF4FA; border-color: var(--blue); color: var(--blue); }
+.market-input.has-marche             { background: #FDF1E6; border-color: var(--orange); color: var(--orange); }   /* v20.425 — code couleur commun */
 .market-input.has-commande           { background: #FFF9ED; border-color: var(--gold); color: var(--gold-dark); }
-.market-input.has-commande_tranchee  { background: #FBF0D5; border-color: var(--gold-dark); color: var(--gold-dark); }
-.market-input.has-pertes             { background: #FEF2F2; border-color: var(--red); color: var(--red); }
+.market-input.has-commande_tranchee  { background: #FCEDED; border-color: var(--red); color: var(--red); }
+.market-input.has-pertes             { background: #F1F2F4; border-color: var(--c-gris); color: #5f636b; }
 .market-note-inline {
 width: 100%; padding: 6px 8px; border: 1.5px solid #F0EAE0; border-radius: 6px;
 font-size: 12px; color: var(--brown); background: #FAF8F4; font-family: inherit;
@@ -1445,17 +1453,17 @@ background: var(--green); color: white; border-color: var(--green);
 .rj-row { display:flex; gap:10px; align-items:center; background:#fff; border:1px solid #F0E8D6; border-radius:10px; padding:8px 10px; }
 .rj-row.done { opacity:.6; background:#F7F7F2; }
 .rj-shop { display:inline-block; font-size:11px; font-weight:700; color:#fff; border-radius:6px; padding:2px 7px; vertical-align:middle; background:var(--grey); }   /* v20.367 */
-.rj-shop-veigne { background:var(--gold-dark); } .rj-shop-tours { background:var(--blue); } .rj-shop-saint-avertin { background:var(--green); }
+.rj-shop-veigne { background:var(--c-veigne); } .rj-shop-tours { background:var(--green); } .rj-shop-saint-avertin { background:var(--c-sa); }
 .rj-ailleurs { color:var(--grey-light); font-weight:600; }
 /* v20.369 — récap « Les 3 » */
 .rj-hsep { font-weight:700; font-size:14px; color:var(--gold-dark); border-bottom:2px solid var(--gold-light); padding:8px 2px 3px; margin-top:4px; }
 .rj3 { border-left:6px solid var(--grey); align-items:center; }
-.rj3-veigne { border-left-color:var(--gold-dark); } .rj3-tours { border-left-color:var(--blue); } .rj3-saint-avertin { border-left-color:var(--green); }
+.rj3-veigne { border-left-color:var(--c-veigne); } .rj3-tours { border-left-color:var(--green); } .rj3-saint-avertin { border-left-color:var(--c-sa); }
 .rj3-num { min-width:62px; text-align:center; }
 .rj3-h { display:block; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
 .rj3-n { display:block; font-size:12px; color:var(--grey-light); margin-top:2px; }
 .rj3-prod { font-size:18px; font-weight:700; line-height:1.25; color:var(--brown); }
-.rj3-q { color:var(--red); }
+.rj3-q { color:var(--brown); }
 .rj3-tr { color:var(--red); font-size:13px; }
 .rj3-in { font-size:13px; font-weight:400; color:var(--brown-mid); }
 .rj3-note { display:inline-block; font-size:14px; background:#FFF6D9; border-radius:6px; padding:2px 6px; margin-top:3px; }
@@ -2821,6 +2829,10 @@ outline: none; border-color: var(--gold); background: white;
   text-align: center; transition: background 0.15s;
 }
 .cell-spe.has:hover { background: rgba(206,171,82,0.3); }
+.cell-mk.has, .cell-tr.has { cursor: pointer; font-weight: 700; border-radius: 6px; text-align: center; transition: background 0.15s; }
+.cell-mk.has { color: var(--orange); background: rgba(212,112,26,0.12); }
+.cell-tr.has { color: var(--red); background: rgba(184,50,50,0.10); }
+.cell-mk.has:active, .cell-tr.has:active { transform: scale(0.95); }
 .cell-spe.has:active { transform: scale(0.95); }
 .prod-specials-notes { background: #FEF8E6; color: var(--brown); border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
 .spe-detail-row { border-bottom: 1px solid #F5F0E5; }
@@ -3008,7 +3020,9 @@ body.mf-open{overflow:hidden}
 .pn-mag{font-weight:700;font-size:17px}
 .pn-na{color:#9a9ca5;font-size:12px}.pn-cmdseul{display:block;color:#8a6d1f;font-size:11px;font-weight:400}.pn-ok{color:#6b6d78;font-weight:600}.pn-plus{color:var(--orange);font-weight:700}.pn-moins,.pn-neg{color:var(--red);font-weight:700}
 .pn-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#eee3cc;min-width:80px}
-.pn-bar i{display:block}.pn-bar .c{background:#2C5F8A}.pn-bar .t{background:#B83232}.pn-bar .m{background:#CEAB52}
+.pn-bar i{display:block}.pn-bar .c{background:#8B6914}.pn-bar .t{background:#B83232}.pn-bar .m{background:#B9BCC3}
+th.cc-cmd,td.cc-cmd,span.cc-cmd{color:var(--gold-dark)}th.cc-tr,td.cc-tr,span.cc-tr{color:var(--red)}th.cc-mk,td.cc-mk{color:var(--orange)}td.cc-cmd,td.cc-tr,td.cc-mk,span.cc-cmd,span.cc-tr{font-weight:700}
+td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-cs,td.cc-mk .mf-cs{font-weight:400}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:#6b6d78;margin-top:8px}
 .pn-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 /* v20.372 — total au bout, 2025 masquable, vue globale */
@@ -3192,7 +3206,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.424';
+const APP_VERSION  = 'v20.425';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -9957,7 +9971,7 @@ const PS_ATELIERS = {
 };
 const PS_PAT_CATS = ['patisserie_petits', 'patisserie_gros', 'gateaux_secs', 'traiteur', 'sec_traiteur'];
 const PS_TRAIT_CATS = ['traiteur', 'sec_traiteur'];
-const PS_SRC_COL = { ma: 'var(--orange)', sa: 'var(--green)', ve: 'var(--gold-dark)', to: 'var(--blue)', vt: '#8a8f98', pr: '#6b4fa0', sp: 'var(--red)' };
+const PS_SRC_COL = { ma: 'var(--orange)', sa: 'var(--c-sa)', ve: 'var(--c-veigne)', to: 'var(--green)', vt: 'var(--c-gris)', pr: 'var(--blue)', sp: 'var(--gold-dark)' };   // v20.425 — code couleur commun
 let psState = null;   // { site, atelier, start, vue, data, loading, detail:{pid,date} }
 
 function psSources(site, atelier) {
@@ -11106,19 +11120,19 @@ let headerHtml = '<div class="prod-table-header" style="grid-template-columns:' 
 
 + '<span>Produit</span>';
   if (showMatinV) {
-    headerHtml += '<span class="col-c" style="color:var(--green)" title="' + (isToursProd ? 'Prévision Tours (saisie dans Ventes)' : 'Matin Veigné (saisi par la vendeuse dans Ventes)') + '">' + (isToursProd ? 'Prévis' : 'Matin V') + '</span>';
+    headerHtml += '<span class="col-c" style="color:' + (isToursProd ? 'var(--green)' : 'var(--c-veigne)') + '" title="' + (isToursProd ? 'Prévision Tours (saisie dans Ventes)' : 'Matin Veigné (saisi par la vendeuse dans Ventes)') + '">' + (isToursProd ? 'Prévis' : 'Matin V') + '</span>';
   }
   if (showMatinSA) {
     const matinSATitle = isLocalBoul ? 'Besoin pain saisi par la vendeuse St-Av'
                        : (isLocalTour ? 'Besoin de St-Avertin : son prévis (onglet Ventes) ou son réappro (Cmd Local) — on retient le plus grand des deux, jamais la somme'
                        : 'Matin St-Avertin (pour le traiteur produit par Veigné)');
-    headerHtml += '<span class="col-c" style="color:var(--blue)" title="' + escapeHtml(matinSATitle) + '">Matin SA</span>';
+    headerHtml += '<span class="col-c" style="color:var(--c-sa)" title="' + escapeHtml(matinSATitle) + '">Matin SA</span>';
   }
   if (showApremSA) {
-    headerHtml += '<span class="col-c" style="color:var(--orange)" title="Aprem St-Avertin">Aprem SA</span>';
+    headerHtml += '<span class="col-c" style="color:var(--c-sa)" title="Aprem St-Avertin">Aprem SA</span>';
   }
   if (showResteJ1) {
-    headerHtml += '<span class="col-c" style="color:var(--gold-dark)" title="Ce qui restait en vitrine à St-Avertin hier soir (J-1 + J-2) — déduit du Total">Reste SA hier</span>';
+    headerHtml += '<span class="col-c" style="color:var(--c-gris)" title="Ce qui restait en vitrine à St-Avertin hier soir (J-1 + J-2) — déduit du Total">Reste SA hier</span>';
   }
   if (showVTS) {
     if (isLocalBoul || isLocalTour) {
@@ -11211,7 +11225,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
   if (showMatinV) {
     // v20.10 — Matin V éditable : le boulanger ajuste si la vendeuse a mal estimé
     const matinDisp = r.matinV > 0 ? formatQty(r.matinV) : '';
-    const inpV = '<input type="text" inputmode="decimal" class="prod-input matin-v-input' + (r.matinV > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(matinDisp) + '" placeholder="-" oninput="handleMatinVInput(this)" onfocus="this.select()" style="color:' + (r.matinV > 0 ? 'var(--green)' : 'inherit') + ';font-weight:700">';
+    const inpV = '<input type="text" inputmode="decimal" class="prod-input matin-v-input' + (isToursProd ? '' : ' shop-ve') + (r.matinV > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(matinDisp) + '" placeholder="-" oninput="handleMatinVInput(this)" onfocus="this.select()" style="color:' + (r.matinV > 0 ? (isToursProd ? 'var(--green)' : 'var(--c-veigne)') : 'inherit') + ';font-weight:700">';
     // v20.197 — net de CETTE boutique sous sa case (avant, les restes Veigné et
     // St-Av étaient additionnés dans une colonne unique : on ne savait plus pour
     // qui on produisait quoi).
@@ -11226,7 +11240,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
     const matinSAEditable = !isVeignePat || veigneFaitPrevisStAv(r.p, currentReapproDate);   // v20.392
     if (matinSAEditable) {
       const matinSADisp = r.matinSA > 0 ? formatQty(r.matinSA) : '';
-      const inpSA = '<input type="text" inputmode="decimal" class="prod-input matin-sa-input' + (r.matinSA > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(matinSADisp) + '" placeholder="-" oninput="handleMatinSAInput(this)" onfocus="this.select()" style="color:' + (r.matinSA > 0 ? 'var(--blue)' : 'inherit') + ';font-weight:700">';
+      const inpSA = '<input type="text" inputmode="decimal" class="prod-input matin-sa-input' + (r.matinSA > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(matinSADisp) + '" placeholder="-" oninput="handleMatinSAInput(this)" onfocus="this.select()" style="color:' + (r.matinSA > 0 ? 'var(--c-sa)' : 'inherit') + ';font-weight:700">';
       rowHtml += '<div class="prod-shop-cell">' + inpSA
         + shopNetHtml(r.matinSA, r.matinSANet + (r.saCmdPat || 0), showResteNet, 'net-sa', 'St-Avertin')
         + (r.saCmdPat > 0 ? '<div class="prod-shop-net sa-cmdpat" title="' + escapeHtml('St-Avertin a aussi commandé ' + formatQty(r.saCmdPat) + ' dans Cmd Veigné Pât. (préparés depuis Stock Pât.) : retirés de son prévis, on ne fait jamais les deux → ' + formatQty(r.matinSANet) + ' à produire ici.') + '">📦 −' + formatQty(r.saCmdPat) + ' <span class="net-val">' + formatQty(r.matinSANet) + '</span></div>' : '')
@@ -11243,7 +11257,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
   }
   if (showApremSA) {
     const apremDisp = r.aprem > 0 ? formatQty(r.aprem) : '';
-    rowHtml += '<input type="text" inputmode="decimal" class="prod-input aprem-sa-input' + (r.aprem > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(apremDisp) + '" placeholder="-" oninput="handleApremSAFromLocal(this)" onfocus="this.select()" style="color:' + (r.aprem > 0 ? 'var(--orange)' : 'inherit') + ';font-weight:700">';
+    rowHtml += '<input type="text" inputmode="decimal" class="prod-input aprem-sa-input' + (r.aprem > 0 ? ' has-prod' : '') + '" data-pid="' + r.p.id + '" value="' + escapeHtml(apremDisp) + '" placeholder="-" oninput="handleApremSAFromLocal(this)" onfocus="this.select()" style="color:' + (r.aprem > 0 ? 'var(--c-sa)' : 'inherit') + ';font-weight:700">';
   }
   if (showResteJ1) {
     // v20.181 — lecture seule : cette valeur appartient à la journée d'hier de St-Avertin,
@@ -11254,7 +11268,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
     const resteTitre = (r.resteBrut > r.reste)
       ? 'Il restait ' + formatQty(r.resteBrut) + ' à St-Avertin hier soir, mais elle ne commande que ' + formatQty(r.reste) + ' aujourd\'hui — on ne déduit pas plus que le besoin'
       : 'Reste en vitrine à St-Avertin hier soir (J-1 + J-2) — déduit du total';
-    rowHtml += '<div class="cell ' + (r.reste > 0 ? '' : 'zero') + '" title="' + escapeHtml(resteTitre) + '" style="color:' + (r.reste > 0 ? 'var(--gold-dark)' : 'inherit') + ';font-weight:' + (r.reste > 0 ? '700' : '400') + '">' + (r.reste > 0 ? '−' + formatQty(r.reste) : '0') + '</div>';
+    rowHtml += '<div class="cell ' + (r.reste > 0 ? '' : 'zero') + '" title="' + escapeHtml(resteTitre) + '" ' + (r.reste > 0 ? 'style="color:var(--c-gris);font-weight:700"' : '') + '>' + (r.reste > 0 ? '−' + formatQty(r.reste) : '0') + '</div>';
   }
   if (showVTS) {
     if (isLocalBoul || isLocalTour) {
@@ -11290,8 +11304,10 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
   const vt = r.markets[mid] || 0;
   const avecTr = marketTrMids.indexOf(mid) !== -1, tr = avecTr ? marketTrQty(mid, r.p.id, vt) : 0;
   const v = vt - tr;   // v20.417 — la part à trancher a sa colonne
-  rowHtml += '<div class="cell ' + (v > 0 ? '' : 'zero') + '" style="color:' + (v > 0 ? 'var(--orange)' : 'inherit') + ';font-weight:' + (v > 0 ? '700' : '400') + '">' + formatQty(v) + '</div>';
-  if (avecTr) rowHtml += '<div class="cell ' + (tr > 0 ? '' : 'zero') + '" style="color:' + (tr > 0 ? 'var(--red)' : 'inherit') + ';font-weight:' + (tr > 0 ? '700' : '400') + '">' + (tr > 0 ? '🔪 ' : '') + formatQty(tr) + '</div>';
+  // v20.425 — pastilles comme ⭐ Spé / 💼 Pros ; un appui = la ligne dans la feuille 🧺 (détail par client)
+  const mkClic = ' onclick="marcheProdLigne(\'' + mid + '\',\'' + r.p.id + '\')" title="Toucher pour voir et modifier la ligne du marché"';
+  rowHtml += v > 0 ? '<div class="cell cell-mk has"' + mkClic + '>🧺 ' + formatQty(v) + '</div>' : '<div class="cell zero">0</div>';
+  if (avecTr) rowHtml += tr > 0 ? '<div class="cell cell-tr has"' + mkClic + '>🔪 ' + formatQty(tr) + '</div>' : '<div class="cell zero">0</div>';
   });
   // v20.192 — le Total est « ajusté » dès qu'un reste d'hier a été retiré (St-Av au Local, ou Veigné/Tours)
   const totalAjuste = (r.reste > 0 || (r.resteNet || 0) > 0);
@@ -11839,6 +11855,16 @@ function marcheTourierDuJour(p) {
     return !!(m && m._date === currentReapproDate && m._products && m._products[p.id] > 0);
   });
 }
+// v20.425 — production → la ligne du produit dans la feuille 🧺 du marché affiché
+async function marcheProdLigne(mid, pid) {
+  const m = marketUpcomingData && marketUpcomingData[mid];
+  const d = (m && m._date) || currentReapproDate;
+  await openMarcheFeuille(mid, d);
+  const p = (products || []).find(function(x) { return x.id === pid; });
+  const fam = p ? marcheFamille(p, pid) : null;
+  if (fam && marcheFeuille && marcheFeuille.fam !== fam && MF_FAMS.some(function(x) { return x[0] === fam; })) { marcheFeuille.fam = fam; renderMarcheFeuille(); }
+  marcheFeuilleEditer(pid);
+}
 async function openMarcheFeuille(mid, date) {
   let f = null; try { f = localStorage.getItem('lbdd_mf_fam'); } catch (e) {}
   marcheFeuille = { mid: mid, date: date, fam: MF_FAMS.some(function(x) { return x[0] === f; }) ? f : 'pains', loading: true };
@@ -12042,6 +12068,7 @@ function mfAjoutRender() {
 function mcNormTxt(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 
 // Qui a commandé (carnet) : « Le Fortier 3 BC · Boun 4 BC 🔪 »
+const MF_CC = { commande: 'cc-cmd', commande_tranchee: 'cc-tr', marche: 'cc-mk' };   // v20.425 — code couleur commun
 function marcheFeuilleClients(pid) {
   const l = (marcheFeuille && marcheFeuille.clients && marcheFeuille.clients[pid]) || [];
   return l.map(function(x) { return x.client + ' ' + formatQty(+x.qty || 0) + (x.tranche ? ' 🔪' : '') + (x.cuisson ? ' ' + x.cuisson.toUpperCase() : '') + (x.note ? ' (' + x.note + ')' : ''); }).join(' · ');
@@ -12070,14 +12097,14 @@ function renderMarcheFeuille() {
     .map(function(x) { return '<div class="pn-kpi"><b>' + formatQty(x[0]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>';
   const ajout = '<button type="button" class="mfe-add" onclick="marcheFeuilleAjouter()">+ Ajouter un produit</button>';   // v20.423
   if (!L.length) { ov.innerHTML = h + '<div class="pn-info">Rien de saisi pour cette famille ce jour-là.</div>' + ajout + '</div>'; return; }
-  h += '<div class="pn-scroll"><table class="pn-t mf-t"><thead><tr><th>Produit</th><th class="pn-26">Cmd</th>' + (avecTr ? '<th class="pn-26">Cmd 🔪</th>' : '') + '<th class="pn-26">Marché</th><th class="pn-26">Total</th>'
+  h += '<div class="pn-scroll"><table class="pn-t mf-t"><thead><tr><th>Produit</th><th class="pn-26 cc-cmd">Cmd</th>' + (avecTr ? '<th class="pn-26 cc-tr">Cmd 🔪</th>' : '') + '<th class="pn-26 cc-mk">Marché</th><th class="pn-26">Total</th>'
     + (avecDed ? '<th class="pn-26">Retour Amboise</th><th class="pn-26">À faire</th>' : '') + '<th class="pn-26">Retour</th></tr></thead><tbody>';
   let g = null;
   const nc = (avecDed ? 8 : 6) - (avecTr ? 0 : 1);
   marcheFeuilleSeq(L).forEach(function(r) {
     if (r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + nc + '">' + (g === 'v' ? '🟣 Fait à Veigné' : '🟡 Fait au Local') + '</td></tr>'; }
     if (r._sec) { h += '<tr class="mf-sec"><td colspan="' + nc + '"' + (r._sec.color ? ' style="background:' + r._sec.color + ';color:#fff"' : '') + '>' + escapeHtml(r._sec.label) + '</td></tr>'; return; }
-    const cell = function(k) { return '<td class="pn-26">' + f(r.q[k]) + (r.q[k] ? '<span class="mf-cs">' + marcheCuissonChips(r.cu[k], r.q[k]) + '</span>' : '') + '</td>'; };
+    const cell = function(k) { return '<td class="pn-26 ' + MF_CC[k] + '">' + f(r.q[k]) + (r.q[k] ? '<span class="mf-cs">' + marcheCuissonChips(r.cu[k], r.q[k]) + '</span>' : '') + '</td>'; };
     const sousNom = (r.note ? '<span class="mf-red">' + escapeHtml(r.note) + '</span>' : '')
       + (r.dec && r.p && r.p.decoupe_config ? '<div>' + decoupeBadgeHtml(r.p.decoupe_config, r.dec, r.tot) + '</div>' : '')
       + (marcheFeuilleClients(r.pid) ? '<span class="mf-clients">👤 ' + escapeHtml(marcheFeuilleClients(r.pid)) + '</span>' : '');
@@ -12098,16 +12125,16 @@ function marcheFeuillePrint() {
   if (!avecTr) L.forEach(function(r) { r.q.commande += r.q.commande_tranchee; r.q.commande_tranchee = 0; });
   const fam = (MF_FAMS.find(function(x) { return x[0] === s.fam; }) || [0, ''])[1];
   const cellTxt = function(r, k) { return r.q[k] ? '<b>' + formatQty(r.q[k]) + '</b>' + (marcheCuissonTxt(r.cu[k], r.q[k]) ? '<small class="r">' + escapeHtml(marcheCuissonTxt(r.cu[k], r.q[k])) + '</small>' : '') : '<span class="na">0</span>'; };
-  let h = '<style>' + PN_PRINT_CSS + '.pn-sheet small.r{color:#B83232;font-weight:700}.pn-sheet .na{color:#9a9ca5}.pn-sheet .ck{width:22px}</style><div class="pn-sheet"><h1>🧺 Marché ' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + escapeHtml(fam) + '</h1>'
+  let h = '<style>' + PN_PRINT_CSS + '.pn-sheet small.r{color:#B83232;font-weight:700}.pn-sheet .cc-cmd b,.pn-sheet th.cc-cmd{color:#8B6914}.pn-sheet .cc-tr b,.pn-sheet th.cc-tr{color:#B83232}.pn-sheet .cc-mk b,.pn-sheet th.cc-mk{color:#D4701A}.pn-sheet .na{color:#9a9ca5}.pn-sheet .ck{width:22px}</style><div class="pn-sheet"><h1>🧺 Marché ' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + ' · ' + escapeHtml(fam) + '</h1>'
     + '<div class="pn-s-sub">imprimé le ' + escapeHtml(new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) + (s.note ? ' · 📝 ' + escapeHtml(s.note) : '') + '</div>'
-    + '<table><thead><tr><th class="ck">✓</th><th>Produit</th><th>Cmd</th>' + (avecTr ? '<th>Cmd 🔪</th>' : '') + '<th>Marché</th><th>Total</th>' + (avecDed ? '<th>Retour Amb.</th><th>À faire</th>' : '') + '<th>Retour</th></tr></thead><tbody>';
+    + '<table><thead><tr><th class="ck">✓</th><th>Produit</th><th class="cc-cmd">Cmd</th>' + (avecTr ? '<th class="cc-tr">Cmd 🔪</th>' : '') + '<th class="cc-mk">Marché</th><th>Total</th>' + (avecDed ? '<th>Retour Amb.</th><th>À faire</th>' : '') + '<th>Retour</th></tr></thead><tbody>';
   let g = null;
   const ncp = (avecDed ? 9 : 7) - (avecTr ? 0 : 1);
   marcheFeuilleSeq(L).forEach(function(r) {
     if (r.at !== g) { g = r.at; h += '<tr class="pn-grp pn-' + g + '"><td colspan="' + ncp + '">' + (g === 'v' ? '🟣 Fait à Veigné' : '🟡 Fait au Local') + '</td></tr>'; }
     if (r._sec) { h += '<tr class="mf-sec"><td colspan="' + ncp + '"' + (r._sec.color ? ' style="background:' + r._sec.color + ';color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact"' : '') + '>' + escapeHtml(r._sec.label) + '</td></tr>'; return; }
     const cl = marcheFeuilleClients(r.pid);
-    h += '<tr><td class="ck"></td><td>' + escapeHtml(r.n) + (r.note ? '<small class="r">' + escapeHtml(r.note) + '</small>' : '') + (cl ? '<small>👤 ' + escapeHtml(cl) + '</small>' : '') + '</td><td>' + cellTxt(r, 'commande') + '</td>' + (avecTr ? '<td>' + cellTxt(r, 'commande_tranchee') + '</td>' : '') + '<td>' + cellTxt(r, 'marche') + '</td>'
+    h += '<tr><td class="ck"></td><td>' + escapeHtml(r.n) + (r.note ? '<small class="r">' + escapeHtml(r.note) + '</small>' : '') + (cl ? '<small>👤 ' + escapeHtml(cl) + '</small>' : '') + '</td><td class="cc-cmd">' + cellTxt(r, 'commande') + '</td>' + (avecTr ? '<td class="cc-tr">' + cellTxt(r, 'commande_tranchee') + '</td>' : '') + '<td class="cc-mk">' + cellTxt(r, 'marche') + '</td>'
       + '<td class="pn-mag">' + formatQty(r.tot) + '</td>' + (avecDed ? '<td>' + (r.ded ? '− ' + formatQty(r.ded) : '') + '</td><td class="pn-mag">' + formatQty(r.af) + '</td>' : '')
       + '<td>' + (r.ret ? formatQty(r.ret) + (r.dest ? ' → ' + escapeHtml((MARCHE_DEST.find(function(d) { return d[0] === r.dest; }) || [0, r.dest])[1]) : '') : '') + '</td></tr>';
   });
@@ -12373,10 +12400,10 @@ html += '<div class="market-table">'
 
 + '<div class="market-table-header">'
 + '<span>Produit</span>'
-+ '<span class="col-c" style="color:var(--blue)">Marché</span>'
++ '<span class="col-c" style="color:var(--orange)">Marché</span>'
 + '<span class="col-c" style="color:var(--gold-dark)">Cmd</span>'
-+ '<span class="col-c" style="color:var(--gold-dark)">Cmd tr.</span>'
-+ '<span class="col-c" style="color:var(--red)">Pertes</span>'
++ '<span class="col-c" style="color:var(--red)">Cmd 🔪</span>'
++ '<span class="col-c" style="color:var(--c-gris)">Pertes</span>'
 + '<span>Notes</span>'
 + '</div>';
 
@@ -22376,7 +22403,7 @@ function renderProdNoel() {
       h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>' + r.cells.map(function(c, i) {
         if (!c) return '<td class="pn-26"><span class="pn-na">—</span></td>';
         tc[i] += c.tot;
-        const det = (c.c[0] || c.c[1]) ? '<small>dont ' + [c.c[0] ? f(c.c[0]) + ' cmd' : '', c.c[1] ? f(c.c[1]) + ' 🔪' : ''].filter(Boolean).join(' + ') + '</small>' : '';
+        const det = (c.c[0] || c.c[1]) ? '<small>dont ' + [c.c[0] ? '<span class="cc-cmd">' + f(c.c[0]) + ' cmd</span>' : '', c.c[1] ? '<span class="cc-tr">' + f(c.c[1]) + ' 🔪</span>' : ''].filter(Boolean).join(' + ') + '</small>' : '';
         return '<td class="pn-c' + c.at + '"><b>' + f(c.tot) + '</b>' + det + '</td>';
       }).join('') + '<td class="pn-26 pn-mag">' + f(r.tot) + '</td></tr>';
     });
@@ -22393,7 +22420,7 @@ function renderProdNoel() {
   const a25 = fam !== 'p' && (s.vue === 'veigne' || s.vue === 'a-v' || s.vue === 'a-l' || s.vue === 'tours'), avec25 = a25 && noelVoir25();
   if (a25) h += '<label class="pn-y"><input type="checkbox" data-y="1"' + (avec25 ? ' checked' : '') + ' onchange="prodNoelVoir25(this.checked)">Voir 2025</label>';
   h += '<div class="pn-scroll"><table class="pn-t"><thead><tr><th></th>' + (avec25 ? '<th colspan="3" class="pn-25">' + jour + '/12/2025</th>' : '') + '<th colspan="5" class="pn-26">' + jour + '/12/' + noelAnnee() + '</th></tr>';
-  h += '<tr><th>' + (fam === 'pains' ? 'Pain' : 'Produit') + '</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26">Cmd</th><th class="pn-26">Cmd 🔪</th><th class="pn-26">' + libMag + '</th><th class="pn-26">Total<small>(objectif)</small></th><th class="pn-26"></th></tr></thead><tbody>';
+  h += '<tr><th>' + (fam === 'pains' ? 'Pain' : 'Produit') + '</th>' + (avec25 ? '<th class="pn-25">Prévu</th><th class="pn-25">Fait</th><th class="pn-25">Écart</th>' : '') + '<th class="pn-26 cc-cmd">Cmd</th><th class="pn-26 cc-tr">Cmd 🔪</th><th class="pn-26' + (s.vue === 'amboise' ? ' cc-mk' : '') + '">' + libMag + '</th><th class="pn-26">Total<small>(objectif)</small></th><th class="pn-26"></th></tr></thead><tbody>';
   let g = null;
   L.forEach(function(r) {
     if (r.at + '|' + (r.g || '') !== g) { g = r.at + '|' + (r.g || ''); h += '<tr class="pn-grp pn-' + r.at + '"><td colspan="' + (avec25 ? 9 : 6) + '">' + (r.at === 'v' ? '🟣 Fait à Veigné' : r.at === 't' ? '🟢 Fait à Tours' : '🟡 Fait au Local' + (s.vue === 'tours' ? ' (Tours le commande par réassort)' : '')) + (r.g ? ' · ' + escapeHtml(r.g) : '') + '</td></tr>'; }
@@ -22404,13 +22431,13 @@ function renderProdNoel() {
     h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + (r.cmdSeul ? '<small class="pn-cmdseul">commandes seulement, pas de magasin</small>' : '')
       + (r.paq ? '<small class="pn-cmdseul">dont ' + f(r.paq) + ' paquet' + (r.paq > 1 ? 's' : '') + ' de 250 g ' + fruiteEquivTxt(r.paq) + ' (9 paquets = 1 fruité)</small>' : '') + '</td>';
     if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) + (r.p25txt ? '<small>' + escapeHtml(r.p25txt) + '</small>' : '') : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
-    h += '<td class="pn-26">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
-    h += '<td class="pn-26">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
+    h += '<td class="pn-26 cc-cmd">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26 cc-tr">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
+    h += '<td class="pn-26' + (s.vue === 'amboise' ? ' cc-mk' : '') + '">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
     h += '<td class="pn-26 pn-mag">' + (editable && !r.cmdSeul ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
     h += '<td class="pn-26"><div class="pn-bar"><i class="c" style="width:' + (r.c[0] / tot * 100) + '%"></i><i class="t" style="width:' + (r.c[1] / tot * 100) + '%"></i><i class="m" style="width:' + (Math.max(0, mag || 0) / tot * 100) + '%"></i></div></td></tr>';
   });
   h += '</tbody></table></div>';
-  h += '<div class="pn-leg"><span><i style="background:#2C5F8A"></i>Commandes</span><span><i style="background:#B83232"></i>Commandes tranchées</span><span><i style="background:#CEAB52"></i>Magasin</span><span>Magasin en rouge = les commandes dépassent l\'objectif</span></div>';
+  h += '<div class="pn-leg"><span><i style="background:#8B6914"></i>Commandes</span><span><i style="background:#B83232"></i>Commandes 🔪 tranchées</span><span><i style="background:#B9BCC3"></i>Magasin</span><span>Magasin en rouge = les commandes dépassent l\'objectif</span></div>';
   h += '</div>';
   mc.innerHTML = h;
 }
@@ -22427,6 +22454,7 @@ const PN_PRINT_CSS = '.pn-sheet{font-family:Georgia,serif;color:#2E3044;-webkit-
   + '.pn-sheet small{display:block;font-size:9px;color:#6b6d78}.pn-sheet .pn-25{background:#f6f2e9}.pn-sheet .pn-26{background:#fffaeb}'
   + '.pn-sheet .pn-grp td{font-weight:700;text-align:left}.pn-sheet .pn-grp.pn-v td{background:#e6dcf5}.pn-sheet .pn-grp.pn-l td{background:#fbe7ad}.pn-sheet .pn-grp.pn-t td{background:#DCEBDD}'
   + '.pn-sheet .pn-mag{font-weight:700;font-size:14px}.pn-sheet .pn-na{color:#9a9ca5}.pn-sheet .pn-plus{color:#D4701A;font-weight:700}.pn-sheet .pn-moins,.pn-sheet .pn-neg{color:#B83232;font-weight:700}'
+  + '.pn-sheet .cc-cmd{color:#8B6914;font-weight:700}.pn-sheet .cc-tr{color:#B83232;font-weight:700}.pn-sheet .cc-mk{color:#D4701A;font-weight:700}'
   + '.pn-sheet .pn-cv{background:#E4DBF5}.pn-sheet .pn-cl{background:#F8EDC4}.pn-sheet .pn-ct{background:#DCEBDD}.pn-sheet .pn-totrow td{font-weight:700;border-top:2px solid #8b8070}'
   + '.pn-sheet .pn-s-leg{font-size:11px;color:#474950;margin-top:6px}.pn-sheet .pn-s-leg i{display:inline-block;width:10px;height:10px;border:1px solid #bbb;margin:0 3px 0 10px;vertical-align:-1px}';
 function prodNoelSheetHtml() {

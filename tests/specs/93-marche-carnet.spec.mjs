@@ -121,7 +121,7 @@ export const tests = [
         const iA = heads.findIndex((h) => /^Amb/.test(h) && !/🔪/.test(h)), iT = heads.findIndex((h) => /Amb\. 🔪/.test(h));
         return { heads: heads.join('|'), a: row && row.children[iA].textContent, t: row && row.children[iT].textContent }; });
       assert(/Amb\. 🔪/.test(cols.heads), 'colonne tranchée : ' + cols.heads);
-      assertEq([cols.a, cols.t], ['63', '🔪 2'], 'Amboise 60 + 3, à trancher 2');
+      assertEq([cols.a, cols.t], ['🧺 63', '🔪 2'], 'Amboise 60 + 3, à trancher 2');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }

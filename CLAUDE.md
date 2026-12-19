@@ -918,6 +918,16 @@ son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, cal
 en compte (N) »** (`mecToutMettreEnCompte`, confirmation, une seule écriture `in('id', …)`, signée `backoffice`) ; « ✕ Tous les pros » revient.
 Le filtre site × état s'applique aussi au pro choisi.
 
+## 🎨 Code couleur commun (v20.425, 19/12/2026)
+
+Phil : « je n'ai pas le même code couleur partout, je souhaite les mêmes » (production, feuille 🧺, Récap du jour, Prod Noël). **Une couleur = un sens,
+sur tous les écrans** (variables `--c-*` dans `:root`) : 🧺 **marchés orange** · ⭐ **commandes clients doré** (Spé, Cmd du marché, commandes de Noël) ·
+🔪 **à trancher rouge, rien d'autre** · 💼 **pros bleu** · **Veigné violet** (`--c-veigne`) · **Tours vert** · **St-Avertin turquoise** (`--c-sa`, Matin SA et
+Aprem SA) · **Le Local jaune** · **gris** (`--c-gris`) = réassorts, pertes, restes, zéros. Appliqué : Prod. (titres, cases ; Amb. et 🔪 = pastilles comme ⭐ / 💼,
+un appui = la ligne dans la feuille 🧺, `marcheProdLigne`), 🗓️ Semaine (`PS_SRC_COL`), Tableau marché, feuille 🧺 écran + A4 (`MF_CC`, classes `cc-cmd` /
+`cc-tr` / `cc-mk`), 🎄 Prod Noël (colonnes, barres, légende, A4), Récap « Les 3 » (pastilles et bandes de boutique, quantité en brun). **Tout nouvel écran
+reprend ce code.** Test : spec 98.
+
 ## Veigné fabrique d'après le prévis de St-Avertin (v20.392, 14/12/2026)
 
 Avant : l'écran « À produire » de Veigné ne prenait le prévis St-Av que pour traiteur / gros gâteaux / gâteaux secs (v20.23) ; les petits
