@@ -451,6 +451,11 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   (`noelToursLocal`), commandés par Tours en réassort, comptés dans 🟡 Atelier Local, jamais dans le Prévis de Tours. Brioche pépites : « 1 cadre » =
   24 brioches. Vert = fait à Tours (vue globale). « Pain nordique » = Norvégien (commande rattachée). Marchés déplacés Noël 2026 : Amboise jeudis 24 et 31,
   Beaujardin mercredi 23, pas de Beaujardin le 26. Test : spec 69.
+- **v20.419 (19/12) — paquets de fruité et petits pains** (Phil : « le fruité 9 tranches, c'est 9 paquets de 250 g », « les petits pains, nous n'en
+  faisons pas pour le magasin, juste les commandes ») : une ligne « Tranches de fruité 250 g » comptait 1 paquet = 1 fruité → magasin à 0 au 24/12 (St-Av, Tours,
+  Veigné). Désormais **9 paquets = 1 fruité entier de 2,4 kg** (`FRUITE_PAQUETS`, `fruitesPourPaquets` arrondi au-dessus), comptés en Cmd 🔪, « dont 21 paquets
+  ≈ 3 fruités entiers » sous le nom (Prod Noël) et dans le tiroir 🎄 de la production (`fruiteEquivTxt`). **Petits pains trad / graines (`cmdSeul`) : total =
+  commandes, jamais de magasin, case non modifiable** (les objectifs tapés avant sont ignorés). Test : spec 69.
 - **v20.395 (14/12) — 🖨 Imprimer A4** (Phil : « je dois pouvoir imprimer sur feuille A4 », choix « l'écran affiché ») : bouton en haut de l'onglet,
   imprime **le jour et la vue affichés** (« Voir 2025 » respecté) par l'onglet d'impression (`_printDocument`, imprimante A4) : même tableau, cases de
   saisie remplacées par leur chiffre, colonne des barres retirée, couleurs violet / jaune / vert gardées, chiffres clés en tête ; **vue globale en paysage**,

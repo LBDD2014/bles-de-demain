@@ -38,6 +38,40 @@ const ligne = (page, k) => page.evaluate((kk) => { const tr = document.querySele
 
 export const tests = [
   {
+    name: 'Prod Noël (v20.419) — 9 paquets de fruité = 1 fruité entier, petits pains = commandes seulement',
+    fn: async (ctx) => {
+      const d = db();
+      d.products.push(pain('vp_fru', 'Fruité'));
+      d.fete_objectifs = [
+        { id: 'f1', tenant_id: T, site: 'tours', service_date: J24, product_id: 'vp_fru', objectif: 9 },
+        { id: 'f2', tenant_id: T, site: 'tours', service_date: J24, product_id: 'noel_pp_trad', objectif: 20 },
+        { id: 'f3', tenant_id: T, site: 'tours', service_date: J24, product_id: 'vp_tra', objectif: 500 }];
+      const add = (id, items) => {
+        d.special_orders.push({ id, tenant_id: T, origin_shop: 'tours', production_shop: 'tours', customer_name: 'C ' + id, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J24, pickup_time: '09:00', status: 'confirmee', notes: null });
+        items.forEach((it, i) => d.special_order_items.push(Object.assign({ id: id + '-' + i, order_id: id, notes: null, tranche: false, position: i, product_id: null, product_name_custom: null }, it)));
+      };
+      add('tf1', [{ product_name_custom: 'Tranches de fruité 250 g', qty: 12 }, { product_name_custom: 'Petit pain de table', qty: 7 }]);
+      add('tf2', [{ product_name_custom: 'Tranches de fruité 250 g', qty: 9 }]);
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'tours');
+      await page.evaluate(() => { noelUnlocked = true; setVue('prod_noel'); });
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => prodNoelSet('vue', 'tours'));
+      await page.waitForSelector('.pn-t tr[data-k="vp_fru"]', { timeout: 8000 });
+      let r = await ligne(page, 'vp_fru');
+      assertEq([r[4], r[5], r[6], r[7]], ['0', '3', '6', '9'], 'Fruité : 21 paquets = 3 fruités entiers, magasin 6, total 9');
+      assert(/21 paquets/.test(r[0]) && /3 fruités entiers/.test(r[0]), 'nom : paquets et équivalent : ' + r[0]);
+      assertEq(await prev(page, 'tours', 'vp_fru'), 6, 'Prévis Tours Fruité = 9 − 3');
+      r = await ligne(page, 'noel_pp_trad');
+      assertEq([r[4], r[7]], ['7', '7'], 'petits pains : total = commandes (pas les 20 tapés)');
+      assert(/commandes seulement/.test(r[0]), 'petits pains : mention commandes seulement');
+      const editable = await page.evaluate(() => !!document.querySelector('.pn-t tr[data-k="noel_pp_trad"] input'));
+      assert(!editable, 'petits pains : total pas modifiable');
+      assertEq(await page.evaluate(() => fruiteEquivTxt(9) + ' | ' + fruiteEquivTxt(10)), '≈ 1 fruité entier | ≈ 2 fruités entiers', '9 paquets = 1, 10 = 2');
+    },
+  },
+  {
     name: 'Prod Noël Tours (v20.386) — feuilles 2025 de Tours en objectif, pains faits à Tours dans son Prévis, pain de mie et brioches au Local, commandes déduites',
     fn: async (ctx) => {
       const d = db();

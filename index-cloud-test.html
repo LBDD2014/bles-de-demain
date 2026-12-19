@@ -2979,7 +2979,7 @@ body.mf-open{overflow:hidden}
 .pn-grp.pn-v td{background:#e6dcf5;color:#4b2f8f}.pn-grp.pn-l td{background:#fbe7ad;color:#7a5a00}.pn-grp.pn-t td{background:#DCEBDD;color:#2f5e3a}
 .pn-in{width:70px;font-size:16px;font-weight:700;text-align:right;padding:5px 6px;border:1.5px dashed var(--gold);border-radius:6px;background:#fff}
 .pn-mag{font-weight:700;font-size:17px}
-.pn-na{color:#9a9ca5;font-size:12px}.pn-ok{color:#6b6d78;font-weight:600}.pn-plus{color:var(--orange);font-weight:700}.pn-moins,.pn-neg{color:var(--red);font-weight:700}
+.pn-na{color:#9a9ca5;font-size:12px}.pn-cmdseul{display:block;color:#8a6d1f;font-size:11px;font-weight:400}.pn-ok{color:#6b6d78;font-weight:600}.pn-plus{color:var(--orange);font-weight:700}.pn-moins,.pn-neg{color:var(--red);font-weight:700}
 .pn-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#eee3cc;min-width:80px}
 .pn-bar i{display:block}.pn-bar .c{background:#2C5F8A}.pn-bar .t{background:#B83232}.pn-bar .m{background:#CEAB52}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:#6b6d78;margin-top:8px}
@@ -3165,7 +3165,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.418';
+const APP_VERSION  = 'v20.419';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5403,7 +5403,7 @@ function feteTiroirHtml() {
   Object.keys(agg).sort().forEach(function(pk) {
     const idx = feteProdGroups.push({ date: d, pk: pk, lignes: agg[pk].lignes }) - 1;
     h += '<div class="produit-row fete-prod-row" style="grid-template-columns:1fr 90px" onclick="openFeteDetailModal(' + idx + ')">'
-      + '<div class="produit-name">' + escapeHtml(pk) + '</div><div class="traiteur-total"><strong>' + agg[pk].qty + '</strong>' + (agg[pk].note ? ' ✏️' : '') + '</div></div>';
+      + '<div class="produit-name">' + escapeHtml(pk) + (estPaquetFruite(pk) ? '<div style="font-size:12px;color:var(--gold-dark);font-weight:600">' + fruiteEquivTxt(agg[pk].qty) + ' (9 paquets = 1 fruité de 2,4 kg)</div>' : '') + '</div><div class="traiteur-total"><strong>' + agg[pk].qty + '</strong>' + (agg[pk].note ? ' ✏️' : '') + '</div></div>';
   });
   cmds.filter(function(o) { return o.notes && String(o.notes).trim(); }).forEach(function(o) {
     h += '<div class="fete-prod-note-row"><div class="prod-special-meta"><strong>' + escapeHtml(o.pickup_time ? String(o.pickup_time).slice(0, 5) : '—') + '</strong> · '
@@ -21729,10 +21729,10 @@ const NOEL_SITES_PREVIS = ['veigne', 'saint-avertin', 'tours'];
 // k = fiche produit (Prévis écrit) ou clé « noel_… » (pain sans fiche : objectif ici seulement) ; re = nom d'une ligne de commande sans fiche
 const NOEL_LIGNES = [
   { k: 'vp_tra', n: 'Tradition' },
-  { k: 'noel_pp_trad', n: 'Petits pains trad', re: /petits? pains? (de table|trad)(?!.*graine)/i },
+  { k: 'noel_pp_trad', n: 'Petits pains trad', re: /petits? pains? (de table|trad)(?!.*graine)/i, cmdSeul: true },
   { k: 'vp_fic', n: 'Ficelles' },
   { k: 'vp_trg', n: 'Tradition Graines' },
-  { k: 'noel_pp_graines', n: 'Petits pains graines', re: /petits? pains?.*graine/i },
+  { k: 'noel_pp_graines', n: 'Petits pains graines', re: /petits? pains?.*graine/i, cmdSeul: true },
   { k: 'vp_epe', n: 'Baguette Épeautre' },
   { k: 'vp_cia', n: 'Ciabatta' },
   { k: 'vp_fru', n: 'Fruité', re: /(^|tranches? de )fruit[ée](?![a-zé])/i },
@@ -21905,6 +21905,12 @@ function noelCleItem(it) {
   if (l) return l.k;
   return null;   // bûche ou douceur inconnue : rien
 }
+// v20.419 — « Tranches de fruité 250 g » : un paquet n'est pas un fruité. 1 fruité entier (2,4 kg) = 9 paquets (Phil, 19/12)
+const FRUITE_PAQUETS = 9;
+function estPaquetFruite(nom) { return /tranches?\s+de\s+fruit[ée]/i.test(String(nom || '')); }
+function fruitesPourPaquets(n) { return Math.ceil((+n || 0) / FRUITE_PAQUETS); }
+function fruiteEquivTxt(n) { const f = fruitesPourPaquets(n); return n ? '≈ ' + f + ' fruité' + (f > 1 ? 's' : '') + ' entier' + (f > 1 ? 's' : '') : ''; }
+function noelPaq(cmd, site, date, k) { return (((cmd[site] || {})[date] || {})._paq || {})[k] || 0; }
 function noelItemTranche(it) { return !!it.tranche || /tranch/i.test(String(it.product_name_custom || '')); }
 // Commandes (non annulées) d'un ou plusieurs jours → { site: { date: { clé: [entières, tranchées] } } }
 async function noelChargeCommandes(dates, sites) {
@@ -21921,8 +21927,14 @@ async function noelChargeCommandes(dates, sites) {
     const k = noelCleItem(it); if (!k) return;
     const q = parseQty(it.qty) || 0; if (!q) return;
     const s = (out[o.origin_shop] = out[o.origin_shop] || {}), d = (s[o.pickup_date] = s[o.pickup_date] || {}), c = (d[k] = d[k] || [0, 0]);
+    if (!it.product_id && estPaquetFruite(it.product_name_custom)) { const pq = (d._paq = d._paq || {}); pq[k] = (pq[k] || 0) + q; return; }   // v20.419 — compté en paquets
     c[noelItemTranche(it) ? 1 : 0] += q;
   });
+  // v20.419 — les paquets deviennent des fruités entiers (tranchés), arrondi au-dessus
+  Object.keys(out).forEach(function(st) { Object.keys(out[st]).forEach(function(dt) {
+    const d = out[st][dt], pq = d._paq || {};
+    Object.keys(pq).forEach(function(k) { const c = (d[k] = d[k] || [0, 0]); c[1] += fruitesPourPaquets(pq[k]); });
+  }); });
   return out;
 }
 function noelCmd(cmd, site, date, k) { return ((cmd[site] || {})[date] || {})[k] || [0, 0]; }
@@ -22063,7 +22075,8 @@ function prodNoelLignes() {
       return m ? { obj: m[0] + m[1] + m[2], c: [m[1], m[2]] } : { obj: null, c: [0, 0] };
     }
     if (l.marche) return { obj: null, c: [0, 0] };
-    const r = { obj: objOf(site, l.k), c: noelCmd(s.cmd, site, d, l.k).slice() };
+    const r = { obj: objOf(site, l.k), c: noelCmd(s.cmd, site, d, l.k).slice(), paq: noelPaq(s.cmd, site, d, l.k) };
+    if (l.cmdSeul) { r.obj = r.c[0] + r.c[1] || null; r.cmdSeul = true; }   // v20.419 — petits pains : jamais de magasin, seulement les commandes (Phil, 19/12)
     if (site === 'veigne') { const h = (NOEL_2025[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.fait = h[1]; r.det = h[2]; } }
     if (site === 'tours') { const h = (NOEL_2025_TOURS[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.p25txt = h[2]; } }
     return r;
@@ -22071,7 +22084,8 @@ function prodNoelLignes() {
   const vide = function(r) { return r.obj == null && !r.c[0] && !r.c[1] && r.p25 == null && !r.p25txt; };
   const somme = function(parts) {
     const objs = parts.map(function(x) { return x.obj; }).filter(function(x) { return x != null; });
-    return { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }) };
+    return { obj: objs.length ? objs.reduce(function(a, b) { return a + b; }, 0) : null, c: [0, 1].map(function(i) { return parts.reduce(function(a, x) { return a + x.c[i]; }, 0); }),
+      paq: parts.reduce(function(a, x) { return a + (x.paq || 0); }, 0), cmdSeul: parts.some(function(x) { return x.cmdSeul; }) };
   };
   const out = [], neufF = (prodNoel.fam || 'pains') !== 'pains';
   noelLignesFam(d).forEach(function(l) {
@@ -22105,7 +22119,7 @@ function prodNoelGlobal(on) {
       let r;
       if (c[0] === 'amboise') { const m = (s.mkt[d] || {})[l.k]; r = m ? { obj: m[0] + m[1] + m[2], c: [m[1], m[2]] } : null; }
       else if (l.marche) r = null;
-      else { const o = ((s.obj[c[0]] || {})[d] || {})[l.k]; const cm = noelCmd(s.cmd, c[0], d, l.k); r = (o == null && !cm[0] && !cm[1]) ? null : { obj: o, c: cm }; }
+      else { /* v20.419 — petits pains : commandes seulement */ const o = l.cmdSeul ? null : ((s.obj[c[0]] || {})[d] || {})[l.k]; const cm = noelCmd(s.cmd, c[0], d, l.k); r = (o == null && !cm[0] && !cm[1]) ? null : { obj: o, c: cm }; }
       if (!r) return null;
       r.tot = Math.max(r.obj || 0, r.c[0] + r.c[1]);
       r.at = noelAtSite(l, c[0], md);
@@ -22189,11 +22203,12 @@ function renderProdNoel() {
     const tot = Math.max(r.obj || 0, r.c[0] + r.c[1]) || 1;
     let ec = '<span class="pn-na">—</span>';
     if (r.fait != null && r.p25 != null) { const dd = r.fait - r.p25; ec = Math.abs(dd) <= 3 ? '<span class="pn-ok">ok</span>' : (dd > 0 ? '<span class="pn-plus">+' + dd + '</span><small>trop produit</small>' : '<span class="pn-moins">' + dd + '</span><small>à enlever</small>'); }
-    h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + '</td>';
+    h += '<tr data-k="' + r.k + '"><td>' + escapeHtml(r.n) + (r.cmdSeul ? '<small class="pn-cmdseul">commandes seulement, pas de magasin</small>' : '')
+      + (r.paq ? '<small class="pn-cmdseul">dont ' + f(r.paq) + ' paquet' + (r.paq > 1 ? 's' : '') + ' de 250 g ' + fruiteEquivTxt(r.paq) + ' (9 paquets = 1 fruité)</small>' : '') + '</td>';
     if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) + (r.p25txt ? '<small>' + escapeHtml(r.p25txt) + '</small>' : '') : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
     h += '<td class="pn-26">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
     h += '<td class="pn-26">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
-    h += '<td class="pn-26 pn-mag">' + (editable ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
+    h += '<td class="pn-26 pn-mag">' + (editable && !r.cmdSeul ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
     h += '<td class="pn-26"><div class="pn-bar"><i class="c" style="width:' + (r.c[0] / tot * 100) + '%"></i><i class="t" style="width:' + (r.c[1] / tot * 100) + '%"></i><i class="m" style="width:' + (Math.max(0, mag || 0) / tot * 100) + '%"></i></div></td></tr>';
   });
   h += '</tbody></table></div>';
