@@ -144,6 +144,7 @@
       result = applyOrder(rows.filter(function (r) { return matches(r, self.filters) && codeVisible(self.table, r); }), this.orders);
       if (this.limitN != null) result = result.slice(0, this.limitN);
       if (this.rangeAB) result = result.slice(this.rangeAB[0], this.rangeAB[1] + 1);
+      if (window.__mockMaxRows && result.length > window.__mockMaxRows) result = result.slice(0, window.__mockMaxRows);   // v20.420 — plafond du serveur (1 000), à la demande d'un test
       (this.embeds || []).forEach(function (t) {
         const sing = self.table.replace(/s$/, '');
         // pro_orders → pro_order_id ; fab_recettes → recette_id (v20.268 : préfixe de module ignoré)

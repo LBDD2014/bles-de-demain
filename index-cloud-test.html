@@ -3165,7 +3165,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.419';
+const APP_VERSION  = 'v20.420';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5195,7 +5195,7 @@ async function loadFeteOrders() {
     .order('pickup_date').order('pickup_time');
   const so = s.error ? [] : (s.data || []);
   if (!so.length) return;
-  const its = await supa.from('special_order_items').select('*').in('order_id', so.map(function(o) { return o.id; })).order('position');
+  const its = await specialItemsDe(so.map(function(o) { return o.id; }));
   const items = its.error ? [] : (its.data || []);
   feteSpecialOrders = so.map(function(o) { o.items = items.filter(function(i) { return i.order_id === o.id; }); return o; });
 }
@@ -6068,7 +6068,7 @@ const { data: specs } = await supa.from('special_orders').select('*')
 let items = [];
 if (specs && specs.length) {
 const ids = specs.map(function(o) { return o.id; });
-const { data: its } = await supa.from('special_order_items').select('*').in('order_id', ids);
+const { data: its } = await specialItemsDe(ids);
 items = its || [];
 }
 productionSAData = { reappro: {}, previs_sa: {}, specials_sa: [] };
@@ -8213,7 +8213,7 @@ async function loadMaJournee() {
   const actives = (sp || []).filter(function(o) { return o.status !== 'annulee' && o.status !== 'livree'; });
   let its = [];
   if (actives.length) {
-    const r2 = await supa.from('special_order_items').select('*').in('order_id', actives.map(function(o) { return o.id; })).order('position');
+    const r2 = await specialItemsDe(actives.map(function(o) { return o.id; }));
     its = r2.data || [];
   }
   actives.forEach(function(o) {
@@ -9575,7 +9575,7 @@ const { data: ordersData, error } = await supa.from('special_orders').select('*'
 if (error) { showToast('Erreur cmd spéciales: ' + error.message, 'error'); return; }
 if (!ordersData || !ordersData.length) return;
 const ids = ordersData.map(function(o) { return o.id; });
-const { data: itemsData } = await supa.from('special_order_items').select('*').in('order_id', ids);
+const { data: itemsData } = await specialItemsDe(ids);
 const avecItems = ordersData.map(function(o) {
 o.items = (itemsData || []).filter(function(i) { return i.order_id === o.id; });
 return o;
@@ -9625,8 +9625,7 @@ async function loadPlaquettesForProduction(date) {
   if (error || !data || !data.length) return;
   const vivantes = data.filter(function(o) { return o.status !== 'annulee'; });
   if (!vivantes.length) return;
-  const { data: items } = await supa.from('special_order_items').select('*')
-    .in('order_id', vivantes.map(function(o) { return o.id; }));
+  const { data: items } = await specialItemsDe(vivantes.map(function(o) { return o.id; }));
   productionPlaqueOrders = vivantes.map(function(o) {
     o.items = (items || []).filter(function(i) { return i.order_id === o.id; });
     return o;
@@ -10071,7 +10070,7 @@ async function loadProdSemaine() {
   (res[6].data || []).forEach(function(v) { data.vps[v.product_id] = v; });
   const orders = (res[4].data || []).filter(function(o) { return o.status !== 'annulee'; });
   if (orders.length) {
-    const its = await supa.from('special_order_items').select('*').in('order_id', orders.map(function(o) { return o.id; }));
+    const its = await specialItemsDe(orders.map(function(o) { return o.id; }));
     orders.forEach(function(o) { o.items = (its.data || []).filter(function(i) { return i.order_id === o.id; }); });
   }
   data.spe = orders;
@@ -18798,10 +18797,7 @@ async function icLoad() {
   let items = [];
   if (orders.length) {
     const ids = orders.map(function(o) { return o.id; });
-    for (let i = 0; i < ids.length; i += 150) {
-      const q = await supa.from('special_order_items').select('*').in('order_id', ids.slice(i, i + 150));
-      items = items.concat(q.data || []);
-    }
+    { const q = await specialItemsDe(ids); items = items.concat(q.data || []); }   // v20.420 — toutes les lignes
   }
   const vps = {}; ((r[5] && r[5].data) || []).forEach(function(x) { vps[x.product_id] = x; });
   const fam = {}; (r[1].data || []).forEach(function(x) { fam[x.famille] = x; });
@@ -19868,6 +19864,20 @@ function oublisFinMois(iso) {
   return _localISO(d);
 }
 // PostgREST plafonne à 1000 lignes (piège v20.240) : 14 jours × 3 boutiques de ventes dépassent.
+// v20.420 — lignes des commandes clients, TOUTES (Phil, 19/12 : commande Goin de St-Avertin, « on ne voyait pas tous les produits »).
+// La base ne renvoie que 1 000 lignes par lecture ; la semaine de Noël en compte plus de 1 100 → des produits manquaient sur les cartes,
+// les tickets, le formulaire de modification et les totaux de production. Lecture par paquets de 100 commandes, puis par pages de 1 000.
+async function specialItemsDe(ids) {
+  ids = (ids || []).filter(Boolean);
+  let out = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const part = ids.slice(i, i + 100);
+    const r = await oublisFetchAll(function(a, b) { return supa.from('special_order_items').select('*').in('order_id', part).order('position').order('id').range(a, b); });
+    if (r.error) return { data: out, error: r.error };
+    out = out.concat(r.data || []);
+  }
+  return { data: out, error: null };
+}
 async function oublisFetchAll(build) {
   let out = [], from = 0;
   for (let i = 0; i < 20; i++) {
@@ -21919,7 +21929,7 @@ async function noelChargeCommandes(dates, sites) {
   if (r.error) throw r.error;
   const rows = r.data || [];
   if (!rows.length) return out;
-  const its = await supa.from('special_order_items').select('*').in('order_id', rows.map(function(o) { return o.id; }));
+  const its = await specialItemsDe(rows.map(function(o) { return o.id; }));
   if (its.error) throw its.error;
   const byId = {}; rows.forEach(function(o) { byId[o.id] = o; });
   (its.data || []).forEach(function(it) {
@@ -22859,7 +22869,7 @@ if (error) { showToast('Erreur: ' + error.message, 'error'); return; }
 const orderIds = (ordersData || []).map(function(o) { return o.id; });
 let itemsData = [];
 if (orderIds.length) {
-const { data: its, error: e2 } = await supa.from('special_order_items').select('*').in('order_id', orderIds).order('position');
+const { data: its, error: e2 } = await specialItemsDe(orderIds);
 if (!e2) itemsData = its || [];
 }
 specialOrdersData = (ordersData || []).map(function(o) {
@@ -24684,7 +24694,7 @@ async function loadRecapJour() {
     const r = await supa.from('special_orders').select('*').eq('tenant_id', TENANT_ID).in('origin_shop', recapSitesDe(s)).eq('pickup_date', s.date).neq('status', 'annulee');
     if (r.error) { showToast(r.error.message, 'error'); } else rows = r.data || [];
     if (rows.length) {
-      const its = await supa.from('special_order_items').select('*').in('order_id', rows.map(function(o) { return o.id; })).order('position');
+      const its = await specialItemsDe(rows.map(function(o) { return o.id; }));
       rows.forEach(function(o) { o.items = (its.data || []).filter(function(i) { return i.order_id === o.id; }); });
     }
   }

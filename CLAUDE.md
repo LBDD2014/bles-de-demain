@@ -644,6 +644,12 @@ Sans la migration : remise appliquée au total, pas gardée à part (toast, `spe
 Jannie et Berthault 12/12) : le bouton n'avait aucun verrou. (1) **verrou** `specialSaving` + bouton « ⏳ Enregistrement… » (`upsertSpecialOrder` = verrou,
 `upsertSpecialOrderInner` = le travail) ; (2) **même commande refaite dans les 2 min** sur la tablette (boutique, client, téléphone, jour de retrait,
 `specialCleDoublon`) → « En créer une DEUXIÈME ? ». Pas de SQL. Test : spec 88.
+**v20.420 — toutes les lignes des commandes (19/12/2026, cas Goin à St-Avertin)** : « le total était bon sur le ticket client mais on ne voyait pas
+tous les produits » ; la commande a été recréée 3 fois (n° 88, 89, 91) puis supprimée. Cause : la semaine de Noël compte 1 182 lignes de produits
+(353 commandes) et la base n'en renvoie que **1 000 par lecture** → les dernières lignes manquaient sur les cartes, les tickets, le formulaire de
+modification, la production et Prod Noël. Désormais **`specialItemsDe(ids)`** lit par paquets de 100 commandes puis par pages de 1 000 (11 lectures
+remplacées). Vérifié : aucune commande n'avait perdu de lignes depuis la sauvegarde de la nuit. **Règle : toute lecture qui peut dépasser 1 000 lignes
+passe par `oublisFetchAll` / `specialItemsDe`.** Test : spec 95 (le faux Supabase plafonne à 1 000 avec `__mockMaxRows`).
 **v20.330** : l'avertissement d'un produit tapé à la main nomme le **vrai atelier** (atelier principal de la commande, ex. St-Avertin + bûches → Veigné) au lieu de toujours « restera à <boutique> ».
 
 **Écrans de production (v20.333, 31/10/2026, après le tour des écrans sur les vraies données)** :
