@@ -377,6 +377,9 @@ note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T
   **« + Ajouter un produit »** (produits cochés pour ce marché, recherche 2 lettres = tous) pour un produit qui n'a rien ce jour-là.
   **« Reprendre la semaine d'avant » = le dernier marché tenu dans les 14 jours** (avant : 7 jours pile → un marché déplacé ne trouvait rien,
   d'où Amboise saisi sur le ven. 25). **Beaujardin le mercredi 23/12/2026** (exceptionnel). Test : spec 97.
+- **19/12 — « petit pain blanc » renommé « Petit pain tradition »** (même fiche `petit_pain_blanc_pxsmqg`, Phil : « petit pain trad et petit pain tradition
+  c'est la même chose »). **v20.424** : dans 🎄 Prod Noël, les fiches petit pain tradition / graines tombent sur les lignes « Petits pains trad / graines »
+  (`NOEL_FICHE_ALIAS`, commandes et marché d'Amboise) : avant, le marché faisait une 2e ligne et les commandes sur la fiche n'étaient pas comptées.
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge

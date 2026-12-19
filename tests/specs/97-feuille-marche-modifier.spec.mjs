@@ -70,4 +70,22 @@ export const tests = [
       await page.close();
     }
   }
+  ,{
+    name: 'Prod Noël (v20.424) — la fiche « Petit pain tradition » tombe sur la ligne « Petits pains trad » (commandes + marché), pas de 2e ligne',
+    fn: async (ctx) => {
+      const d = makeDB();
+      d.market_entries = [me('amboise', '2026-07-24', 'petit_pain_blanc_pxsmqg', { commande: 20 }), me('amboise', '2026-07-24', 'petit_pain_graines_pj58p1', { commande: 5 })];
+      const page = await preparePage(ctx, { db: d });
+      await gotoApp(page); await enterBoutique(page, 'local');
+      const r = await page.evaluate(async () => {
+        const m = await noelChargeMarche(['2026-07-24']);
+        return { cle: noelCleItem({ product_id: 'petit_pain_blanc_pxsmqg' }), cleG: noelCleItem({ product_id: 'petit_pain_graines_pj58p1' }),
+          trad: m['2026-07-24'].noel_pp_trad, gr: m['2026-07-24'].noel_pp_graines, brut: m['2026-07-24'].petit_pain_blanc_pxsmqg || null };
+      });
+      assertEq([r.cle, r.cleG], ['noel_pp_trad', 'noel_pp_graines'], 'commandes rattachées');
+      assertEq([JSON.stringify(r.trad), JSON.stringify(r.gr), r.brut], ['[0,20,0]', '[0,5,0]', null], 'marché rattaché, pas de ligne en plus');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
+  }
 ];

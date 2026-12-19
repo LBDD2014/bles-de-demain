@@ -3192,7 +3192,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.423';
+const APP_VERSION  = 'v20.424';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22068,7 +22068,9 @@ async function noelChargeMarche(dates) {
   (r.data || []).forEach(function(e) {
     const v = [parseQty(e.marche) || 0, parseQty(e.commande) || 0, parseQty(e.commande_tranchee) || 0];
     if (!v[0] && !v[1] && !v[2]) return;
-    (out[e.service_date] = out[e.service_date] || {})[e.product_id] = v;
+    const k = NOEL_FICHE_ALIAS[e.product_id] || e.product_id;   // v20.424 — fiche « Petit pain tradition » = ligne « Petits pains trad »
+    const o = (out[e.service_date] = out[e.service_date] || {}), a = o[k];
+    o[k] = a ? [a[0] + v[0], a[1] + v[1], a[2] + v[2]] : v;
   });
   return out;
 }
@@ -22086,7 +22088,10 @@ function noelAtelier(k, md) { return (NOEL_LOCAL[md] || NOEL_LOCAL_24).indexOf(k
 // Objectif de départ à Veigné : prévu 2025, moins l'écart quand il est négatif (« à enlever »)
 function noelDefaut2025(k, md) { const r = (NOEL_2025[md] || {})[k]; if (!r) return null; return r[1] != null ? Math.min(r[0], r[1]) : r[0]; }
 // Une ligne de commande → clé Prod Noël (fiche d'abord, sinon le nom)
+// v20.424 — fiches qui sont une ligne « noel_… » de Prod Noël (Phil, 19/12 : « petit pain trad et petit pain tradition c'est la même chose »)
+const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_graines_pj58p1: 'noel_pp_graines' };
 function noelCleItem(it) {
+  if (it.product_id && NOEL_FICHE_ALIAS[it.product_id]) return NOEL_FICHE_ALIAS[it.product_id];
   if (it.product_id && noelLigne(it.product_id)) return it.product_id;
   if (it.product_id) {   // v20.396 — une autre viennoiserie commandée : une ligne de plus chez les touriers
     const p = (products || []).find(function(x) { return x.id === it.product_id; });
