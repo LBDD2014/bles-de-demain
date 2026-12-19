@@ -365,6 +365,12 @@ note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T
   (`marcheFeuilleSeq`). **Prod. Boulangers** : colonne **« Amb. 🔪 »** à côté du marché le jour du marché (cachée s'il n'y a rien à trancher), la colonne du
   marché montre le reste (`marketTrMids`). « Reprendre la semaine d'avant » n'efface plus les commandes du jour.
 - Module `marche-carnet.js` (chargé par l'app). Sans la migration : message dans le bloc, rien d'autre ne change. Test : spec 93.
+- **Une ligne du carnet sans fiche n'arrive dans aucune production** (ni Tableau marché, ni feuille, ni Prod.) : toujours la relier à une fiche.
+  Fiche **« Bouchée à la reine »** `bouchee_reine_marche` (traiteur, marchés, faite au Local) créée le 19/12 pour le 31/12.
+- **v20.421 (19/12) — Prod. Touriers montre tout produit du marché du jour fait au Local** (`marcheTourierDuJour` : même règle que
+  la feuille 🧺, ni pain ni Veigné) : basque, focaccia, pâte feuilletée, tarte rustique, plateaux, bouchées. Avant : seulement viennoiserie,
+  brioches et pâtisserie St-Av. **Marchés de Noël 2026 déplacés au jeudi** (Amboise 24 et 31/12) : rien à régler, tout se lit par date ;
+  le 19/12 une tablette avait saisi Amboise sur le ven. 25 → passé sur le 24. Test : spec 96.
 
 **Pros — « 🚑 Dépannage » (v20.342, 09/11/2026, cas Dakota Chambray)** : Phil : « passer une commande une fois la date échue pour dire que nous
 avons livré » (appel le samedi matin pour 100 burgers oubliés, faits et livrés, rien dans l'app). BackOffice → Pros → bouton rouge

@@ -3165,7 +3165,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.420';
+const APP_VERSION  = 'v20.421';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -10699,7 +10699,10 @@ if (isToursProd) {
     if ((p.category === 'patisserie_petits' || p.category === 'patisserie_gros' || p.category === 'gateaux_secs')
         && getProductSupply(p, 'saint-avertin') === 'local'
         && (p.usage === 'ventes' || p.usage === 'both')) return true;
-    return false;
+    // v20.421 — tout produit du marché de CE jour fait au Local (même règle que la feuille 🧺 : ni pain,
+    // ni Veigné) : basque, focaccia, pâte feuilletée, tartes rustiques, plateaux, bouchées à la reine…
+    // (Phil, 19/12 : « vérifie que ça arrive bien chez les touriers »)
+    return marcheTourierDuJour(p);
   });
 } else {
   allProducts = products.slice();
@@ -11793,6 +11796,14 @@ function marcheFamille(p, pid) {
   if (p.category === 'pains') return 'pains';
   if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc|\bcake/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc, cakes : Veigné
   return 't';   // tout le reste du marché (viennoiserie, tartes, flans, cookies, focaccia…) : Local
+}
+// v20.421 — Prod. Touriers : le produit a un chiffre au marché du jour affiché et c'est le Local qui le fait
+function marcheTourierDuJour(p) {
+  if (!p || marcheFamille(p, p.id) !== 't') return false;
+  return MARKET_IDS.some(function(mid) {
+    const m = marketUpcomingData && marketUpcomingData[mid];
+    return !!(m && m._date === currentReapproDate && m._products && m._products[p.id] > 0);
+  });
 }
 async function openMarcheFeuille(mid, date) {
   let f = null; try { f = localStorage.getItem('lbdd_mf_fam'); } catch (e) {}
