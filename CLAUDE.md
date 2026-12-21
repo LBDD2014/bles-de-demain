@@ -488,6 +488,11 @@ Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses fe
   « Fraîcheur fruitée » n'est pas du fruité). Lignes `zero` : **objectif tapé dans Prod Noël seulement, jamais lu ni écrit dans le Prévis** (graines,
   `noelPrevisSaisi`, `noelRecalc` les ignorent) ; toutes les lignes affichées dans les vues boutique pour pouvoir taper. Pain d'épices reste avec les
   brioches (Local). Test : spec 69.
+- **v20.427 (21/12) — bûches et bûchettes au Prévis** (Phil : « fiche consultable et récap modifiable par le chef pâtissier », option B avant la grille Semaine
+  modifiable) : à **Veigné et St-Avertin**, les 12 fiches vitrine `noel_buche_*` / `noel_buchette_*` ne sont plus des lignes `zero` : **magasin = total − commandes
+  écrit dans le Prévis de la boutique** (`noelPatPrevis`, Veigné fabrique d'après son prévis et celui de St-Av), taper le Prévis dans Ventes change le total.
+  1re ouverture : un prévis déjà tapé par la boutique = le magasin → total = prévis + commandes (le Prévis ne bouge pas). **Tours** : total repère seulement
+  (ses bûches passent par Cmd Veigné Pât.) ; douceurs et salé : rien au Prévis. Test : spec 69.
 
 **BackOffice → « Pièces » — pièces par boutique (v20.344, 09/11/2026)** : Phil : « les besoins des boutiques, ventilés par site et produits,
 suivant les réassorts et les ventes », « je veux voir ça moi mais pas accessible à tout le monde » → onglet BackOffice (PIN) `pieces_boutiques`.
