@@ -11,7 +11,7 @@
     --ink:#2E3044; --ink-soft:#66646E; --line:#E7DDC7;
     --gold:#CEAB52; --gold-dark:#8B6914;
     --warn-bg:#F7E3E0; --warn:#B83232;
-    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044;
+    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044; --chefpat:#6B4FA0;
     --shadow:0 1px 2px rgba(46,48,68,.05), 0 8px 22px rgba(46,48,68,.07);
   }
   @media (prefers-color-scheme:dark){
@@ -20,7 +20,7 @@
       --ink:#F3EEE2; --ink-soft:#AEA99D; --line:#3D3F4D;
       --gold:#E8D5A3; --gold-dark:#E8D5A3;
       --warn-bg:#3A2723; --warn:#E58A7E;
-      --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6;
+      --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6; --chefpat:#B9A6E0;
       --shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.30);
     }
   }
@@ -29,7 +29,7 @@
     --ink:#2E3044; --ink-soft:#66646E; --line:#E7DDC7;
     --gold:#CEAB52; --gold-dark:#8B6914;
     --warn-bg:#F7E3E0; --warn:#B83232;
-    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044;
+    --vendeur:#2C5F8A; --boulanger:#6B4226; --tourier:#C4610F; --patissier:#4A7C59; --inventaire:#8B6914; --brother:#2E3044; --chefpat:#6B4FA0;
     --shadow:0 1px 2px rgba(46,48,68,.05), 0 8px 22px rgba(46,48,68,.07);
   }
   :root[data-theme="dark"]{
@@ -37,7 +37,7 @@
     --ink:#F3EEE2; --ink-soft:#AEA99D; --line:#3D3F4D;
     --gold:#E8D5A3; --gold-dark:#E8D5A3;
     --warn-bg:#3A2723; --warn:#E58A7E;
-    --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6;
+    --vendeur:#8FBCE0; --boulanger:#C79B77; --tourier:#E79A55; --patissier:#8FB89C; --inventaire:#E8D5A3; --brother:#C9C4D6; --chefpat:#B9A6E0;
     --shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 26px rgba(0,0,0,.30);
   }
 
@@ -77,6 +77,7 @@
   .role-btn[data-role="tourier"]{--role:var(--tourier)}
   .role-btn[data-role="patissier"]{--role:var(--patissier)}
   .role-btn[data-role="inventaire"]{--role:var(--inventaire)}
+  .role-btn[data-role="chefpat"]{--role:var(--chefpat)}
   @media (min-width:560px){.picker{grid-template-columns:repeat(5,1fr)}}
   .role-btn[data-role="inventaire"]{grid-column:span 2}
   @media (min-width:560px){.role-btn[data-role="inventaire"]{grid-column:auto}}
@@ -164,6 +165,7 @@
     <button class="role-btn" data-role="boulanger" role="tab" aria-selected="false" aria-controls="p-boulanger"><span class="rico">🥖</span>Boulanger</button>
     <button class="role-btn" data-role="tourier"   role="tab" aria-selected="false" aria-controls="p-tourier"><span class="rico">🥐</span>Tourier</button>
     <button class="role-btn" data-role="patissier" role="tab" aria-selected="false" aria-controls="p-patissier"><span class="rico">🍰</span>Pâtissier</button>
+    <button class="role-btn" data-role="chefpat" role="tab" aria-selected="false" aria-controls="p-chefpat"><span class="rico">👨‍🍳</span>Chef pât.</button>
     <button class="role-btn" data-role="inventaire" role="tab" aria-selected="false" aria-controls="p-inventaire"><span class="rico">📋</span>Inventaire</button>
     <button class="role-btn" data-role="brother" role="tab" aria-selected="false" aria-controls="p-brother"><span class="rico">🖨</span>Brother</button>
   </div>
@@ -231,6 +233,54 @@
         <li><span class="st-t"><span class="tab">Spéciales</span></span><span class="st-d">Les gâteaux de commande à préparer pour la date demandée.</span></li>
       </ol>
       <div class="golden"><span class="ic">⭐</span><span><b>À retenir :</b> tu fabriques la pâtisserie (surgelée) pour <b>Veigné + Tours + St-Avertin</b>, + le <b>traiteur</b> pour Veigné + St-Avertin.</span></div>
+    </div>
+  </section>
+
+  <!-- CHEF PÂTISSIER (v20.428 — récap pâtisserie du jour modifiable, 21/12/2026) -->
+  <section class="panel" id="p-chefpat" style="--role:var(--chefpat)">
+    <div class="card">
+      <div class="p-head"><span class="p-emoji">👨‍🍳</span><h2 class="p-title">Chef pâtissier : voir et corriger la pâtisserie des 3 boutiques</h2></div>
+      <span class="p-where">📱 App principale → Veigné → <b>À produire</b> → bouton <b>🗓️ Semaine</b></span>
+
+      <p class="lbl-mini">1 · Voir la semaine</p>
+      <ol class="steps">
+        <li><span class="st-t">Ouvre <span class="tab">🗓️ Semaine</span> et choisis <b>🍰 Pâtisserie</b></span><span class="st-d">Une ligne par gâteau, une colonne par jour. Le chiffre = tout ce que tu fais ce jour-là. ◀ ▶ pour changer de semaine.</span></li>
+        <li><span class="st-t">La petite barre de couleur sous le chiffre = pour qui</span><span class="st-d"><b style="color:#6B4FA0">violet</b> Veigné · <b style="color:#4A7C59">vert</b> Tours · <b style="color:#1E8A8A">turquoise</b> St-Avertin · <b style="color:#8B6914">doré</b> commandes clients · <b style="color:#2C5F8A">bleu</b> pros.</span></li>
+        <li><span class="st-t">Un appui sur une case = le détail</span><span class="st-d">Quelle boutique, quel client (heure, boutique de retrait), quel pro.</span>
+          <div class="exemple">Un chiffre en <i>italique avec ≈</i> : la boutique n'a pas encore saisi ce jour-là, c'est le chiffre de la semaine dernière. <b>Ce n'est qu'une estimation.</b></div></li>
+      </ol>
+
+      <p class="lbl-mini">2 · Le récap du jour</p>
+      <ol class="steps">
+        <li><span class="st-t">Bouton <b>« ✏️ Récap pâtisserie du jour »</b>, ou appui sur un jour en haut de la grille (il porte un ✏️)</span><span class="st-d">Un tableau pour UN jour : chaque gâteau, ce que veut chaque boutique, les commandes clients et pros, le total en pièces. ◀ ▶ pour changer de jour.</span></li>
+        <li><span class="st-t">Les colonnes</span><span class="st-d"><b>Veigné</b> = le prévis du magasin (pièces) · <b>Tours</b> = sa commande Cmd Veigné Pât. (« gr. » = grilles, le nombre de pièces est écrit dessous) · <b>St-Av</b> = son prévis ou sa commande · <b>⭐ Clients</b> et <b>💼 Pros</b> : à lire seulement, un appui montre qui.</span></li>
+        <li><span class="st-t">« Seulement ce qui a un chiffre » et 🔍</span><span class="st-d">Pour ne garder que ce qui est à faire, ou retrouver un gâteau.</span></li>
+      </ol>
+
+      <p class="lbl-mini">3 · Corriger un chiffre</p>
+      <ol class="steps">
+        <li><span class="st-t">Appuie sur <b>🔒 Modifier (code chef pâtissier)</b></span><span class="st-d">Ton code chef, le même que pour le catalogue du Stock Pât. Une seule fois : ça reste ouvert tant que le récap est ouvert.</span></li>
+        <li><span class="st-t">Tape le nouveau chiffre dans la case, puis sors de la case</span><span class="st-d">C'est enregistré tout de suite, directement dans le prévis ou la commande de la boutique. Case vide = 0.</span>
+          <div class="exemple">Tours : tu tapes en <b>grilles</b> comme Tours (3 = 3 grilles de 28 = 84 éclairs). Veigné et St-Av prévis : en <b>pièces</b>.</div></li>
+        <li><span class="st-t">La boutique voit <b>« ✏️ chef »</b> à côté du gâteau</span><span class="st-d">Sur son écran Prévis ou Cmd Veigné Pât., jusqu'à ce qu'elle retape elle-même.</span></li>
+        <li><span class="st-t">Une commande de Tours ou St-Av que tu poses compte comme <b>envoyée</b></span><span class="st-d">Elle apparaît dans <span class="tab">Stock Pât.</span> et ton stock baisse, comme quand la boutique envoie.</span></li>
+      </ol>
+
+      <p class="lbl-mini">4 · Imprimer</p>
+      <p style="margin:6px 0 0">Bouton <b>🖨 A4</b> dans le récap : la feuille du jour avec une case ✓ par gâteau. Choisis l'imprimante A4, <b>pas la Brother</b>.</p>
+
+      <p class="lbl-mini">Pendant Noël (24, 25, 31 décembre)</p>
+      <p style="margin:6px 0 0">Onglet <span class="tab">🎄 Prod Noël</span> → <b>🍰 Pâtisserie</b> : tu tapes le <b>total</b> de chaque bûche et bûchette (vitrine + commandes). Les commandes se déduisent toutes seules ; ce qui reste pour la vitrine s'écrit dans le prévis de <b>Veigné</b> et de <b>St-Avertin</b>. Pour <b>Tours</b>, le total est un repère : Tours passe sa commande dans Cmd Veigné Pât.</p>
+
+      <p class="lbl-mini">Les pièges</p>
+      <ul class="pieges">
+        <li><span class="x">✕</span><span>Si la boutique retape ou renvoie <b>après toi</b>, c'est <b>son</b> chiffre qui reste. Prévenez-vous.</span></li>
+        <li><span class="x">✕</span><span>Le prévis de Veigné s'affiche tel que tapé : les <b>restes d'hier</b> sont enlevés seulement sur l'écran <span class="tab">À produire</span>.</span></li>
+        <li><span class="x">✕</span><span>Les bûches commandées sur la <b>carte de Noël</b> ne sont pas dans ⭐ Clients : regarde <span class="tab">🎄 Prod Noël</span> ou le tiroir 🎄 de « À produire ».</span></li>
+      </ul>
+
+      <div class="golden"><span class="ic">⭐</span><span><b>La règle d'or :</b> tu changes la commande d'une boutique ? <b>Passe-lui un message</b> (onglet Messages) : elle verra « ✏️ chef », mais elle saura pourquoi.</span></div>
+      <button class="printbtn" onclick="printFiche('p-chefpat')">🖨️ Imprimer cette fiche</button>
     </div>
   </section>
 
@@ -339,7 +389,7 @@
   (function(){
     var btns = Array.prototype.slice.call(document.querySelectorAll('.role-btn'));
     var panels = {
-      vendeur:'p-vendeur', boulanger:'p-boulanger', tourier:'p-tourier', patissier:'p-patissier', inventaire:'p-inventaire', brother:'p-brother'
+      vendeur:'p-vendeur', boulanger:'p-boulanger', tourier:'p-tourier', patissier:'p-patissier', inventaire:'p-inventaire', brother:'p-brother', chefpat:'p-chefpat'
     };
     function select(role){
       btns.forEach(function(b){ b.setAttribute('aria-selected', b.dataset.role===role ? 'true':'false'); });
