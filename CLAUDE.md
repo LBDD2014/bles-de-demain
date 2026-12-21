@@ -425,6 +425,15 @@ Regarder = libre ; **modifier = code chef pâtissier** (`veigne_pat_chef`) ou co
 ligne côté boutique (Prévis, Cmd Veigné Pât.) jusqu'à ce qu'elle retape. **Une commande posée par le chef compte comme envoyée** (`sent_at`, `supplier veigne`) : Stock Pât.
 la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Les commandes de la carte de Noël
 sans fiche (bûches) restent dans Prod Noël / le tiroir 🎄, pas ici. Pas de SQL. Test : spec 99.
+**v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
+tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
+Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**
+(un appui = la ligne dans la feuille 🧺 au-dessus du récap, `rlMarche` ; relu à la fermeture, `rlApresFeuille`) · **St-Av prévis** (boulangers : + après-midi − reste d'hier ;
+touriers : le plus grand avec son **réassort**, modifiable aussi) · **Veigné / Tours réassort** (touriers : surgelé en caisses `reapproCmdEnCaisses`, colonnes cachées d'office,
+case ❄️ `lbdd_rl_vt`) · 💼 pros et ⭐ clients **en lecture** · total en pièces. Modifier = **code chef boulanger `local_boul_chef`** (nouveau, BackOffice → Codes et accès,
+facultatif pour le verrou) / **chef tourier `local_tour_chef`**, ou code maître. Écrit `updated_by` = `chef_boul` / `chef_tour` ; un réassort posé ici = envoyé (`sent_at`,
+`supplier local`) ; « ✏️ chef » côté boutique pour les 3 chefs (`CHEF_BY`, `chefMkHtml`). **Feuille 🧺 : « 👤 + Ajouter un client »** (`mfEdAjouterClient`) : nom tapé, quantité,
+🔪, BC / PTC → `marche_commandes`, Cmd = somme ; une Cmd tapée à la main sans nom devient une ligne « Sans nom ». A4. Pas de SQL. Fiches d'aide `aide.html?role=chefboul` / `cheftour`. Test : spec 100.
 **v20.367 — Récap du jour pour les 3 boutiques** (Phil, 10/12 : « oui fais le récap du jour 3 boutiques ») : en haut du 📋 Récap du jour,
 boutons **Veigné / Tours / St-Avertin / Les 3** (+ « Autre lieu… » : Le Local, marchés). « Les 3 » = les retraits des trois boutiques, **pastille de
 la boutique** sur chaque ligne, Matin / Après-midi selon la coupure de chaque boutique, feuille A4 « Retraits à Veigné, Tours et St-Avertin ».

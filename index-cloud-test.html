@@ -2784,7 +2784,7 @@ outline: none; border-color: var(--gold); background: white;
 /* v20.366 — 🗓️ Production de la semaine */
 .ps-box { max-width:1100px; width:96vw; max-height:94vh; overflow-y:auto; }
 /* v20.428 — ✏️ Récap pâtisserie du jour */
-#rp-modal { z-index: 600; }
+#rp-modal, #rl-modal { z-index: 600; }
 .rp-box { max-width:1000px; width:96vw; max-height:94vh; overflow-y:auto; }
 .rp-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0 10px; }
 .rp-bar .rp-q { flex:1; min-width:140px; padding:7px 10px; border:1px solid var(--gold-light); border-radius:8px; font-size:14px; }
@@ -2976,6 +2976,7 @@ body.mf-open{overflow:hidden}
 .mfe-sec{margin-top:8px;padding:8px 0 4px;border-top:1px solid #F0E8D8;font-weight:700;color:var(--brown-mid)}
 .mfe-cl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 0}.mfe-cn{flex:1 1 140px;font-weight:600}
 .mfe-cl .mfe-step{margin-left:0}.mfe-cl .mfe-step button{width:36px;height:36px}.mfe-cl .mfe-step input{width:46px;height:36px}
+.mfe-cn-in{flex:1 1 140px;padding:6px 8px;border:1px solid var(--gold);border-radius:8px;font-size:15px}.mfe-addcl{margin:6px 0 2px}
 .mfe-off .mfe-cn{text-decoration:line-through;color:var(--grey-light)}.mfe-del{color:var(--red);font-weight:600}
 .mfe-tg{min-height:34px;padding:0 10px;border-radius:17px;border:1.5px solid #e2d6bb;background:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
 .mfe-tg.on{background:var(--gold);border-color:var(--gold);color:#fff}
@@ -3216,7 +3217,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.417"></script>
-<script src="recap-pat.js?v=20.428"></script><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="recap-pat.js?v=20.428"></script><script src="recap-local.js?v=20.429"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3228,7 +3229,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.428';
+const APP_VERSION  = 'v20.429';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5766,6 +5767,10 @@ async function feteAdminMove(id, dir) {
   setSyncStatus('ok'); renderAdminFetes();
 }
 
+// v20.429 — « ✏️ chef » : chiffre posé depuis un récap du jour (pâtissier de Veigné, boulanger ou tourier du Local)
+const CHEF_BY = { chef_pat: 'chef pâtissier', chef_boul: 'chef boulanger', chef_tour: 'chef tourier' };
+function chefMkHtml(by) { return CHEF_BY[by] ? '<span class="chef-mk" title="Chiffre posé par le ' + CHEF_BY[by] + '">✏️ chef</span>' : ''; }
+
 // === REAPPRO ===
 async function loadReappros(b) {
 const { data, error } = await supa.from('reappros').select('*')
@@ -5779,7 +5784,7 @@ avoir: r.avoir || '',
 commander: r.commander || '',
 previs: r.previs == null ? '' : String(r.previs).replace('.', ','),
 sent_at: r.sent_at || null,
-by: r.updated_by || null   // v20.428 — 'chef_pat' = posé par le chef pâtissier
+by: r.updated_by || null   // v20.428 — 'chef_pat' = posé par le chef pâtissier ; v20.429 'chef_boul' / 'chef_tour' (Local)
 };
 });
 autoCopyLastWeekDate = null;
@@ -6060,7 +6065,8 @@ reapprosData[r.product_id] = {
 avoir: r.avoir || '',
 commander: r.commander || '',
 previs: r.previs == null ? '' : String(r.previs).replace('.', ','),
-sent_at: r.sent_at || null
+sent_at: r.sent_at || null,
+by: r.updated_by || null
 };
 renderReapproByContext();
 showToast("MAJ d'un autre appareil", 'sync');
@@ -6570,7 +6576,7 @@ else if (p.unit) unitParts.push(escapeHtml(p.unit));
 if (condTxt) unitParts.push(escapeHtml(condTxt));
 if (cibleTxt) unitParts.push('<span style="color:var(--gold-dark);font-weight:600">' + cibleTxt + '</span>');
 const unitLine = unitParts.join(' · ');
-html += '<div><div class="produit-name">' + escapeHtml(p.name) + (val.by === 'chef_pat' ? '<span class="chef-mk" title="Chiffre posé par le chef pâtissier">✏️ chef</span>' : '') + '</div><div class="produit-unit">' + unitLine
+html += '<div><div class="produit-name">' + escapeHtml(p.name) + chefMkHtml(val.by) + '</div><div class="produit-unit">' + unitLine
   + ((type !== 'previs' && isSent) ? envoiChipForShop(p, currentBoutique, parseQty(val.commander) > 0) : '')   // v20.270 — « 150 / 200 envoyés · reste 50 vers 10h »
   + '</div></div>';
 if (type === 'previs') {
@@ -10002,6 +10008,9 @@ function psSources(site, atelier) {
   return ['to', 'pr', 'sp'];
 }
 function psRecapPat() { return !!psState && psState.site === 'veigne' && (psState.atelier === 'pat' || psState.atelier === 'tout'); }
+// v20.429 — Le Local : récap du jour modifiable par le chef boulanger / tourier (recap-local.js)
+function psRecapLocal() { return !!psState && psState.site === 'local'; }
+function psOuvrirRecap(iso) { if (psRecapLocal()) openRecapLocal(psState.atelier, iso); else openRecapPat(iso); }
 function psJourRecap() { const t = todayISO(), s = psState; return s && (t < s.start || t > addDays(s.start, 6)) ? s.start : t; }
 function psSrcLbl(site, k) {
   const L = {
@@ -10315,7 +10324,8 @@ function renderProdSemaine() {
     + '<div class="modal-title" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>🗓️ Production de la semaine · ' + escapeHtml(BOUTIQUE_NAMES[s.site] || s.site) + '</span>'
     + '<button type="button" class="btn-gold-sm" onclick="closeProdSemaine()">✕ Fermer</button></div>'
     + '<div class="rj-bar">' + (PS_ATELIERS[s.site].length > 1 ? seg('atelier', s.atelier, PS_ATELIERS[s.site]) : '') + seg('vue', s.vue, [['produit', 'Par produit'], ['source', 'Pour qui']])
-    + (psRecapPat() ? '<button type="button" class="btn-gold-sm" onclick="openRecapPat(psJourRecap())">✏️ Récap pâtisserie du jour</button>' : '') + '</div>'
+    + (psRecapPat() ? '<button type="button" class="btn-gold-sm" onclick="openRecapPat(psJourRecap())">✏️ Récap pâtisserie du jour</button>' : '')
+    + (psRecapLocal() ? '<button type="button" class="btn-gold-sm" onclick="openRecapLocal(psState.atelier, psJourRecap())">✏️ Récap ' + (psState.atelier === 'tour' ? 'touriers' : 'boulangers') + ' du jour</button>' : '') + '</div>'
     + '<div class="pw-week-nav"><button class="tour-btn" onclick="psWeek(-1)">◀</button><div><strong>Semaine du ' + escapeHtml(formatDateFr(s.start)) + '</strong><br><span>au ' + escapeHtml(formatDateFr(d1)) + (isCur ? ' · en cours' : '') + '</span></div><button class="tour-btn" onclick="psWeek(1)">▶</button></div>'
     + (isCur ? '' : '<div style="text-align:center;margin-bottom:8px"><button class="btn-gold-sm" onclick="psWeek(0)">⏎ Revenir à la semaine en cours</button></div>');
   if (s.loading || !s.data) { el.innerHTML = h + '<div class="empty-state">Chargement de la semaine…</div></div>'; el.classList.add('show'); return; }
@@ -10324,8 +10334,8 @@ function renderProdSemaine() {
     return '<label><input type="checkbox" ' + (R.off.indexOf(k) === -1 ? 'checked' : '') + ' onchange="psToggleSrc(\'' + k + '\', this.checked)"><span class="ps-dot" style="background:' + PS_SRC_COL[k] + '"></span>' + escapeHtml(psSrcLbl(s.site, k)) + '</label>';
   }).join('') + '</div>';
   const head = function(first) {
-    const rp = psRecapPat();   // v20.428 — Veigné pâtisserie : un appui sur un jour = le récap modifiable du chef
-    return '<thead><tr><th>' + first + '</th>' + R.days.map(function(iso, i) { const dd = new Date(iso + 'T12:00'); return '<th class="' + (iso === todayISO() ? 'today' : '') + (rp ? ' ps-tap' : '') + '"' + (rp ? ' onclick="openRecapPat(\'' + iso + '\')" title="Récap pâtisserie du jour (modifiable par le chef)"' : '') + '>' + GRID_DOW[i] + '<br><span>' + dd.getDate() + (rp ? ' ✏️' : '') + '</span></th>'; }).join('') + '<th>Semaine</th></tr></thead>';
+    const rp = psRecapPat() || psRecapLocal();   // v20.428 — Veigné pâtisserie (v20.429 : Local) : un appui sur un jour = le récap modifiable du chef
+    return '<thead><tr><th>' + first + '</th>' + R.days.map(function(iso, i) { const dd = new Date(iso + 'T12:00'); return '<th class="' + (iso === todayISO() ? 'today' : '') + (rp ? ' ps-tap' : '') + '"' + (rp ? ' onclick="psOuvrirRecap(\'' + iso + '\')" title="Récap du jour (modifiable par le chef)"' : '') + '>' + GRID_DOW[i] + '<br><span>' + dd.getDate() + (rp ? ' ✏️' : '') + '</span></th>'; }).join('') + '<th>Semaine</th></tr></thead>';
   };
   const catOrder = Object.keys(CAT_LABELS);
   const sortRows = function(list) {
@@ -11923,7 +11933,8 @@ async function marcheFeuilleCharger() {
 }
 function marcheFeuilleSet(mid, date) { marcheFeuille.mid = mid; marcheFeuille.date = date; marcheFeuilleCharger(); }
 function marcheFeuilleFam(f) { marcheFeuille.fam = f; try { localStorage.setItem('lbdd_mf_fam', f); } catch (e) {} renderMarcheFeuille(); }
-function marcheFeuilleFermer() { mfEd = null; const ed = document.getElementById('mfe-ov'); if (ed) ed.remove(); marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open'); }
+function marcheFeuilleFermer() { mfEd = null; const ed = document.getElementById('mfe-ov'); if (ed) ed.remove(); marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open');
+  if (typeof rlApresFeuille === 'function') rlApresFeuille(); }   // v20.429 — revenu dans le récap du Local : chiffres relus
 // Lignes de la famille affichée, dans l'ordre du Tableau marché
 function marcheFeuilleLignes() {
   const s = marcheFeuille, out = [], vus = {};
@@ -11993,19 +12004,24 @@ function mfEdRender() {
     + '<div class="mfe-sub">' + escapeHtml(MARKET_LABELS_SHORT[s.mid] || s.mid) + ' · ' + escapeHtml(formatDateFr(s.date)) + '</div>';
   h += '<div class="mfe-row"><b>🧺 Marché</b> <small>(le stand)</small>' + mfEdStepHtml(mfEd.marche, 'mfEdStep(\'marche\',-1)', 'mfEdStep(\'marche\',1)', 'mfEdSet(\'marche\',this.value)') + '</div>' + mfEdCuHtml('marche', mfEd.marche);
   if (avecCarnet) {
-    h += '<div class="mfe-sec">👤 Commandes clients (carnet)</div>';
+    h += '<div class="mfe-sec">👤 Commandes clients</div>';
     mfEd.lignes.forEach(function(l, i) {
-      h += '<div class="mfe-cl' + (l.qty ? '' : ' mfe-off') + '"><span class="mfe-cn">' + escapeHtml(l.client) + (l.note ? ' <small>(' + escapeHtml(l.note) + ')</small>' : '') + '</span>'
+      h += '<div class="mfe-cl' + (l.qty ? '' : ' mfe-off') + '">' + (l._new
+        ? '<input type="text" class="mfe-cn-in" placeholder="Nom du client" value="' + escapeHtml(l.client) + '" oninput="mfEd.lignes[' + i + '].client=this.value">'
+        : '<span class="mfe-cn">' + escapeHtml(l.client) + (l.note ? ' <small>(' + escapeHtml(l.note) + ')</small>' : '') + '</span>')
         + mfEdStepHtml(l.qty, 'mfEdLigne(' + i + ',-1)', 'mfEdLigne(' + i + ',1)', 'mfEdLigneSet(' + i + ',this.value)')
         + (pain ? '<button type="button" class="mfe-tg' + (l.tranche ? ' on' : '') + '" onclick="mfEdLigneTr(' + i + ')">🔪</button>'
           + ['bc', 'ptc'].map(function(t) { return '<button type="button" class="mfe-tg' + (l.cuisson === t ? ' on' : '') + '" onclick="mfEdLigneCu(' + i + ',\'' + t + '\')">' + t.toUpperCase() + '</button>'; }).join('') : '')
         + (l.qty ? '' : '<small class="mfe-del">sera retirée</small>') + '</div>';
     });
     const so = marcheCmdSomme(mfEd.pid, mfEd.lignes);
-    h += '<div class="mfe-hint">Cmd = ' + formatQty(so.commande) + (pain ? ' · Cmd 🔪 = ' + formatQty(so.commande_tranchee) : '') + ' (somme du carnet). À 0 = la ligne du client est retirée.</div>';
+    h += '<div class="mfe-hint">Cmd = ' + formatQty(so.commande) + (pain ? ' · Cmd 🔪 = ' + formatQty(so.commande_tranchee) : '') + ' (somme des clients). À 0 = la ligne du client est retirée.</div>'
+      + '<button type="button" class="btn-grey-sm mfe-addcl" onclick="mfEdAjouterClient()">👤 + Ajouter un client</button>';
   } else {
     h += '<div class="mfe-row"><b>Cmd</b>' + mfEdStepHtml(mfEd.commande, 'mfEdStep(\'commande\',-1)', 'mfEdStep(\'commande\',1)', 'mfEdSet(\'commande\',this.value)') + '</div>' + mfEdCuHtml('commande', mfEd.commande);
     if (pain) h += '<div class="mfe-row"><b>Cmd 🔪</b> <small>(tranchées)</small>' + mfEdStepHtml(mfEd.commande_tranchee, 'mfEdStep(\'commande_tranchee\',-1)', 'mfEdStep(\'commande_tranchee\',1)', 'mfEdSet(\'commande_tranchee\',this.value)') + '</div>' + mfEdCuHtml('commande_tranchee', mfEd.commande_tranchee);
+    h += '<button type="button" class="btn-grey-sm mfe-addcl" onclick="mfEdAjouterClient()">👤 + Ajouter un client</button>'
+      + '<div class="mfe-hint">Avec un nom : la commande est suivie par client (comme le carnet), Cmd = la somme des clients.</div>';
   }
   if (marcheV397) {
     h += '<div class="mfe-row"><b>↩️ Retour</b>' + mfEdStepHtml(mfEd.retour, 'mfEdStep(\'retour\',-1)', 'mfEdStep(\'retour\',1)', 'mfEdSet(\'retour\',this.value)') + '</div>';
@@ -12032,6 +12048,17 @@ function mfEdLigneSet(i, v) { mfEd.lignes[i].qty = mfEdNum(v); mfEdRender(); }
 function mfEdLigneTr(i) { mfEd.lignes[i].tranche = !mfEd.lignes[i].tranche; mfEdRender(); }
 function mfEdLigneCu(i, t) { const l = mfEd.lignes[i]; l.cuisson = l.cuisson === t ? null : t; mfEdRender(); }
 function mfEdDest(d) { mfEd.dest = mfEd.dest === d ? null : d; mfEdRender(); }
+// v20.429 — Phil (21/12) : « rentrer les noms des clients pour les marchés à la main si besoin ». Une ligne client de plus (nom tapé).
+// Le premier client d'un produit dont la Cmd était tapée à la main : cette Cmd devient une ligne « Sans nom » (rien n'est perdu).
+function mfEdAjouterClient() {
+  if (!mfEd.lignes.length) {
+    if (mfEd.commande) mfEd.lignes.push({ _new: true, product_id: mfEd.pid, client: 'Sans nom', qty: mfEd.commande, tranche: false, cuisson: null, note: '' });
+    if (mfEd.commande_tranchee) mfEd.lignes.push({ _new: true, product_id: mfEd.pid, client: 'Sans nom', qty: mfEd.commande_tranchee, tranche: true, cuisson: null, note: '' });
+  }
+  mfEd.lignes.push({ _new: true, product_id: mfEd.pid, client: '', qty: 1, tranche: false, cuisson: null, note: '' });
+  mfEdRender();
+  const ins = document.querySelectorAll('#mfe-ov .mfe-cn-in'); if (ins.length) ins[ins.length - 1].focus();
+}
 async function mfEdEnregistrer() {
   const s = marcheFeuille; if (!mfEd || mfEd.busy || !s) return;
   mfEd.busy = true; mfEdRender();
@@ -12039,8 +12066,16 @@ async function mfEdEnregistrer() {
     const pid = mfEd.pid;
     // 1. Lignes du carnet corrigées
     if (mfEd.lignes.length) {
+      const nouv = mfEd.lignes.filter(function(l) { return l._new && l.qty; });
+      if (nouv.some(function(l) { return !String(l.client || '').trim(); })) throw new Error('il manque le nom d\'un client');
+      if (nouv.length) {
+        const pos0 = mfEd.lignes.length;
+        const r = await supa.from('marche_commandes').insert(nouv.map(function(l, i) { return { id: mcId(), tenant_id: TENANT_ID, market_id: s.mid, service_date: s.date,
+          client: String(l.client).trim(), product_id: pid, qty: l.qty, tranche: !!l.tranche, cuisson: l.cuisson || null, note: null, position: pos0 + i, created_by: DEVICE_ID }; }));
+        if (r.error) throw new Error(r.error.message);
+      }
       const aSuppr = mfEd.lignes.filter(function(l) { return !l.qty && l.id; }).map(function(l) { return l.id; });
-      const aMaj = mfEd.lignes.filter(function(l) { return l.qty && (l.qty !== l._q0 || !!l.tranche !== l._t0 || (l.cuisson || null) !== l._c0); });
+      const aMaj = mfEd.lignes.filter(function(l) { return !l._new && l.qty && (l.qty !== l._q0 || !!l.tranche !== l._t0 || (l.cuisson || null) !== l._c0); });
       for (const l of aMaj) {
         const r = await supa.from('marche_commandes').update({ qty: l.qty, tranche: !!l.tranche, cuisson: l.cuisson || null, updated_at: new Date().toISOString() }).eq('id', l.id);
         if (r.error) throw new Error(r.error.message);
@@ -12066,6 +12101,7 @@ async function mfEdEnregistrer() {
       m.product_notes = row.product_notes || ''; if (marcheV397) { m.cuisson = row.cuisson; m.retour_dest = row.retour_dest; }
     }
     showToast('✓ ' + ((mfEdProd() || {}).name || pid) + ' enregistré', 'ok');
+    if (currentMarketId === s.mid && currentMarketDate === s.date && typeof marcheCmdCharger === 'function') { try { await marcheCmdCharger(s.mid, s.date); } catch (e) {} }
     mfEd = null; mfEdRender();
     await marcheFeuilleCharger();
     if (currentBoutique === 'local' && (currentVue === 'prod_boul' || currentVue === 'prod_tour') && typeof changeProductionDate === 'function') changeProductionDate(0);
@@ -15518,7 +15554,8 @@ function renderAccessCodes() {
   const rows = [
     ['veigne', 'Veigné'], ['tours', 'Tours'], ['saint-avertin', 'St-Avertin'],
     ['veigne_pat_chef', '🧁 Chef pâtissier (gérer catalogue)'],
-    ['local_tour_chef', '🥐 Chef tourier (gérer catalogue)'],
+    ['local_tour_chef', '🥐 Chef tourier (gérer catalogue, récap du jour)'],
+    ['local_boul_chef', '🥖 Chef boulanger (récap du jour du Local)'],   // v20.429
     ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)'],
     ['backoffice', '🔒 BackOffice'],   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
     ['allergenes', '🥜 Page Allergènes (Élodie)'],   // v20.393 — n'ouvre que allergenes.html
@@ -15575,7 +15612,7 @@ function copierLienAllergenes() {
 // v20.378 — « Prêt pour le verrou ? » : chaque code obligatoire à 6 chiffres solides (Phil change les codes boutique par boutique)
 const VERROU_CODES = [['backoffice', '🔒 BackOffice'], ['master', '🔑 Code maître'], ['local', 'Le Local'], ['veigne', 'Veigné'], ['tours', 'Tours'],
   ['saint-avertin', 'St-Avertin'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés']];
-const VERROU_FACULTATIFS = [['veigne_pat_chef', '🧁 Chef pâtissier'], ['local_tour_chef', '🥐 Chef tourier']];
+const VERROU_FACULTATIFS = [['veigne_pat_chef', '🧁 Chef pâtissier'], ['local_tour_chef', '🥐 Chef tourier'], ['local_boul_chef', '🥖 Chef boulanger']];
 function verrouEtat(bid, facultatif) {
   const c = String((boutiqueCodes || {})[bid] || '').trim();
   if (!c) return facultatif ? { ok: true, txt: 'pas réglé (facultatif)', gris: true } : { ok: false, txt: 'pas réglé' };
@@ -22570,7 +22607,7 @@ if (error) { showToast('Erreur: ' + error.message, 'error'); return; }
 previsData = {}; previsBy = {};
 (data || []).forEach(function(r) {
 previsData[r.product_id] = r.qty == null ? '' : String(r.qty).replace('.', ',');
-if (r.updated_by === 'chef_pat') previsBy[r.product_id] = r.updated_by;   // v20.428 — « ✏️ chef »
+if (CHEF_BY[r.updated_by]) previsBy[r.product_id] = r.updated_by;   // v20.428 — « ✏️ chef » (v20.429 : boulanger / tourier aussi)
 });
 }
 let previsBy = {};
@@ -22609,7 +22646,7 @@ if (!r || r.updated_by === DEVICE_ID) return;
 if (r.service_date !== currentPrevisDate) return;
 if (r.boutique_id === currentBoutique) {
 previsData[r.product_id] = r.qty == null ? '' : String(r.qty).replace('.', ',');
-if (r.updated_by === 'chef_pat') previsBy[r.product_id] = 'chef_pat'; else delete previsBy[r.product_id];
+if (CHEF_BY[r.updated_by]) previsBy[r.product_id] = r.updated_by; else delete previsBy[r.product_id];
 if (currentVue === 'previs') renderPrevis();
 }
 if (currentVue === 'traiteur' && (currentBoutique === 'veigne' || currentBoutique === 'tours')) {
@@ -22794,7 +22831,7 @@ html += '<div class="produit-row' + (filled ? ' row-filled' : '') + planEdgeCls(
 // v20.33 — Conditionnement
 const condTxtPrv = formatConditioning(p);
 const unitLinePrv = escapeHtml(p.unit || '') + (condTxtPrv ? (p.unit ? ' · ' : '') + escapeHtml(condTxtPrv) : '');
-html += '<div><div class="produit-name">' + escapeHtml(p.name) + (previsBy[p.id] === 'chef_pat' ? '<span class="chef-mk" title="Chiffre posé par le chef pâtissier">✏️ chef</span>' : '') + '</div><div class="produit-unit">' + unitLinePrv + '</div></div>';
+html += '<div><div class="produit-name">' + escapeHtml(p.name) + chefMkHtml(previsBy[p.id]) + '</div><div class="produit-unit">' + unitLinePrv + '</div></div>';
 html += '<div class="previs-j1">' + (j1v > 0 ? j1v : '<span style="color:#bbb">-</span>') + '</div>';
 html += '<div class="prev-input-wrap">';
 html += '<input type="text" inputmode="none" readonly class="' + inputClasses + '" data-pid="' + p.id + '" data-default-pin="1" data-np-label="À produire — ' + escapeHtml(p.name) + '" value="' + escapeHtml(displayValue) + '" placeholder="-" oninput="handlePrevisInput(this)" onclick="openNumpad(this)">';
