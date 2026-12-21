@@ -7,7 +7,7 @@
      St-Av    = Prévis de St-Av quand Veigné fabrique d'après lui (veigneFaitPrevisStAv), sinon sa commande Cmd Veigné Pât.
      ⭐ Cmd   = commandes clients faites à Veigné (lecture, détail d'un appui)
      💼 Pros  = commandes pros de Veigné (lecture)
-   Regarder : libre. Modifier : code chef pâtissier (ou code maître), une fois par ouverture.
+   Regarder et modifier : sans code (v20.431, Phil : « enlève-le »).
    Écrit avec updated_by = 'chef_pat' → « ✏️ chef » côté boutique tant qu'elle n'a pas retapé.
    Commande écrite par le chef = envoyée (sent_at) : elle apparaît dans Stock Pât. et le stock baisse comme à l'envoi.
    ============================================================ */
@@ -16,7 +16,7 @@ let rpState = null;   // { iso, data, unlocked, vides, q, detail }
 
 function rpVide() { try { return localStorage.getItem('lbdd_rp_vides') === '1'; } catch (e) { return false; } }
 function openRecapPat(iso) {
-  rpState = { iso: iso || todayISO(), data: null, unlocked: false, vides: rpVide(), q: '', detail: null };
+  rpState = { iso: iso || todayISO(), data: null, unlocked: true, vides: rpVide(), q: '', detail: null };
   rpCharger();
 }
 function closeRecapPat() {
@@ -151,7 +151,7 @@ function rpRender() {
     + '<div class="pw-week-nav"><button class="tour-btn" onclick="rpJour(-1)">◀</button><div><strong>' + escapeHtml(formatDateFr(s.iso)) + '</strong>' + (s.iso === todayISO() ? '<br><span>aujourd\'hui</span>' : '') + '</div><button class="tour-btn" onclick="rpJour(1)">▶</button></div>';
   if (!s.data) { el.innerHTML = h + '<div class="empty-state">Chargement…</div></div>'; el.classList.add('show'); return; }
   const L = rpLignes();
-  h += '<div class="rp-bar">' + (s.unlocked ? '<span class="rp-ok">🔓 Modification ouverte</span>' : '<button type="button" class="btn-gold-sm" onclick="rpDeverrouiller()">🔒 Modifier (code chef pâtissier)</button>')
+  h += '<div class="rp-bar">'
     + '<input type="search" class="rp-q" placeholder="🔍 Chercher" value="' + escapeHtml(s.q) + '" oninput="rpChercher(this.value)">'
     + '<label class="rp-vides"><input type="checkbox"' + (s.vides ? ' checked' : '') + ' onchange="rpVides(this.checked)"> Seulement ce qui a un chiffre</label>'
     + '<button type="button" class="btn-gold-sm" onclick="rpImprimer()">🖨 A4</button></div>';

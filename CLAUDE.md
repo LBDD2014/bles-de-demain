@@ -421,7 +421,7 @@ et un récapitulatif modifiable par le chef pâtissier (commande et prévis maga
 bouton « ✏️ Récap pâtisserie du jour » ou appui sur un jour (✏️ dans l'en-tête). Une ligne par gâteau (fiche réassort rattachée à la fiche vendue, `pbVenteKey`) :
 **Veigné** = son Prévis (pièces) · **Tours** = sa commande Cmd Veigné Pât. (unité de la boutique, « gr. = 56 ») · **St-Av** = son Prévis quand Veigné fabrique d'après lui
 (`veigneFaitPrevisStAv`), sinon sa commande (le plus grand des deux compte) · ⭐ clients faits à Veigné et 💼 pros de Veigné en lecture (détail d'un appui) · total en pièces.
-Regarder = libre ; **modifier = code chef pâtissier** (`veigne_pat_chef`) ou code maître, une fois par ouverture. Écrit avec `updated_by = 'chef_pat'` → **« ✏️ chef »** sur la
+Regarder et **modifier = sans code** (v20.431, Phil : « enlève-le » ; la v20.428 demandait le code chef pâtissier). Écrit avec `updated_by = 'chef_pat'` → **« ✏️ chef »** sur la
 ligne côté boutique (Prévis, Cmd Veigné Pât.) jusqu'à ce qu'elle retape. **Une commande posée par le chef compte comme envoyée** (`sent_at`, `supplier veigne`) : Stock Pât.
 la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Les commandes de la carte de Noël
 sans fiche (bûches) restent dans Prod Noël / le tiroir 🎄, pas ici. Pas de SQL. Test : spec 99.

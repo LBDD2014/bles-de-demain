@@ -1,7 +1,7 @@
 /* ============================================================
    v20.428 — ✏️ Récap pâtisserie du jour (Phil, 21/12/2026, option A2) : le chef pâtissier voit et corrige, pour un jour,
    le prévis de Veigné, la commande Cmd Veigné Pât. de Tours, le prévis (ou la commande) de St-Avertin ; commandes clients
-   et pros en lecture ; code chef pour modifier ; « ✏️ chef » côté boutique.
+   et pros en lecture ; modifiable sans code (v20.431) ; « ✏️ chef » côté boutique.
    ============================================================ */
 import { preparePage, gotoApp, enterBoutique, assert, assertEq } from '../helpers/harness.mjs';
 import { makeDB, TENANT_ID } from '../helpers/fixtures.mjs';
@@ -36,7 +36,7 @@ const saisir = (page, k, kind, v) => page.evaluate(([kk, kd, vv]) => { const i =
 
 export const tests = [
   {
-    name: 'Récap pâtisserie (v20.428) — trois boutiques, code chef, prévis et commandes écrits, « ✏️ chef » côté boutique',
+    name: 'Récap pâtisserie (v20.428) — trois boutiques, sans code, prévis et commandes écrits, « ✏️ chef » côté boutique',
     fn: async (ctx) => {
       const page = await preparePage(ctx, { db: db(), nowMs: NOW });
       await gotoApp(page);
@@ -53,16 +53,11 @@ export const tests = [
       assertEq([r[1], r[2], r[4], r[6]], ['10', '2', '⭐ 3', '69'], 'Veigné 10 · Tours 2 grilles (56) · clients 3 · total 69');
       const sous = await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="pat_ecl"] td:nth-child(3) .rp-sous').innerText);
       assert(/gr\. = 56/.test(sous), 'Tours en grilles : ' + sous);
-      assert(await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="pat_ecl"] input').readOnly), 'lecture seule avant le code');
+      assert(!(await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="pat_ecl"] input').readOnly)), 'modifiable sans code (v20.431)');
+      assert(!(await page.evaluate(() => /code chef/i.test(document.querySelector('#rp-modal').innerText))), 'pas de bouton code');
       // détail clients
       await page.evaluate(() => rpDetail('pat_ecl'));
       assert(/Mme Test/.test(await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText)), 'détail : client');
-      // code chef
-      await page.evaluate(() => { rpDeverrouiller(); });
-      await page.waitForSelector('#code-overlay .np-key');
-      for (const c of '654321') await page.evaluate((x) => codeKey(x), c);
-      await page.evaluate(() => codeSubmit());
-      await page.waitForFunction(() => rpState && rpState.unlocked);
       // Veigné prévis 12
       await saisir(page, 'pat_ecl', 've', '12');
       await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'veigne' && p.product_id === 'pat_ecl' && Number(p.qty) === 12 && p.updated_by === 'chef_pat'));
