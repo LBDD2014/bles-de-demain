@@ -119,20 +119,23 @@ export const tests = [
     },
   },
   {
-    name: 'Prod Noël — code 24, objectifs de départ, magasin = objectif − commandes écrit dans le Prévis, vues atelier, saisie et recalcul',
+    name: 'Prod Noël — sans code, objectifs de départ, magasin = objectif − commandes écrit dans le Prévis, vues atelier, saisie et recalcul',
     fn: async (ctx) => {
       const page = await preparePage(ctx, { db: db(), nowMs: NOW });
       await gotoApp(page);
       await enterBoutique(page, 'veigne');
       const tabs = await page.evaluate(() => [...document.querySelectorAll('#bottom-nav .bnav-item')].map((b) => b.dataset.vue));
       assert(tabs.includes('prod_noel'), 'onglet Prod Noël présent en décembre : ' + tabs);
-      await page.evaluate(() => { setVue('prod_noel'); });
-      await page.waitForSelector('#code-overlay.show');
-      await taper(page, '11');
-      assert(await page.evaluate(() => document.getElementById('code-overlay').classList.contains('show')), 'mauvais code refusé');
-      await page.evaluate(() => { _codeBuffer = ''; });
-      await taper(page, '24');
+      // v20.426 — plus de code ; un 2e appui pendant le chargement ne relance rien ; le magasin s'écrit juste après l'affichage
+      const lectures = await page.evaluate(async () => {
+        let n = 0; const f = supa.from.bind(supa); supa.from = (t) => { if (t === 'special_orders') n++; return f(t); };
+        const a = setVue('prod_noel'); setVue('prod_noel'); setVue('prod_noel'); await a;
+        supa.from = f; return n;
+      });
+      assert(!(await page.evaluate(() => document.getElementById('code-overlay').classList.contains('show'))), 'aucun code demandé');
+      assertEq(lectures, 1, 'les commandes lues une seule fois (appuis répétés ignorés, recalcul sans relecture)');
       await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.waitForFunction(() => { const v = window.__mockDB.previs.find((p) => p.boutique_id === 'veigne' && p.product_id === 'vp_tra' && p.service_date.endsWith('-12-24')); return v && +v.qty === 789; }, null, { timeout: 8000 }).catch(() => {});
 
       // Objectifs de départ
       assertEq(await obj(page, 'veigne', 'vp_tra'), 800, 'Veigné Tradition : prévu 800 (écart + = trop produit, on garde le prévu)');

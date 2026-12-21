@@ -437,7 +437,10 @@ seulement sur les commandes de sa boutique. Feuille A4 « Les 3 » : n° avec la
 
 **🎄 Prod Noël (v20.370, 10/12/2026, maquette `fetes-pains-mockup.html`, migration `migration-v20.370-fete-objectifs.sql` à lancer)** :
 Phil : un visuel pour les **24, 25 et 31 décembre**, prévu / fait 2025 (ses feuilles papier de Veigné) et 2026. Onglet **« 🎄 Prod Noël »** du 15/11 au
-31/12 dans Veigné, Tours, St-Avertin, Le Local et BackOffice, **code 24** (ou maître) une fois par session (`noelUnlocked`).
+31/12 dans Veigné, Tours, St-Avertin, Le Local et BackOffice, ~~code 24~~ **sans code depuis la v20.426** (21/12, Phil : « on a du mal à cliquer sur Prod Noël, à Veigné surtout »). **v20.426 — ouverture rapide** :
+  tout est lu en même temps (42 lectures l'une après l'autre → 13 en parallèle, 4 s → 1,5 s au bureau), le recalcul magasin = objectif − commandes se fait
+  **après l'affichage** avec ce qui vient d'être lu (`noelRecalc(site, date, pre)`), message « 🎄 Ouverture de Prod Noël… », un appui pendant le chargement
+  ne relance rien (`prodNoelOuverture`).
 - **Écart des feuilles** (Phil) : 2ᵉ colonne = ce qui a été **fait** (magasin + commandes + rajout ; les « kg » sont une erreur) ; **+ = on avait
   trop produit, − = à enlever cette année** → **objectif de départ à Veigné = prévu 2025, moins l'écart quand il est négatif** (`noelDefaut2025`).
 - **Objectif = magasin + commandes** (`fete_objectifs` : site × jour × `product_id` TEXT, clé `noel_…` pour un pain sans fiche). Chaque commande
