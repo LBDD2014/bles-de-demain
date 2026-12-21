@@ -297,7 +297,7 @@ export const tests = [
       await page.evaluate(() => prodNoelObjectif('noel_buchette_tourangelle', '20'));
       await page.waitForFunction(() => { const tr = document.querySelector('.pn-t tr[data-k="noel_buchette_tourangelle"]'); return tr && tr.cells[3].innerText.trim() === '17'; });
       assertEq(await obj(page, 'veigne', 'noel_buchette_tourangelle'), 20, 'objectif gardé');
-      assertEq(await prev(page, 'veigne', 'noel_buchette_tourangelle'), null, 'rien dans le Prévis');
+      await page.waitForFunction(() => (window.__mockDB.previs || []).some((p) => p.boutique_id === 'veigne' && p.product_id === 'noel_buchette_tourangelle' && Number(p.qty) === 17));   // v20.427 — bûchette : magasin au Prévis
       await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
       assertEq((await ligne(page, 'noel_bouchees_reine'))[1], '6', 'bouchées à la reine St-Av');
       assert(await ligne(page, 'noel_buchette_ecureuil'), 'St-Av : toutes les lignes, pour taper l\'objectif');
@@ -310,6 +310,47 @@ export const tests = [
       assert(!(await ligne(page, 'vv_xyz')), 'Tours : la briochette commandée à St-Av n\'y est pas');
       assert(grp.includes('🟣 Fait à Veigné'), 'Tours : chouquette faite à Veigné ' + grp);
       assertEq(await page.evaluate(() => localStorage.getItem('lbdd_pn_fam')), 't', 'famille retenue sur la tablette');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
+  },
+  {
+    name: 'Prod Noël (v20.427) — bûches et bûchettes : le magasin s\'écrit dans le Prévis de Veigné et St-Avertin, pas Tours ni les douceurs',
+    fn: async (ctx) => {
+      const d = db();
+      const pat = (id, name, cat) => ({ id, tenant_id: T, name, category: cat, actif: true, usage: 'both', supply_by_boutique: sup({ veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'veigne' }) });
+      d.products.push(pat('noel_buche_ecureuil', 'Bûche Écureuil (grande)', 'patisserie_gros'), pat('noel_buchette_ecureuil', 'Bûchette Écureuil', 'patisserie_petits'));
+      d.previs.push({ tenant_id: T, boutique_id: 'saint-avertin', product_id: 'noel_buche_ecureuil', service_date: J24, qty: 15 });   // déjà tapé par la boutique = magasin
+      d.special_orders.push({ id: 'b1', tenant_id: T, origin_shop: 'saint-avertin', production_shop: 'veigne', customer_name: 'C b1', customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J24, pickup_time: '10:00', status: 'confirmee', notes: null });
+      d.special_order_items.push({ id: 'b1-0', order_id: 'b1', notes: null, tranche: false, position: 0, product_id: null, product_name_custom: 'Bûche Écureuil Grande', qty: 2 });
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => setVue('prod_noel'));
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => { prodNoelFam('p'); prodNoelSet('vue', 'saint-avertin'); });
+      // 1re ouverture : objectif = prévis déjà tapé + commandes, le Prévis ne bouge pas
+      assertEq(await obj(page, 'saint-avertin', 'noel_buche_ecureuil'), 17, 'objectif = 15 au Prévis + 2 commandées');
+      await page.waitForTimeout(300);
+      assertEq(await prev(page, 'saint-avertin', 'noel_buche_ecureuil'), 15, 'Prévis St-Av inchangé');
+      let r = await ligne(page, 'noel_buche_ecureuil');
+      assertEq([r[1], r[3], r[4]], ['2', '15', '17'], 'Cmd 2 · Magasin 15 · Total 17');
+      // le chef tape le total : le Prévis suit
+      await page.evaluate(() => prodNoelObjectif('noel_buche_ecureuil', '25'));
+      await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'saint-avertin' && p.product_id === 'noel_buche_ecureuil' && Number(p.qty) === 23));
+      // douceurs : rien au Prévis
+      await page.evaluate(() => prodNoelObjectif('noel_mignardises_9', '8'));
+      await page.waitForTimeout(200);
+      assertEq(await prev(page, 'saint-avertin', 'noel_mignardises_9'), null, 'mignardises : pas de Prévis');
+      // Tours : total repère, rien au Prévis
+      await page.evaluate(() => prodNoelSet('vue', 'tours'));
+      await page.evaluate(() => prodNoelObjectif('noel_buchette_ecureuil', '12'));
+      await page.waitForTimeout(200);
+      assertEq(await prev(page, 'tours', 'noel_buchette_ecureuil'), null, 'Tours : pas de Prévis');
+      assert(/Cmd Veigné Pât/.test(await page.evaluate(() => document.querySelector('.pn-info').innerText)), 'Tours : rappel Cmd Veigné Pât.');
+      // Prévis tapé dans Ventes un jour de Noël = le magasin : l'objectif suit
+      await page.evaluate(() => noelPrevisSaisi('noel_buchette_ecureuil', 'veigne', '2026-12-24', 10));
+      assertEq(await obj(page, 'veigne', 'noel_buchette_ecureuil'), 10, 'Veigné : objectif = prévis tapé (aucune commande)');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }
