@@ -3217,7 +3217,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.417"></script>
-<script src="recap-pat.js?v=20.428"></script><script src="recap-local.js?v=20.429"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="recap-pat.js?v=20.428"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3229,7 +3229,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.429';
+const APP_VERSION  = 'v20.430';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -15554,8 +15554,7 @@ function renderAccessCodes() {
   const rows = [
     ['veigne', 'Veigné'], ['tours', 'Tours'], ['saint-avertin', 'St-Avertin'],
     ['veigne_pat_chef', '🧁 Chef pâtissier (gérer catalogue)'],
-    ['local_tour_chef', '🥐 Chef tourier (gérer catalogue, récap du jour)'],
-    ['local_boul_chef', '🥖 Chef boulanger (récap du jour du Local)'],   // v20.429
+    ['local_tour_chef', '🥐 Chef tourier (gérer catalogue)'],
     ['local', 'Le Local'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés (Amboise, Beaujardin)'], ['master', '🔑 Code maître (ouvre tout)'],
     ['backoffice', '🔒 BackOffice'],   // v20.373 — le code du cadenas de l'accueil (avant : écrit dans l'app)
     ['allergenes', '🥜 Page Allergènes (Élodie)'],   // v20.393 — n'ouvre que allergenes.html
@@ -15612,7 +15611,7 @@ function copierLienAllergenes() {
 // v20.378 — « Prêt pour le verrou ? » : chaque code obligatoire à 6 chiffres solides (Phil change les codes boutique par boutique)
 const VERROU_CODES = [['backoffice', '🔒 BackOffice'], ['master', '🔑 Code maître'], ['local', 'Le Local'], ['veigne', 'Veigné'], ['tours', 'Tours'],
   ['saint-avertin', 'St-Avertin'], ['livreur', 'Livreur'], ['marche', '🛒 Marchés']];
-const VERROU_FACULTATIFS = [['veigne_pat_chef', '🧁 Chef pâtissier'], ['local_tour_chef', '🥐 Chef tourier'], ['local_boul_chef', '🥖 Chef boulanger']];
+const VERROU_FACULTATIFS = [['veigne_pat_chef', '🧁 Chef pâtissier'], ['local_tour_chef', '🥐 Chef tourier']];
 function verrouEtat(bid, facultatif) {
   const c = String((boutiqueCodes || {})[bid] || '').trim();
   if (!c) return facultatif ? { ok: true, txt: 'pas réglé (facultatif)', gris: true } : { ok: false, txt: 'pas réglé' };

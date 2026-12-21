@@ -60,9 +60,7 @@ export const tests = [
       assert(/après-midi 10/.test(sous) && /reste 5/.test(sous), 'détail St-Av : ' + sous);
       r = await ligne(page, 'pdm');
       assertEq([r[3], r[7]], ['6', '6'], 'pain de mie Veigné 6');
-      assert(await page.evaluate(() => document.querySelector('#rl-modal tr[data-k="vt_trad"] input').readOnly), 'lecture seule avant le code');
-      await code(page, 'rlDeverrouiller', '112233');
-      await page.waitForFunction(() => rlState && rlState.unlocked);
+      assert(!(await page.evaluate(() => document.querySelector('#rl-modal tr[data-k="vt_trad"] input').readOnly)), 'modifiable sans code (v20.430)');
       await saisir(page, 'vt_trad', 'pv', 'saint-avertin', '40');
       await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'saint-avertin' && p.product_id === 'vt_trad' && Number(p.qty) === 40 && p.updated_by === 'chef_boul'));
       r = await ligne(page, 'vt_trad');
@@ -101,8 +99,6 @@ export const tests = [
       await page.evaluate(() => rlSet('vt', true));
       r = await ligne(page, 'vp_croissant');
       assertEq([r[4], r[8]], ['2', '210'], 'congélo affiché : Veigné 2 caisses = 140');
-      await code(page, 'rlDeverrouiller', '445566');
-      await page.waitForFunction(() => rlState && rlState.unlocked);
       await saisir(page, 'vp_croissant', 'reap', 'saint-avertin', '2');
       await page.waitForFunction(() => window.__mockDB.reappros.some((p) => p.boutique_id === 'saint-avertin' && p.product_id === 'vp_croissant' && String(p.commander) === '2' && p.updated_by === 'chef_tour'));
       await page.evaluate(() => rlSet('vt', false));

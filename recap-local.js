@@ -9,7 +9,7 @@
                   réassort (modifiable aussi, en pièces sauf fiche en caisses), − reste d'hier
      Veigné / Tours = leur réassort au Local (modifiable ; touriers = surgelé en caisses, colonnes cachées d'office : congélo)
      💼 Pros, ⭐ Clients = lecture (une commande pro se corrige dans l'onglet Pros)
-   Regarder : libre. Modifier : code chef boulanger (local_boul_chef) / chef tourier (local_tour_chef), ou code maître.
+   Regarder et modifier : sans code (v20.430, Phil : « ne mets pas de code »).
    Écrit avec updated_by = 'chef_boul' / 'chef_tour' → « ✏️ chef » côté boutique ; un réassort posé ici compte comme envoyé.
    ============================================================ */
 let rlState = null;   // { at, iso, data, unlocked, vides, vt, q, detail, modif, feuille }
@@ -19,7 +19,8 @@ const RL_CODE = { boul: 'local_boul_chef', tour: 'local_tour_chef' };
 function rlLs(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : v === '1'; } catch (e) { return def; } }
 function openRecapLocal(at, iso) {
   at = at === 'tour' ? 'tour' : 'boul';
-  rlState = { at: at, iso: iso || todayISO(), data: null, unlocked: false, vides: rlLs('lbdd_rl_vides_' + at, true), vt: at === 'boul' ? true : rlLs('lbdd_rl_vt', false), q: '', detail: null };
+  rlState = { at: at, iso: iso || todayISO(), data: null, unlocked: true,   // v20.430 — Phil : « ne mets pas de code »
+    vides: rlLs('lbdd_rl_vides_' + at, true), vt: at === 'boul' ? true : rlLs('lbdd_rl_vt', false), q: '', detail: null };
   rlCharger();
 }
 function closeRecapLocal() {
@@ -251,7 +252,7 @@ function rlRender() {
     + '<div class="pw-week-nav"><button class="tour-btn" onclick="rlJour(-1)">◀</button><div><strong>' + escapeHtml(formatDateFr(s.iso)) + '</strong>' + (s.iso === todayISO() ? '<br><span>aujourd\'hui</span>' : '') + '</div><button class="tour-btn" onclick="rlJour(1)">▶</button></div>';
   if (!s.data) { el.innerHTML = h + '<div class="empty-state">Chargement…</div></div>'; el.classList.add('show'); return; }
   const L = rlLignes(), cols = rlCols();
-  h += '<div class="rp-bar">' + (s.unlocked ? '<span class="rp-ok">🔓 Modification ouverte</span>' : '<button type="button" class="btn-gold-sm" onclick="rlDeverrouiller()">🔒 Modifier (code chef ' + (s.at === 'tour' ? 'tourier' : 'boulanger') + ')</button>')
+  h += '<div class="rp-bar">'
     + (s.data.marches.length ? '<button type="button" class="btn-gold-sm" onclick="rlClientMarche()">👤 + Client marché</button>' : '')
     + '<input type="search" class="rp-q" placeholder="🔍 Chercher" value="' + escapeHtml(s.q) + '" oninput="rlChercher(this.value)">'
     + '<label class="rp-vides"><input type="checkbox"' + (s.vides ? ' checked' : '') + ' onchange="rlSet(\'vides\',this.checked)"> Seulement ce qui a un chiffre</label>'
