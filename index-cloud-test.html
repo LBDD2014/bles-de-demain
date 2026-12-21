@@ -2783,6 +2783,27 @@ outline: none; border-color: var(--gold); background: white;
 .pw-grid tr.pw-site td { text-align:left; font-weight:700; background:var(--gold-light); color:var(--brown); }
 /* v20.366 — 🗓️ Production de la semaine */
 .ps-box { max-width:1100px; width:96vw; max-height:94vh; overflow-y:auto; }
+/* v20.428 — ✏️ Récap pâtisserie du jour */
+#rp-modal { z-index: 600; }
+.rp-box { max-width:1000px; width:96vw; max-height:94vh; overflow-y:auto; }
+.rp-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0 10px; }
+.rp-bar .rp-q { flex:1; min-width:140px; padding:7px 10px; border:1px solid var(--gold-light); border-radius:8px; font-size:14px; }
+.rp-ok { color:var(--green); font-weight:700; font-size:13px; }
+.rp-vides { font-size:12px; color:var(--brown-mid); display:flex; gap:4px; align-items:center; }
+.rp-t th span { font-size:10px; font-weight:400; opacity:.8; }
+.rp-t th.cc-ve { color:var(--c-veigne); } .rp-t th.cc-to { color:var(--green); } .rp-t th.cc-sa { color:var(--c-sa); }
+.rp-t th.cc-cmd, .rp-t td.cc-cmd.has { color:var(--gold-dark); } .rp-t th.cc-pro, .rp-t td.cc-pro.has { color:var(--blue); }
+.rp-t td.rp-ed { padding:3px; text-align:center; }
+.rp-in { width:58px; padding:6px 4px; text-align:center; font-size:15px; font-weight:700; border:1px solid #E5DCC8; border-radius:7px; background:#FFFCF5; color:var(--brown); }
+.rp-in[readonly] { background:#F6F2EA; color:var(--brown-mid); }
+.rp-ed.has .rp-in { border-color:var(--gold); }
+.rp-ed.chef .rp-in { border-color:var(--orange); }
+.rp-sous { font-size:10px; color:var(--brown-mid); margin-top:2px; }
+.rp-na { color:#CCC; text-align:center; }
+.rp-ro { text-align:center; font-weight:700; }
+.rp-tap { cursor:pointer; } .rp-ro.sel { outline:2px solid var(--gold); }
+.rp-det td { background:#FFFCF2; }
+.chef-mk { display:inline-block; font-size:10px; font-weight:700; color:var(--orange); background:#FFF1E3; border-radius:6px; padding:0 5px; margin-left:4px; }
 .ps-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:4px 0 8px; font-size:13px; color:var(--brown-mid); }
 .ps-legend label { display:flex; align-items:center; gap:6px; min-height:36px; cursor:pointer; }
 .ps-legend input { width:20px; height:20px; accent-color:var(--gold); }
@@ -3194,7 +3215,8 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
-<script src="marche-carnet.js?v=20.417"></script><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="marche-carnet.js?v=20.417"></script>
+<script src="recap-pat.js?v=20.428"></script><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3206,7 +3228,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.427';
+const APP_VERSION  = 'v20.428';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5756,7 +5778,8 @@ reapprosData[r.product_id] = {
 avoir: r.avoir || '',
 commander: r.commander || '',
 previs: r.previs == null ? '' : String(r.previs).replace('.', ','),
-sent_at: r.sent_at || null
+sent_at: r.sent_at || null,
+by: r.updated_by || null   // v20.428 — 'chef_pat' = posé par le chef pâtissier
 };
 });
 autoCopyLastWeekDate = null;
@@ -5824,7 +5847,7 @@ previs: (d.previs === '' || d.previs == null) ? null : parseQty(d.previs),
 updated_by: DEVICE_ID, updated_at: new Date().toISOString()
 }, { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
 if (error) { setSyncStatus('error'); showToast(error.message, 'error'); }
-else { setSyncStatus('ok'); }
+else { setSyncStatus('ok'); if (reapprosData[pid]) reapprosData[pid].by = null; }   // v20.428 — retapé par la boutique : plus « ✏️ chef »
 }
 
 // v20.6 — helper : choisit la bonne fonction de rendu Réappro selon la boutique
@@ -6547,7 +6570,7 @@ else if (p.unit) unitParts.push(escapeHtml(p.unit));
 if (condTxt) unitParts.push(escapeHtml(condTxt));
 if (cibleTxt) unitParts.push('<span style="color:var(--gold-dark);font-weight:600">' + cibleTxt + '</span>');
 const unitLine = unitParts.join(' · ');
-html += '<div><div class="produit-name">' + escapeHtml(p.name) + '</div><div class="produit-unit">' + unitLine
+html += '<div><div class="produit-name">' + escapeHtml(p.name) + (val.by === 'chef_pat' ? '<span class="chef-mk" title="Chiffre posé par le chef pâtissier">✏️ chef</span>' : '') + '</div><div class="produit-unit">' + unitLine
   + ((type !== 'previs' && isSent) ? envoiChipForShop(p, currentBoutique, parseQty(val.commander) > 0) : '')   // v20.270 — « 150 / 200 envoyés · reste 50 vers 10h »
   + '</div></div>';
 if (type === 'previs') {
@@ -9978,6 +10001,8 @@ function psSources(site, atelier) {
   if (site === 'veigne') return ['ve', 'to', 'sa', 'pr', 'sp'];
   return ['to', 'pr', 'sp'];
 }
+function psRecapPat() { return !!psState && psState.site === 'veigne' && (psState.atelier === 'pat' || psState.atelier === 'tout'); }
+function psJourRecap() { const t = todayISO(), s = psState; return s && (t < s.start || t > addDays(s.start, 6)) ? s.start : t; }
 function psSrcLbl(site, k) {
   const L = {
     ma: 'Marchés', pr: site === 'local' ? 'Pros du Local' : (site === 'veigne' ? 'Pros de Veigné' : 'Pros de Tours'), sp: 'Spéciales clients',
@@ -10289,7 +10314,8 @@ function renderProdSemaine() {
   let h = '<div class="modal ps-box">'
     + '<div class="modal-title" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>🗓️ Production de la semaine · ' + escapeHtml(BOUTIQUE_NAMES[s.site] || s.site) + '</span>'
     + '<button type="button" class="btn-gold-sm" onclick="closeProdSemaine()">✕ Fermer</button></div>'
-    + '<div class="rj-bar">' + (PS_ATELIERS[s.site].length > 1 ? seg('atelier', s.atelier, PS_ATELIERS[s.site]) : '') + seg('vue', s.vue, [['produit', 'Par produit'], ['source', 'Pour qui']]) + '</div>'
+    + '<div class="rj-bar">' + (PS_ATELIERS[s.site].length > 1 ? seg('atelier', s.atelier, PS_ATELIERS[s.site]) : '') + seg('vue', s.vue, [['produit', 'Par produit'], ['source', 'Pour qui']])
+    + (psRecapPat() ? '<button type="button" class="btn-gold-sm" onclick="openRecapPat(psJourRecap())">✏️ Récap pâtisserie du jour</button>' : '') + '</div>'
     + '<div class="pw-week-nav"><button class="tour-btn" onclick="psWeek(-1)">◀</button><div><strong>Semaine du ' + escapeHtml(formatDateFr(s.start)) + '</strong><br><span>au ' + escapeHtml(formatDateFr(d1)) + (isCur ? ' · en cours' : '') + '</span></div><button class="tour-btn" onclick="psWeek(1)">▶</button></div>'
     + (isCur ? '' : '<div style="text-align:center;margin-bottom:8px"><button class="btn-gold-sm" onclick="psWeek(0)">⏎ Revenir à la semaine en cours</button></div>');
   if (s.loading || !s.data) { el.innerHTML = h + '<div class="empty-state">Chargement de la semaine…</div></div>'; el.classList.add('show'); return; }
@@ -10298,7 +10324,8 @@ function renderProdSemaine() {
     return '<label><input type="checkbox" ' + (R.off.indexOf(k) === -1 ? 'checked' : '') + ' onchange="psToggleSrc(\'' + k + '\', this.checked)"><span class="ps-dot" style="background:' + PS_SRC_COL[k] + '"></span>' + escapeHtml(psSrcLbl(s.site, k)) + '</label>';
   }).join('') + '</div>';
   const head = function(first) {
-    return '<thead><tr><th>' + first + '</th>' + R.days.map(function(iso, i) { const dd = new Date(iso + 'T12:00'); return '<th' + (iso === todayISO() ? ' class="today"' : '') + '>' + GRID_DOW[i] + '<br><span>' + dd.getDate() + '</span></th>'; }).join('') + '<th>Semaine</th></tr></thead>';
+    const rp = psRecapPat();   // v20.428 — Veigné pâtisserie : un appui sur un jour = le récap modifiable du chef
+    return '<thead><tr><th>' + first + '</th>' + R.days.map(function(iso, i) { const dd = new Date(iso + 'T12:00'); return '<th class="' + (iso === todayISO() ? 'today' : '') + (rp ? ' ps-tap' : '') + '"' + (rp ? ' onclick="openRecapPat(\'' + iso + '\')" title="Récap pâtisserie du jour (modifiable par le chef)"' : '') + '>' + GRID_DOW[i] + '<br><span>' + dd.getDate() + (rp ? ' ✏️' : '') + '</span></th>'; }).join('') + '<th>Semaine</th></tr></thead>';
   };
   const catOrder = Object.keys(CAT_LABELS);
   const sortRows = function(list) {
@@ -22540,11 +22567,13 @@ async function loadPrevis(boutique, date) {
 const { data, error } = await supa.from('previs').select('*')
 .eq('tenant_id', TENANT_ID).eq('boutique_id', boutique).eq('service_date', date);
 if (error) { showToast('Erreur: ' + error.message, 'error'); return; }
-previsData = {};
+previsData = {}; previsBy = {};
 (data || []).forEach(function(r) {
 previsData[r.product_id] = r.qty == null ? '' : String(r.qty).replace('.', ',');
+if (r.updated_by === 'chef_pat') previsBy[r.product_id] = r.updated_by;   // v20.428 — « ✏️ chef »
 });
 }
+let previsBy = {};
 
 async function loadPrevisRaw(boutique, date) {
 const { data, error } = await supa.from('previs').select('*')
@@ -22567,6 +22596,7 @@ updated_by: DEVICE_ID, updated_at: new Date().toISOString()
 }, { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
 if (error) { setSyncStatus('error'); showToast(error.message, 'error'); return; }
 setSyncStatus('ok');
+if (boutique === currentBoutique) delete previsBy[pid];   // v20.428 — la boutique a retapé : plus « ✏️ chef »
 if (noelJourDe(date)) noelPrevisSaisi(pid, boutique, date, qty);   // v20.370 — un jour de Noël, le Prévis = le magasin : l'objectif suit
 }
 
@@ -22579,6 +22609,7 @@ if (!r || r.updated_by === DEVICE_ID) return;
 if (r.service_date !== currentPrevisDate) return;
 if (r.boutique_id === currentBoutique) {
 previsData[r.product_id] = r.qty == null ? '' : String(r.qty).replace('.', ',');
+if (r.updated_by === 'chef_pat') previsBy[r.product_id] = 'chef_pat'; else delete previsBy[r.product_id];
 if (currentVue === 'previs') renderPrevis();
 }
 if (currentVue === 'traiteur' && (currentBoutique === 'veigne' || currentBoutique === 'tours')) {
@@ -22763,7 +22794,7 @@ html += '<div class="produit-row' + (filled ? ' row-filled' : '') + planEdgeCls(
 // v20.33 — Conditionnement
 const condTxtPrv = formatConditioning(p);
 const unitLinePrv = escapeHtml(p.unit || '') + (condTxtPrv ? (p.unit ? ' · ' : '') + escapeHtml(condTxtPrv) : '');
-html += '<div><div class="produit-name">' + escapeHtml(p.name) + '</div><div class="produit-unit">' + unitLinePrv + '</div></div>';
+html += '<div><div class="produit-name">' + escapeHtml(p.name) + (previsBy[p.id] === 'chef_pat' ? '<span class="chef-mk" title="Chiffre posé par le chef pâtissier">✏️ chef</span>' : '') + '</div><div class="produit-unit">' + unitLinePrv + '</div></div>';
 html += '<div class="previs-j1">' + (j1v > 0 ? j1v : '<span style="color:#bbb">-</span>') + '</div>';
 html += '<div class="prev-input-wrap">';
 html += '<input type="text" inputmode="none" readonly class="' + inputClasses + '" data-pid="' + p.id + '" data-default-pin="1" data-np-label="À produire — ' + escapeHtml(p.name) + '" value="' + escapeHtml(displayValue) + '" placeholder="-" oninput="handlePrevisInput(this)" onclick="openNumpad(this)">';

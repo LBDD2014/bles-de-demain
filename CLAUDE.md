@@ -416,6 +416,15 @@ une case à cocher par source (mémorisée par tablette, `lbdd_ps_off_<site>_<at
   se prend **après** ce regroupement (constat sur les vraies données le 10/12 : Brookie St-Av prévis 4 sur la fiche vente + commande 50 sur la
   fiche réassort donnait 54).
 Fonctions `openProdSemaine`, `loadProdSemaine` (7 requêtes en parallèle, lecture paginée), `psCompute`, `renderProdSemaine`, `psDansAtelier`. Pas de SQL. Test : spec 66.
+**v20.428 — ✏️ Récap pâtisserie du jour, modifiable par le chef (21/12/2026, option A2, module `recap-pat.js`)** : Phil : « une fiche visuelle consultable
+et un récapitulatif modifiable par le chef pâtissier (commande et prévis magasin) », « les trois boutiques ». Depuis 🗓️ Semaine de Veigné (vue 🍰 Pâtisserie ou Tout) :
+bouton « ✏️ Récap pâtisserie du jour » ou appui sur un jour (✏️ dans l'en-tête). Une ligne par gâteau (fiche réassort rattachée à la fiche vendue, `pbVenteKey`) :
+**Veigné** = son Prévis (pièces) · **Tours** = sa commande Cmd Veigné Pât. (unité de la boutique, « gr. = 56 ») · **St-Av** = son Prévis quand Veigné fabrique d'après lui
+(`veigneFaitPrevisStAv`), sinon sa commande (le plus grand des deux compte) · ⭐ clients faits à Veigné et 💼 pros de Veigné en lecture (détail d'un appui) · total en pièces.
+Regarder = libre ; **modifier = code chef pâtissier** (`veigne_pat_chef`) ou code maître, une fois par ouverture. Écrit avec `updated_by = 'chef_pat'` → **« ✏️ chef »** sur la
+ligne côté boutique (Prévis, Cmd Veigné Pât.) jusqu'à ce qu'elle retape. **Une commande posée par le chef compte comme envoyée** (`sent_at`, `supplier veigne`) : Stock Pât.
+la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Les commandes de la carte de Noël
+sans fiche (bûches) restent dans Prod Noël / le tiroir 🎄, pas ici. Pas de SQL. Test : spec 99.
 **v20.367 — Récap du jour pour les 3 boutiques** (Phil, 10/12 : « oui fais le récap du jour 3 boutiques ») : en haut du 📋 Récap du jour,
 boutons **Veigné / Tours / St-Avertin / Les 3** (+ « Autre lieu… » : Le Local, marchés). « Les 3 » = les retraits des trois boutiques, **pastille de
 la boutique** sur chaque ligne, Matin / Après-midi selon la coupure de chaque boutique, feuille A4 « Retraits à Veigné, Tours et St-Avertin ».
