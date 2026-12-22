@@ -25,6 +25,12 @@ function db() {
   d.special_orders.push({ id: 'so1', tenant_id: T, origin_shop: 'veigne', production_shop: 'veigne', customer_name: 'Mme Test', customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J, pickup_time: '11:00', status: 'confirmee', notes: 'Joyeux Noël' });
   d.special_order_items = d.special_order_items || [];
   d.special_order_items.push({ id: 'so1-0', order_id: 'so1', product_id: 'pat_ecl', qty: 3, notes: null, tranche: false, position: 0, product_name_custom: null });
+  d.products.push({ id: 'noel_buche_tourangelle', tenant_id: T, name: 'Bûche Tourangelle', category: 'patisserie_gros', actif: true, usage: 'both', supply_by_boutique: sp });
+  d.previs.push({ tenant_id: T, boutique_id: 'veigne', product_id: 'noel_buche_tourangelle', service_date: J, qty: 20 });
+  const carte = (id, o, nom, qty, site) => d.special_order_items.push({ id, order_id: o, product_id: null, fete_product_id: site ? 3 : null, prod_site: site, qty, notes: null, position: 5, product_name_custom: nom });
+  [['soT', 'tours', 'M. Tours'], ['soS', 'saint-avertin', 'Mme Avertin']].forEach(([id, shop, nom]) => d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: 'veigne', customer_name: nom, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J, pickup_time: '10:00', status: 'confirmee' }));
+  carte('c1', 'so1', 'Bûche Tourangelle (sans gluten) Grande', 5, 'veigne'); carte('c2', 'soT', 'Bûche Tourangelle (sans gluten) Grande', 6, 'veigne'); carte('c3', 'soS', 'Bûche Tourangelle (sans gluten) Grande', 1, 'veigne');
+  carte('c4', 'so1', 'Forêt noire 4p', 1, null); carte('c5', 'soS', 'Petit pain de table', 9, 'local');
   d.boutique_codes = [{ tenant_id: T, boutique_id: 'veigne_pat_chef', code: '654321' }];
   return d;
 }
@@ -50,13 +56,24 @@ export const tests = [
       await page.waitForSelector('#rp-modal tr[data-k="pat_ecl"]', { timeout: 8000 });
       let r = await ligne(page, 'pat_ecl');
       assertEq(r[0], 'Tartelette citron', 'une seule ligne (fiche réassort rattachée à la fiche vendue)');
-      assertEq([r[1], r[2], r[4], r[6]], ['10', '2', '⭐ 3', '69'], 'Veigné 10 · Tours 2 grilles (56) · clients 3 · total 69');
+      assertEq([r[1], r[2], r[5]], ['10', '2', '69'], 'Veigné 10 · Tours 2 grilles (56) · clients 3 · total 69');
       const sous = await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="pat_ecl"] td:nth-child(3) .rp-sous').innerText);
       assert(/gr\. = 56/.test(sous), 'Tours en grilles : ' + sous);
       assert(!(await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="pat_ecl"] input').readOnly)), 'modifiable sans code (v20.431)');
       assert(!(await page.evaluate(() => /code chef/i.test(document.querySelector('#rp-modal').innerText))), 'pas de bouton code');
+      // v20.435 — commandes clients sous la case du magasin, bûches de la carte de Noël comprises
+      const cel = (k, i) => page.evaluate(([kk, n]) => document.querySelector('#rp-modal tr[data-k="' + kk + '"]').cells[n].innerText.replace(/\s+/g, ' ').trim(), [k, i]);
+      assert(/⭐ 3 cmd = 13/.test(await cel('pat_ecl', 1)), 'Veigné : ' + await cel('pat_ecl', 1));
+      const bu = await Promise.all([1, 2, 3, 5].map((i) => cel('noel_buche_tourangelle', i)));
+      assert(/⭐ 5 cmd = 25/.test(bu[0]) && /⭐ 6 cmd/.test(bu[1]) && /⭐ 1 cmd$/.test(bu[2]), 'bûche ventilée par magasin : ' + bu.join(' | '));
+      assertEq(bu[3], '32', 'total bûche : vitrine 20 + clients 5 + 6 + 1');
+      assertEq((await ligne(page, 'x:foret_noire_4p'))[5], '1', 'texte libre fait à Veigné : ligne à part');
+      assert(!(await page.evaluate(() => /Petit pain/.test(document.querySelector('#rp-modal').innerText))), 'pain fait au Local : absent');
+      await page.evaluate(() => rpDetail('noel_buche_tourangelle|to'));
+      const dt = await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText);
+      assert(/M\. Tours/.test(dt) && !/Mme Test/.test(dt), 'détail : les clients de Tours seulement');
       // détail clients
-      await page.evaluate(() => rpDetail('pat_ecl'));
+      await page.evaluate(() => rpDetail('pat_ecl|ve'));
       assert(/Mme Test/.test(await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText)), 'détail : client');
       // Veigné prévis 12
       await saisir(page, 'pat_ecl', 've', '12');
@@ -68,7 +85,7 @@ export const tests = [
       await saisir(page, 'pat_ecl', 'saPv', '4');
       await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'saint-avertin' && p.product_id === 'pat_ecl' && Number(p.qty) === 4));
       r = await ligne(page, 'pat_ecl');
-      assertEq(r[6], '103', 'total 12 + 84 + 4 + 3');
+      assertEq(r[5], '103', 'total 12 + 84 + 4 + 3');
       // Fraisier : Tours sans commande ce jour-là → ligne créée, comptée comme envoyée
       await saisir(page, 'pat_fra', 'to', '2');
       await page.waitForFunction(() => window.__mockDB.reappros.some((p) => p.boutique_id === 'tours' && p.product_id === 'pat_fra' && String(p.commander) === '2' && p.sent_at && p.supplier === 'veigne'));

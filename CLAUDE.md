@@ -423,8 +423,7 @@ bouton « ✏️ Récap pâtisserie du jour » ou appui sur un jour (✏️ dans
 (`veigneFaitPrevisStAv`), sinon sa commande (le plus grand des deux compte) · ⭐ clients faits à Veigné et 💼 pros de Veigné en lecture (détail d'un appui) · total en pièces.
 Regarder et **modifier = sans code** (v20.431, Phil : « enlève-le » ; la v20.428 demandait le code chef pâtissier). Écrit avec `updated_by = 'chef_pat'` → **« ✏️ chef »** sur la
 ligne côté boutique (Prévis, Cmd Veigné Pât.) jusqu'à ce qu'elle retape. **Une commande posée par le chef compte comme envoyée** (`sent_at`, `supplier veigne`) : Stock Pât.
-la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Les commandes de la carte de Noël
-sans fiche (bûches) restent dans Prod Noël / le tiroir 🎄, pas ici. Pas de SQL. Test : spec 99.
+la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Pas de SQL. Test : spec 99.
 **v20.432 — 🍡 Petits fours dans le récap pâtisserie (22/12/2026, option A)** : Phil : « voir les petits fours sucrés et salés, et pouvoir les modifier ». Bloc en haut du
 récap (`RP_FOURS`, `rpFours`, `rpFoursHtml`), **en plateaux**, une ligne par plateau = la fiche **+** le produit de la carte de Noël sans fiche (rattaché par le nom) : sucrés x16, x9,
 plateau douceurs, truffettes ; salés x25 (= « Mini feuilletés x25 »), bouchées à la reine (carte seulement ; celles du marché restent au Local). Prévis Veigné / St-Av modifiables,
@@ -435,6 +434,10 @@ boutique ou le marché** (`PETITS_FOURS_VEIGNE`, `petitFourVeigne` : `getProduct
 **v20.434 — Tours commande ses plateaux elle-même** (Phil : « oui, ajoute-les », données + code) : les 5 fiches (sucrés x16 / x9, douceurs, truffettes, salés x25) passent `usage both`, supply **Tours = `veigne`
 seulement** (Veigné et St-Avertin gardent leur prévis, pas de deuxième chemin), et entrent au catalogue du pâtissier (`veigne_pat_stock`, `shops ["tours"]`, stock 0) → visibles dans Cmd Veigné Pât. de Tours,
 Stock Pât. (à préparer), le récap et la tournée. `renderReappro` : un plateau salé (traiteur) n'est plus écarté (`petitFourVeigne`). Sauvegarde `data-backups/2026-12-22-plateaux-tours-avant.json`. Test : spec 101.
+**v20.435 — commandes clients sous la case de chaque magasin** (Phil, 22/12 : « modifier son magasin et ses commandes juste en dessous », « chiant de devoir aller dans Prod Noël ») : la colonne ⭐ Clients
+disparaît ; sous chaque case Veigné / Tours / St-Av : **« ⭐ 33 cmd = 61 »** (magasin de retrait `cliSh`, vitrine + commandes ; un appui = les noms de ce magasin, `rpDetail('<produit>|<ve|to|sa|au|pro>')`).
+**Bûches de la carte de Noël comprises** (sans fiche → fiche vitrine `noel_buche*` par `noelCleItem`, `rpItemPid`). Avant, le total du récap les ignorait (56 au lieu de 129 Tourangelle le 24/12). Section
+**« 📝 Autres commandes clients (sans fiche) »** (`rpAutres` : Mont-Blanc, pain d'épices, texte libre faits à Veigné). Autre lieu de retrait = « dont ⭐ N ailleurs » sous le total. La case = **vitrine seule**, Tours compris. A4 pareil. Test : spec 99.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
 Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**

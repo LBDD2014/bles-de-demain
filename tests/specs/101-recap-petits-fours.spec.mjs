@@ -40,8 +40,8 @@ export const tests = [{
     assertEq(await tot(page, SAL), '12', 'salés : marché 5 + clients 7 (fiche 3 + carte 4)');
     assertEq(await tot(page, 'pf_bouchees'), '8', 'bouchées de la carte');
     assert(!(await page.evaluate((k) => rpLignes().some((r) => r.key === k), X16)), 'pas compté deux fois dans les gâteaux');
-    await page.evaluate((k) => rpDetail(k), SAL);
-    const det = await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText);
+    let det = '';
+    for (const m of ['sa', 'to']) { await page.evaluate((k) => rpDetail(k), SAL + '|' + m); det += await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText); }
     assert(/Mme Fiche/.test(det) && /M\. Carte/.test(det), 'détail des clients : ' + det);
     // prévis des salés, Veigné puis St-Avertin
     for (const [kind, shop, v] of [['ve', 'veigne', '5'], ['saPv', 'saint-avertin', '3']]) {
