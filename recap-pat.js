@@ -121,7 +121,7 @@ function rpShopK(shop) { return shop === 'veigne' ? 've' : shop === 'tours' ? 't
 function rpCliAdd(r, it, o, q) {
   const k = rpShopK(o.origin_shop);
   r.cli += q; r.cliSh[k] += q;
-  r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, k: k, q: q, note: rpNote(it, o) });
+  r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, k: k, q: q, note: rpNote(it, o), id: o.id, num: o.num_jour });
 }
 // Commandes faites à Veigné sans fiche ni ligne de petits fours (Mont-Blanc, pain d'épices, texte libre) : une ligne par nom, en lecture
 function rpAutres() {
@@ -335,7 +335,7 @@ function rpRender() {
   h += '<div class="rp-bar">'
     + '<input type="search" class="rp-q" placeholder="🔍 Chercher" value="' + escapeHtml(s.q) + '" oninput="rpChercher(this.value)">'
     + '<label class="rp-vides"><input type="checkbox"' + (s.vides ? ' checked' : '') + ' onchange="rpVides(this.checked)"> Seulement ce qui a un chiffre</label>'
-    + '<button type="button" class="btn-gold-sm" onclick="rpImprimer(true)">🖨 A4 quantités</button><button type="button" class="btn-gold-sm" onclick="rpImprimer()">🖨 A4 avec les noms</button></div>';
+    + '<button type="button" class="btn-gold-sm" onclick="rpRepartition()">🖨 Répartition pâtisserie par boutique</button><button type="button" class="btn-gold-sm" onclick="rpImprimer(true)">🖨 A4 quantités</button><button type="button" class="btn-gold-sm" onclick="rpImprimer()">🖨 A4 avec les noms</button></div>';
   const catOrder = Object.keys(CAT_LABELS);
   const list = L.slice().sort(function(a, b) {
     const ia = catOrder.indexOf(a.p.category), ib = catOrder.indexOf(b.p.category);
@@ -457,4 +457,83 @@ function rpImprimer(court) {
     + tf + (t ? '<table><thead><tr><th>Produit</th><th class="ve">Veigné</th><th class="to">Tours</th><th class="sa">St-Av</th><th>💼 Pros</th><th>Total</th><th>✓</th></tr></thead><tbody>' + t + '</tbody></table>' : '');
   showToast('Dans la fenêtre d\'impression : choisir l\'imprimante A4 (pas la Brother)', 'sync');
   _printDocument(html, '@page { size: A4 portrait; margin: 10mm; }');
+}
+
+/* v20.439 — 🖨 Répartition pâtisserie par boutique (Phil, 22/12/2026 : « ne pas confondre magasin et commandes clients », « préparer dans des
+   caisses que ça puisse partir dans les magasins »). Par boutique : une page à deux blocs jamais additionnés, 🏪 Sortie magasin | ⭐ Commandes
+   clients, puis les commandes client par client. Marchés (ce que Veigné leur fait) et pros de Veigné à part. */
+function rpRepartitionData() {
+  const s = rpState, byId = psProductsById(), catO = ['_fours'].concat(Object.keys(CAT_LABELS), ['_autres', '_local']);
+  const rang = function(c) { const i = catO.indexOf(c); return i === -1 ? 999 : i; };
+  const L = rpFours().map(function(r) { return { n: r.p.name, c: '_fours', ve: r.veQ, to: r.toQ * r.toM, sa: r.saPvQ, au: 0, r: r }; })
+    .concat(rpLignes().concat(rpAutres(), rpLocal()).map(function(r) { return { n: r.p.name, c: r.p.category, ve: r.veQ, to: r.toQ * r.toM, sa: r.saPieces, au: 0, r: r }; }));
+  const tri = function(a, b) { return rang(a.c) - rang(b.c) || (a.c === '_fours' ? 0 : a.n.localeCompare(b.n, 'fr')); };
+  L.sort(tri);
+  const parHeure = function(O) { return Object.keys(O).map(function(k) { return O[k]; }).sort(function(a, b) { return (a.h || '99').localeCompare(b.h || '99') || (a.num || 0) - (b.num || 0) || a.nom.localeCompare(b.nom, 'fr'); }); };
+  const out = [];
+  [['ve', 'Veigné', '#6B4FA0'], ['to', 'Tours', '#4A7C59'], ['sa', 'St-Avertin', '#1E8A8A'], ['au', 'Autre lieu de retrait', '#474950']].forEach(function(b) {
+    const k = b[0], O = {};
+    L.forEach(function(x) { x.r.cliDet.forEach(function(c) {
+      if (c.k !== k) return;
+      const o = O[c.id] || (O[c.id] = { h: c.h, num: c.num, nom: c.nom + (k === 'au' ? ' (' + (BOUTIQUE_NAMES[c.shop] || c.shop) + ')' : ''), l: [] });
+      o.l.push({ n: x.n, q: c.q });
+    }); });
+    out.push({ k: k, nom: b[1], col: b[2], lib: '🏪 SORTIE MAGASIN',
+      mag: L.filter(function(x) { return x[k] > 0; }).map(function(x) { return { n: x.n, c: x.c, q: x[k] }; }),
+      cli: L.filter(function(x) { return x.r.cliSh[k] > 0; }).map(function(x) { return { n: x.n, c: x.c, q: x.r.cliSh[k] }; }), det: parHeure(O) });
+  });
+  // Marchés : seulement ce que Veigné leur fait (le reste part du Local)
+  Object.keys(s.data.mk).forEach(function(mid) {
+    const mag = [], cli = [], O = {};
+    Object.keys(s.data.mk[mid]).forEach(function(pid) {
+      const p = byId[pid], e = s.data.mk[mid][pid]; if (!p || marcheFamille(p, pid) !== 'p') return;
+      const f = RP_FOURS.find(function(x) { return x.k === pid; }), n = f ? f.n : p.name, c = f ? '_fours' : p.category;
+      const m = parseQty(e.marche) || 0, q = (parseQty(e.commande) || 0) + (parseQty(e.commande_tranchee) || 0);
+      if (m) mag.push({ n: n, c: c, q: m });
+      if (!q) return;
+      cli.push({ n: n, c: c, q: q });
+      let reste = q;
+      s.data.mkCli.forEach(function(l) {
+        const lq = l.market_id === mid && l.product_id === pid ? +l.qty || 0 : 0; if (!lq) return;
+        reste -= lq; (O[l.client] = O[l.client] || { h: '', nom: l.client, l: [] }).l.push({ n: n, q: lq });
+      });
+      if (reste > 0) (O['~'] = O['~'] || { h: '', nom: 'Sans nom', l: [] }).l.push({ n: n, q: reste });
+    });
+    out.push({ k: mid, nom: BOUTIQUE_NAMES[mid] || mid, col: '#D4701A', lib: '🧺 SORTIE MARCHÉ', mag: mag.sort(tri), cli: cli.sort(tri), det: parHeure(O) });
+  });
+  const P = {}, pros = L.filter(function(x) { return x.r.pro > 0; });
+  pros.forEach(function(x) { x.r.proDet.forEach(function(d) { (P[d.nom] = P[d.nom] || { h: '', nom: d.nom, l: [] }).l.push({ n: x.n, q: d.q }); }); });
+  out.push({ k: 'pro', nom: '💼 Pros', col: '#2C5F8A', lib: '', mag: [], cli: pros.map(function(x) { return { n: x.n, c: x.c, q: x.r.pro }; }), det: parHeure(P) });
+  return out.filter(function(b) { return b.mag.length || b.cli.length; });
+}
+function rpRepartition() {
+  const s = rpState; if (!s || !s.data) return;
+  const B = rpRepartitionData(), e = escapeHtml, f = formatQty;
+  if (!B.length) { showToast('Rien à répartir ce jour-là', 'error'); return; }
+  const jour = formatDateFr(s.iso), maj = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const catN = function(c) { return c === '_fours' ? '🍡 Petits fours (plateaux)' : c === '_local' ? '🟡 Fait au Local' : c === '_autres' ? 'Sans fiche' : CAT_LABELS[c] || c || 'Autre'; };
+  const bloc = function(cls, lib, rows) {
+    let c = null, h = '';
+    rows.forEach(function(x) { if (x.c !== c) { c = x.c; h += '<tr class="c"><td colspan="3">' + e(catN(c)) + '</td></tr>'; } h += '<tr><td>' + e(x.n) + '</td><td class="q">' + f(x.q) + '</td><td class="ok">☐</td></tr>'; });
+    return '<div><h2 class="' + cls + '">' + lib + '<span>' + f(rows.reduce(function(a, x) { return a + x.q; }, 0)) + ' pièces</span></h2><table>' + (h || '<tr><td>Rien</td></tr>') + '</table></div>';
+  };
+  const html = B.map(function(b) {
+    const h1 = function(t) { return '<h1 style="color:' + b.col + ';border-color:' + b.col + '">' + e(t) + '</h1><div class="s">Répartition pâtisserie par boutique · ' + e(jour) + ' · imprimé le ' + e(maj); };
+    const pro = b.k === 'pro';
+    let h = '';
+    if (!pro) h += '<section>' + h1(b.nom) + '</div><div class="g' + (Math.max(b.mag.length, b.cli.length) > 42 ? ' long' : '') + '">' + bloc('m', b.lib, b.mag) + bloc('cl', '⭐ COMMANDES CLIENTS', b.cli) + '</div></section>';
+    if (b.det.length) h += '<section>' + h1(b.nom + (pro ? '' : ' · commandes clients, client par client')) + ' · ' + b.det.length + ' commande' + (b.det.length > 1 ? 's' : '') + ' · pâtisserie seulement, pas le pain</div>'
+      + '<table class="det"><thead><tr><th>N°</th><th>Heure</th><th>' + (pro ? 'Pro' : 'Client') + '</th><th>À mettre dans la caisse</th><th>✓</th></tr></thead><tbody>' + b.det.map(function(o) {
+        return '<tr><td>' + e(String(o.num || '')) + '</td><td>' + e(o.h) + '</td><td>' + e(o.nom) + '</td><td>' + o.l.map(function(l) { return '<b>' + f(l.q) + ' ×</b> ' + e(l.n); }).join(' · ') + '</td><td class="ok">☐</td></tr>';
+      }).join('') + '</tbody></table></section>';
+    return h;
+  }).join('');
+  const css = '.rpr{font-family:Georgia,serif;color:#2E3044;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rpr section{break-after:page;padding-right:2px}.rpr section:last-child{break-after:auto}'
+    + '.rpr h1{font-size:19px;border-bottom:3px solid;margin:0 0 3px;padding-bottom:3px}.rpr .s{font-size:10.5px;color:#6b6d78;margin:0 0 6px}.rpr .g{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}'
+    + '.rpr h2{font-size:13px;margin:0;padding:5px 8px;color:#fff;display:flex;justify-content:space-between;align-items:center}.rpr h2.m{background:#474950}.rpr h2.cl{background:#8B6914}.rpr h2 span{font-weight:400}'
+    + '.rpr table{width:100%;border-collapse:collapse;font-size:11.5px}.rpr td,.rpr th{border:1px solid #C9C2B0;padding:2.5px 6px;text-align:left}.rpr tr{break-inside:avoid}.rpr .c td{background:#F1EBDD;font-weight:700;font-size:10.5px}'
+    + '.rpr td.q{text-align:right;font-weight:700;font-size:13px;width:34px}.rpr td.ok{text-align:center;width:18px}.rpr .det td{vertical-align:top;font-size:11px}'
+    + '.rpr .long table{font-size:10.2px;line-height:1.05}.rpr .long td{padding:.9px 6px}.rpr .long td.q{font-size:11px}.rpr .long .c td{font-size:9.5px}';
+  showToast('Dans la fenêtre d\'impression : choisir l\'imprimante A4 (pas la Brother)', 'sync');
+  _printDocument('<style>' + css + '</style><div class="rpr">' + html + '</div>', '@page { size: A4 portrait; margin: 9mm; }');
 }

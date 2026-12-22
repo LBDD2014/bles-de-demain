@@ -96,4 +96,29 @@ export const tests = [{
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
     await page.close();
   }
+}, {
+  name: 'Répartition pâtisserie par boutique (v20.439) — magasin et clients séparés, client par client, marché à part',
+  fn: async (ctx) => {
+    const d = db();
+    d.marche_commandes = [{ id: 'mc1', tenant_id: T, market_id: 'amboise', service_date: J, product_id: X16, client: 'Mme Marché', qty: 2 }];
+    const page = await preparePage(ctx, { db: d, nowMs: NOW });
+    await gotoApp(page);
+    await enterBoutique(page, 'veigne');
+    await page.evaluate((j) => openRecapPat(j), J);
+    await page.waitForSelector('#rp-modal .rp-pf tr[data-k]', { timeout: 8000 });
+    assert(await page.evaluate(() => [...document.querySelectorAll('#rp-modal button')].some((b) => /Répartition pâtisserie par boutique/.test(b.textContent))), 'bouton');
+    const B = await page.evaluate(() => Object.fromEntries(rpRepartitionData().map((b) => [b.k, { mag: b.mag.map((x) => x.n + '=' + x.q), cli: b.cli.map((x) => x.n + '=' + x.q), det: b.det.map((o) => o.nom + ':' + o.l.map((l) => l.q).join('+')) }])));
+    assertEq(B.sa.mag, ['Mignardises sucrées x16=6'], 'St-Av magasin = prévis, sans le client');
+    assertEq(B.sa.cli, ['Mignardises sucrées x16=1', 'Minis salés / feuilletés x25=3'], 'St-Av clients à part');
+    assertEq(B.sa.det, ['Mme Fiche:1+3'], 'client par client');
+    assertEq(B.to.mag, [], 'Tours : rien au magasin');
+    assertEq(B.to.det, ['M. Carte:6+2+4+8'], 'Tours : la commande de la carte');
+    assertEq(B.amboise.mag, ['Mignardises sucrées x16=2', 'Minis salés / feuilletés x25=2'], 'marché : stand');
+    assertEq(B.amboise.cli, ['Mignardises sucrées x16=3', 'Minis salés / feuilletés x25=3'], 'marché : commandes');
+    assertEq(B.amboise.det, ['Mme Marché:2', 'Sans nom:1+3'], 'marché : clients, reste sans nom');
+    const html = await page.evaluate(() => { let h; window._printDocument = (x) => { h = x; }; rpRepartition(); return h; });
+    assert(/SORTIE MAGASIN/.test(html) && /COMMANDES CLIENTS/.test(html) && /SORTIE MARCHÉ/.test(html), 'feuille');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+    await page.close();
+  }
 }];
