@@ -1,0 +1,69 @@
+/* ============================================================
+   v20.432 — 🍡 Petits fours dans le récap pâtisserie (Phil, 22/12/2026, option A) : sucrés et salés, magasins et marché
+   modifiables, clients (fiche + carte de Noël) en lecture ; tout est fait à Veigné, marchés compris.
+   ============================================================ */
+import { preparePage, gotoApp, enterBoutique, assert, assertEq } from '../helpers/harness.mjs';
+import { makeDB, TENANT_ID as T } from '../helpers/fixtures.mjs';
+const J = '2026-12-24', NOW = new Date('2026-12-22T08:00:00').getTime();
+const X16 = 'plateau_mini_sucres_16_p_t9iz', SAL = 'plateau_minis_sales_x25_oo4t';
+function db() {
+  const d = makeDB();
+  d.products.push(
+    { id: X16, tenant_id: T, name: 'Plateau mini sucrés 16 pièces', category: 'patisserie_gros', actif: true, usage: 'ventes', supply_by_boutique: '{}', marches: ['amboise'] },
+    { id: SAL, tenant_id: T, name: 'Plateau minis salés x25', category: 'traiteur', actif: true, usage: 'ventes', supply_by_boutique: '{}', marches: ['amboise'] });
+  d.previs.push({ tenant_id: T, boutique_id: 'veigne', product_id: X16, service_date: J, qty: 10 }, { tenant_id: T, boutique_id: 'saint-avertin', product_id: X16, service_date: J, qty: 6 });
+  d.market_entries = [
+    { id: 'me1', tenant_id: T, market_id: 'amboise', service_date: J, product_id: X16, marche: 2, commande: 3, commande_tranchee: null },
+    { id: 'me2', tenant_id: T, market_id: 'amboise', service_date: J, product_id: SAL, marche: 2, commande: 3, commande_tranchee: null }];
+  const o = (id, shop, nom) => d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: shop, customer_name: nom, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J, pickup_time: '10:00', status: 'confirmee' });
+  o('a', 'saint-avertin', 'Mme Fiche'); o('b', 'tours', 'M. Carte');
+  d.special_order_items = (d.special_order_items || []).concat([
+    { id: 'a0', order_id: 'a', product_id: SAL, qty: 3, position: 0, product_name_custom: null },
+    { id: 'a1', order_id: 'a', product_id: X16, qty: 1, position: 1, product_name_custom: null },
+    { id: 'b0', order_id: 'b', product_id: null, fete_product_id: 58, prod_site: 'veigne', qty: 4, position: 0, product_name_custom: 'Mini feuilletés x25' },
+    { id: 'b1', order_id: 'b', product_id: null, fete_product_id: 18, prod_site: 'veigne', qty: 6, position: 1, product_name_custom: 'Mignardises sucrées x16' },
+    { id: 'b2', order_id: 'b', product_id: null, fete_product_id: 60, prod_site: 'veigne', qty: 2, position: 2, product_name_custom: 'Mignardises sucrées x9' },
+    { id: 'b3', order_id: 'b', product_id: null, fete_product_id: 59, prod_site: 'veigne', qty: 8, position: 3, product_name_custom: 'Bouchées à la reine — pièce' }]);
+  return d;
+}
+const tot = (page, k) => page.evaluate((x) => { const c = document.querySelector('#rp-modal .rp-pf tr[data-k="' + x + '"] .pw-tot'); return c && c.innerText.trim(); }, k);
+export const tests = [{
+  name: 'Petits fours (v20.432) — sucrés / salés dans le récap, prévis et marché modifiables, tout à Veigné',
+  fn: async (ctx) => {
+    const page = await preparePage(ctx, { db: db(), nowMs: NOW });
+    await gotoApp(page);
+    await enterBoutique(page, 'veigne');
+    await page.evaluate((j) => openRecapPat(j), J);
+    await page.waitForSelector('#rp-modal .rp-pf tr[data-k]', { timeout: 8000 });
+    assertEq(await tot(page, X16), '28', 'x16 : 10 + 6 + marché 5 + clients 7 (fiche 1 + carte 6)');
+    assertEq(await tot(page, 'plateau_mini_sucres_9_pi_i3sk'), '2', 'x9 : la carte seule, pas mélangée au x16');
+    assertEq(await tot(page, SAL), '12', 'salés : marché 5 + clients 7 (fiche 3 + carte 4)');
+    assertEq(await tot(page, 'pf_bouchees'), '8', 'bouchées de la carte');
+    assert(!(await page.evaluate((k) => rpLignes().some((r) => r.key === k), X16)), 'pas compté deux fois dans les gâteaux');
+    await page.evaluate((k) => rpDetail(k), SAL);
+    const det = await page.evaluate(() => document.querySelector('#rp-modal .rp-det').innerText);
+    assert(/Mme Fiche/.test(det) && /M\. Carte/.test(det), 'détail des clients : ' + det);
+    // prévis des salés, Veigné puis St-Avertin
+    for (const [kind, shop, v] of [['ve', 'veigne', '5'], ['saPv', 'saint-avertin', '3']]) {
+      await page.evaluate(([k, kd, vv]) => { const i = document.querySelector('#rp-modal .rp-pf tr[data-k="' + k + '"] input[data-kind="' + kd + '"]'); i.value = vv; i.dispatchEvent(new Event('change')); }, [SAL, kind, v]);
+      await page.waitForFunction(([k, s, vv]) => window.__mockDB.previs.some((p) => p.boutique_id === s && p.product_id === k && Number(p.qty) === Number(vv) && p.updated_by === 'chef_pat'), [SAL, shop, v]);
+    }
+    assertEq(await tot(page, SAL), '20', 'total après les prévis');
+    // marché : la feuille 🧺 par-dessus, puis chiffres relus
+    await page.evaluate((k) => rpMarche('amboise', k), SAL);
+    await page.waitForFunction(() => mfEd && marcheFeuille && marcheFeuille.fam === 'p');
+    await page.evaluate(async () => { mfEd.marche = 6; await mfEdEnregistrer(); });
+    await page.waitForFunction((k) => window.__mockDB.market_entries.some((e) => e.product_id === k && Number(e.marche) === 6), SAL);
+    await page.evaluate(() => marcheFeuilleFermer());
+    await page.waitForFunction((k) => { const c = document.querySelector('#rp-modal .rp-pf tr[data-k="' + k + '"] .pw-tot'); return c && c.innerText.trim() === '24'; }, SAL);
+    // routage : à Veigné partout, plus chez les touriers ; Prod Noël : même ligne que la carte
+    const r = await page.evaluate(([s, x]) => [getProductionShopForProduct(s, 'saint-avertin'), getProductionShopForProduct(x, 'tours'), marcheFamille(products.find((p) => p.id === s), s), noelCleItem({ product_id: s })], [SAL, X16]);
+    assertEq(r, ['veigne', 'veigne', 'p', 'noel_mini_feuilletes'], 'routage');
+    await page.evaluate(() => rpImprimer());
+    await page.waitForTimeout(200);
+    const job = await page.evaluate(() => JSON.parse(localStorage.getItem('lbdd_print_job') || 'null'));
+    if (job) assert(/Petits fours/.test(job.html) && /Mme Fiche/.test(job.html), 'feuille A4');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+    await page.close();
+  }
+}];

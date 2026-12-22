@@ -2803,6 +2803,9 @@ outline: none; border-color: var(--gold); background: white;
 .rp-ro { text-align:center; font-weight:700; }
 .rp-tap { cursor:pointer; } .rp-ro.sel { outline:2px solid var(--gold); }
 .rp-det td { background:#FFFCF2; }
+.rp-pf-titre { font-weight:700; font-size:16px; color:var(--brown); margin:4px 0 6px; }
+.rp-t th.cc-mk, .rp-t td.cc-mk.has { color:var(--orange); }
+.rp-mk { display:block; width:100%; background:none; border:none; color:inherit; font:inherit; font-weight:700; padding:6px 2px; cursor:pointer; }
 .chef-mk { display:inline-block; font-size:10px; font-weight:700; color:var(--orange); background:#FFF1E3; border-radius:6px; padding:0 5px; margin-left:4px; }
 .ps-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:4px 0 8px; font-size:13px; color:var(--brown-mid); }
 .ps-legend label { display:flex; align-items:center; gap:6px; min-height:36px; cursor:pointer; }
@@ -3217,7 +3220,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.417"></script>
-<script src="recap-pat.js?v=20.431"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="recap-pat.js?v=20.432"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3229,7 +3232,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.431';
+const APP_VERSION  = 'v20.432';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -11876,10 +11879,14 @@ function marcheVeigneTiroirHtml() {
 // --- La feuille ---
 let marcheFeuille = null;
 const MF_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
+// v20.432 — 🍡 Petits fours : fiches fabriquées par la pâtisserie de Veigné quelle que soit la boutique ou le marché (Phil, 22/12)
+const PETITS_FOURS_VEIGNE = ['plateau_mini_sucres_16_p_t9iz', 'plateau_mini_sucres_9_pi_i3sk', 'plateau_douceurs_d3de', 'truffettes_sachet_150_g_mqqe', 'plateau_minis_sales_x25_oo4t'];
+function petitFourVeigne(pid) { return PETITS_FOURS_VEIGNE.indexOf(pid) !== -1; }
 function marcheFamille(p, pid) {
   if (!p) return /b[ûu]che/i.test(pid || '') ? 'p' : 'pains';
   if (p.category === 'pains') return 'pains';
   if (/^noel_bu/.test(p.id) || /b[ûu]che|mont.?blanc|\bcake/i.test(p.name || '')) return 'p';   // bûches, bûchettes, Mont-Blanc, cakes : Veigné
+  if (petitFourVeigne(p.id)) return 'p';   // v20.432 — tous les petits fours (sucrés, salés x25) : Veigné (Phil, 22/12)
   if (/mignardise|plateau mini.? sucr/i.test(p.name || '')) return 'p';   // v20.422 — mignardises (plateaux mini sucrés) : Veigné (Phil, 19/12)
   return 't';   // tout le reste du marché (viennoiserie, tartes, flans, cookies, focaccia…) : Local
 }
@@ -11934,7 +11941,8 @@ async function marcheFeuilleCharger() {
 function marcheFeuilleSet(mid, date) { marcheFeuille.mid = mid; marcheFeuille.date = date; marcheFeuilleCharger(); }
 function marcheFeuilleFam(f) { marcheFeuille.fam = f; try { localStorage.setItem('lbdd_mf_fam', f); } catch (e) {} renderMarcheFeuille(); }
 function marcheFeuilleFermer() { mfEd = null; const ed = document.getElementById('mfe-ov'); if (ed) ed.remove(); marcheFeuille = null; const ov = document.getElementById('mf-ov'); if (ov) ov.remove(); document.body.classList.remove('mf-open');
-  if (typeof rlApresFeuille === 'function') rlApresFeuille(); }   // v20.429 — revenu dans le récap du Local : chiffres relus
+  if (typeof rlApresFeuille === 'function') rlApresFeuille();   // v20.429 — revenu dans le récap du Local : chiffres relus
+  if (typeof rpApresFeuille === 'function') rpApresFeuille(); }   // v20.432 — pareil pour le récap pâtisserie
 // Lignes de la famille affichée, dans l'ordre du Tableau marché
 function marcheFeuilleLignes() {
   const s = marcheFeuille, out = [], vus = {};
@@ -22177,7 +22185,10 @@ function noelAtelier(k, md) { return (NOEL_LOCAL[md] || NOEL_LOCAL_24).indexOf(k
 function noelDefaut2025(k, md) { const r = (NOEL_2025[md] || {})[k]; if (!r) return null; return r[1] != null ? Math.min(r[0], r[1]) : r[0]; }
 // Une ligne de commande → clé Prod Noël (fiche d'abord, sinon le nom)
 // v20.424 — fiches qui sont une ligne « noel_… » de Prod Noël (Phil, 19/12 : « petit pain trad et petit pain tradition c'est la même chose »)
-const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_graines_pj58p1: 'noel_pp_graines' };
+const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_graines_pj58p1: 'noel_pp_graines',
+  // v20.432 — mêmes plateaux que la carte de Noël (commandes et marché d'Amboise) : une seule ligne, faite à Veigné
+  plateau_mini_sucres_16_p_t9iz: 'noel_mignardises_16', plateau_mini_sucres_9_pi_i3sk: 'noel_mignardises_9', plateau_douceurs_d3de: 'noel_plateau_douceurs',
+  truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes' };
 function noelCleItem(it) {
   if (it.product_id && NOEL_FICHE_ALIAS[it.product_id]) return NOEL_FICHE_ALIAS[it.product_id];
   if (it.product_id && noelLigne(it.product_id)) return it.product_id;
@@ -23035,6 +23046,7 @@ function getProductionShopForProduct(productId, originShop, dateISO) {
 //  - autres (pains, traiteur…) : logique d'approvisionnement (supply) inchangée
 const p = products.find(function(x) { return x.id === productId; });
 if (!p) return originShop; // fallback
+if (petitFourVeigne(p.id)) return 'veigne';   // v20.432 — avant : un plateau commandé à St-Avertin ou Tours restait à la boutique
 const cat = p.category;
 // v20.141 — gros gâteaux : piloté par le supply (local si supply=local, sinon Veigné)
 // v20.166 — EXCEPTION Tours : supply=local pour Tours = réassort surgelé (v20.164) que

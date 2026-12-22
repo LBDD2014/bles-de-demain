@@ -425,6 +425,12 @@ Regarder et **modifier = sans code** (v20.431, Phil : « enlève-le » ; la v20.
 ligne côté boutique (Prévis, Cmd Veigné Pât.) jusqu'à ce qu'elle retape. **Une commande posée par le chef compte comme envoyée** (`sent_at`, `supplier veigne`) : Stock Pât.
 la voit et le stock baisse comme à l'envoi (`patDecompteEnvoi`). Jour de Noël : Prod Noël suit (`noelPrevisSaisi`). 🖨 A4 avec colonne ✓. Les commandes de la carte de Noël
 sans fiche (bûches) restent dans Prod Noël / le tiroir 🎄, pas ici. Pas de SQL. Test : spec 99.
+**v20.432 — 🍡 Petits fours dans le récap pâtisserie (22/12/2026, option A)** : Phil : « voir les petits fours sucrés et salés, et pouvoir les modifier ». Bloc en haut du
+récap (`RP_FOURS`, `rpFours`, `rpFoursHtml`), **en plateaux**, une ligne par plateau = la fiche **+** le produit de la carte de Noël sans fiche (rattaché par le nom) : sucrés x16, x9,
+plateau douceurs, truffettes ; salés x25 (= « Mini feuilletés x25 »), bouchées à la reine (carte seulement ; celles du marché restent au Local). Prévis Veigné / St-Av modifiables,
+🧺 marché du jour = la feuille 🧺 au-dessus (`rpMarche`, relu par `rpApresFeuille`), ⭐ clients et 💼 pros en lecture ; dans l'A4 aussi. **Tous ces plateaux sont faits à Veigné, quelle que soit la
+boutique ou le marché** (`PETITS_FOURS_VEIGNE`, `petitFourVeigne` : `getProductionShopForProduct`, `marcheFamille`) ; avant, les salés du marché sortaient chez les touriers et un plateau commandé
+à St-Avertin / Tours y restait. Prod Noël : fiches et carte sur la même ligne (`NOEL_FICHE_ALIAS`). Pas de SQL. Test : spec 101.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
 Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**
