@@ -449,6 +449,8 @@ taper le total dans Prod Noël écrit le Prévis (total − commandes, jamais so
 **v20.439 — 🖨 Répartition pâtisserie par boutique** (Phil, 22/12 : « ne pas confondre magasin et commande magasin et commande clients », préparer les caisses) : bouton du récap (`rpRepartition`, `rpRepartitionData`), chaque jour.
 Par boutique, une page à **deux blocs jamais additionnés** : 🏪 Sortie magasin (Veigné / St-Av = prévis, Tours = sa commande à Veigné) | ⭐ Commandes clients, puis client par client (n°, heure). Marché du jour (ce que Veigné lui fait) et pros
 de Veigné à part. **Règle : une feuille qui sert à envoyer sépare toujours magasin et clients.** Test : spec 101.
+**v20.440 — Bulle de minuit et Horloge chocolatée (31/12/2026)** : 2 gâteaux éphémères 6 pers. à 36 €, fiches `noel_bulle_minuit` / `noel_horloge_chocolatee` (gros gâteaux, faits à Veigné, 3 boutiques, éphémères du 22/12 au 01/01 :
+se coupent seules), Cmd Veigné Pât. de Tours, reliées à la carte de Noël (lignes 15 et 16, sorties de pause) ; Prod Noël : lignes du 31/12 seulement (`seul`). Test : spec 69.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
 Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**

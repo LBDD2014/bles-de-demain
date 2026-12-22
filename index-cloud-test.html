@@ -3236,7 +3236,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.439';
+const APP_VERSION  = 'v20.440';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22085,6 +22085,9 @@ const NOEL_LIGNES = [
   { k: 'noel_buche_trad_chocolat', n: 'Bûche trad. chocolat (grande)', re: /^(?=.*b[ûu]che.*tradition.*chocolat)/i, fam: 'p', zero: true },
   { k: 'noel_buchette_trad_cafe', n: 'Bûchette trad. café', re: /^(?=.*tradition.*caf[ée])(?=.*(indiv|b[ûu]chette))/i, fam: 'p', zero: true },
   { k: 'noel_buche_trad_cafe', n: 'Bûche trad. café (grande)', re: /^(?=.*b[ûu]che.*tradition.*caf[ée])/i, fam: 'p', zero: true },
+  // v20.440 — gâteaux éphémères du 31/12 (Phil, 22/12) : fiche = ligne, visibles ce jour-là seulement
+  { k: 'noel_bulle_minuit', n: 'Bulle de minuit (6 pers.)', re: /bulle de minuit/i, fam: 'p', zero: true, seul: '12-31' },
+  { k: 'noel_horloge_chocolatee', n: 'Horloge chocolatée (6 pers.)', re: /horloge.*chocolat/i, fam: 'p', zero: true, seul: '12-31' },
   { k: 'noel_mignardises_16', n: 'Mignardises sucrées x16', re: /mignardise.*16/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_mignardises_9', n: 'Mignardises sucrées x9', re: /mignardise.*(^|[^0-9])9([^0-9]|$)/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_plateau_douceurs', n: 'Plateau douceurs', re: /plateau.*douceur/i, fam: 'p', zero: true, g: 'Autres douceurs' },
@@ -22424,7 +22427,7 @@ function noelLignesFam(d) {
   const f = prodNoel.fam || 'pains';
   const mk = {}; noelLignesMarche(d).forEach(function(l) { mk[l.k] = l; });
   return NOEL_LIGNES.concat(noelLignesCmd(d)).concat(Object.keys(mk).map(function(k) { return mk[k]; }))
-    .filter(function(l) { return noelFam(l) === f; });
+    .filter(function(l) { return noelFam(l) === f && (!l.seul || String(d).slice(5) === l.seul); });
 }
 function prodNoelLignes() {
   const s = prodNoel, md = s.md, d = noelDate(md), v = s.vue;

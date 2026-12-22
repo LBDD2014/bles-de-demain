@@ -1,0 +1,24 @@
+{
+ "quoi": "22/12/2026 : fiches Bulle de minuit / Horloge chocolatée créées ; carte de Noël ids 15 et 16 AVANT",
+ "retour_arriere": "products + veigne_pat_stock actif=false sur les 2 fiches ; fete_products remis comme ci-dessous",
+ "fiches_creees": [
+  "noel_bulle_minuit",
+  "noel_horloge_chocolatee"
+ ],
+ "fete_products_avant": [
+  {
+   "id": 15,
+   "nom": "Horloge chocolat",
+   "prix": 36,
+   "actif": false,
+   "product_id": null
+  },
+  {
+   "id": 16,
+   "nom": "Bulle de minuit",
+   "prix": 36,
+   "actif": false,
+   "product_id": null
+  }
+ ]
+}

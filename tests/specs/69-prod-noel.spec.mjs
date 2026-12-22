@@ -406,5 +406,35 @@ export const tests = [
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }
+  },
+  {
+    name: 'Prod Noël (v20.440) — Bulle de minuit / Horloge chocolatée : le 31/12 seulement, récap et Prod Noël pareils',
+    fn: async (ctx) => {
+      const d = db(), J31 = '2026-12-31', B = 'noel_bulle_minuit';
+      [[B, 'Bulle de minuit (6 pers.)'], ['noel_horloge_chocolatee', 'Horloge chocolatée (6 pers.)']].forEach(([id, name]) => d.products.push({ id, tenant_id: T, name, category: 'patisserie_gros', actif: true, usage: 'both', prix_vente: 36, supply_by_boutique: sup({ veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'veigne' }) }));
+      d.previs.push({ tenant_id: T, boutique_id: 'veigne', product_id: B, service_date: J31, qty: 4 }, { tenant_id: T, boutique_id: 'saint-avertin', product_id: B, service_date: J31, qty: 2 });
+      ['tours', 'saint-avertin', 'local'].forEach((shop, i) => {
+        d.special_orders.push({ id: 'g' + i, tenant_id: T, origin_shop: shop, production_shop: shop, customer_name: 'G' + i, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J31, pickup_time: '10:00', status: 'confirmee', notes: null });
+        d.special_order_items.push({ id: 'g' + i + '-0', order_id: 'g' + i, notes: null, tranche: false, position: 0, product_id: B, fete_product_id: 16, product_name_custom: 'Bulle de minuit (6 pers.)', qty: 1, unit_price: 36 });
+      });
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => setVue('prod_noel'));
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => { prodNoelFam('p'); prodNoelSet('vue', 'saint-avertin'); });
+      const vu = () => page.evaluate((k) => prodNoelLignes().some((l) => l.k === k), B);
+      assert(!(await vu()), 'pas le 24');
+      await page.evaluate(() => prodNoelSet('md', '12-31'));
+      const r = await ligne(page, B);
+      assertEq([r[1], r[3], r[4]], ['1', '2', '3'], 'St-Av le 31 : 1 commande + 2 vitrine');
+      await page.evaluate((j) => openRecapPat(j), J31);
+      await page.waitForFunction((j) => rpState && rpState.iso === j && rpState.data, J31);
+      const x = await page.evaluate((k) => { const l = rpLignes().find((y) => y.key === k); return [l.veQ, l.saPieces, l.cliSh.to, l.cliSh.sa, l.cliSh.au, l.total]; }, B);
+      assertEq(x, [4, 2, 1, 1, 1, 9], 'récap : 2 vitrines + les commandes des 3 lieux, tout à Veigné');
+      assert(await page.evaluate(() => rpLignes().some((y) => y.key === 'noel_horloge_chocolatee')), 'horloge dans le récap même à zéro');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
   }
 ];
