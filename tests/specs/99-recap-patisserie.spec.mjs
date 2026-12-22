@@ -109,5 +109,43 @@ export const tests = [
       assert(p2.__pageErrors.length === 0, String(p2.__pageErrors));
       await p2.close();
     }
+  },
+  {
+    name: 'Récap pâtisserie (v20.436) — jour de Noël : toute la pâtisserie, même faite au Local ou sans origine sur la fiche',
+    fn: async (ctx) => {
+      const d = db(), N = '2026-12-24', loc = sup({ veigne: 'local', tours: 'local', 'saint-avertin': 'local' });
+      d.products.push(
+        { id: 'mb', tenant_id: T, name: 'Mont-Blanc', category: 'patisserie_petits', actif: true, usage: 'ventes', supply_by_boutique: '{}' },
+        { id: 'tpo', tenant_id: T, name: 'Tarte aux pommes', category: 'patisserie_gros', actif: true, usage: 'ventes', supply_by_boutique: loc });
+      const pv = (b, p, qty) => d.previs.push({ tenant_id: T, boutique_id: b, product_id: p, service_date: N, qty });
+      pv('veigne', 'mb', 12); pv('saint-avertin', 'mb', 8); pv('veigne', 'tpo', 5); pv('tours', 'tpo', 6);
+      const cmd = (id, shop) => d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: 'veigne', customer_name: 'Client ' + id, customer_phone: '06', paiement: 'non_regle', pickup_date: N, pickup_time: '10:00', status: 'confirmee' });
+      cmd('n1', 'veigne'); cmd('n2', 'saint-avertin');
+      const it = (id, order_id, product_id, nom, qty) => d.special_order_items.push({ id, order_id, product_id, product_name_custom: nom, prod_site: product_id ? null : 'veigne', qty, position: 0 });
+      it('i1', 'n1', null, 'Mont-Blanc', 13); it('i2', 'n1', 'tpo', null, 1); it('i3', 'n2', 'tpo', null, 2); it('i4', 'n2', 'pat_ecl', null, 2);
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate((n) => openRecapPat(n), N);
+      await page.waitForSelector('#rp-modal tr[data-k="mb"]', { timeout: 8000 });
+      const c = (k) => page.evaluate((kk) => [...document.querySelector('#rp-modal tr[data-k="' + kk + '"]').cells].map((x) => (x.querySelector('input') ? x.querySelector('input').value + ' ' : '') + x.innerText.replace(/\s+/g, ' ').trim()), k);
+      let r = await c('mb');
+      assert(/^12 ⭐ 13 cmd = 25/.test(r[1]) && /^8/.test(r[3]), 'Mont-Blanc : fiche + carte de Noël : ' + r.join(' | '));
+      assertEq(r[5], '33', 'total Mont-Blanc');
+      r = await c('l:tpo');
+      assert(/^5 ⭐ 1 cmd = 6/.test(r[1]) && /^6/.test(r[2]) && /⭐ 2 cmd/.test(r[3]), 'tarte du Local : 3 magasins : ' + r.join(' | '));
+      assertEq(r[5], '14', 'total tarte');
+      assert(!(await page.evaluate(() => document.querySelector('#rp-modal tr[data-k="tpo"]'))), 'une seule ligne pour la tarte');
+      assert(/⭐ 2 cmd/.test((await c('pat_ecl'))[3]), 'petit gâteau commandé à St-Av un jeudi de Noël : compté à Veigné');
+      await saisir(page, 'l:tpo', 'toPv', '7');
+      await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'tours' && p.product_id === 'tpo' && Number(p.qty) === 7 && p.updated_by === 'chef_pat'));
+      const html = await page.evaluate(() => { let h; window._printDocument = (x) => { h = x; }; rpImprimer(true); return h; });
+      assert(/Mont-Blanc/.test(html) && /Tarte aux pommes/.test(html) && !/Client n1/.test(html), 'A4 quantités : sans les noms');
+      await page.evaluate(() => openRecapPat('2026-12-22'));
+      await page.waitForSelector('#rp-modal tr[data-k="pat_ecl"]');
+      assert(!(await page.evaluate(() => document.querySelector('#rp-modal tr[data-k^="l:"]'))), 'hors jour de Noël : pas de bloc du Local');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
   }
 ];

@@ -438,6 +438,10 @@ Stock Pât. (à préparer), le récap et la tournée. `renderReappro` : un plate
 disparaît ; sous chaque case Veigné / Tours / St-Av : **« ⭐ 33 cmd = 61 »** (magasin de retrait `cliSh`, vitrine + commandes ; un appui = les noms de ce magasin, `rpDetail('<produit>|<ve|to|sa|au|pro>')`).
 **Bûches de la carte de Noël comprises** (sans fiche → fiche vitrine `noel_buche*` par `noelCleItem`, `rpItemPid`). Avant, le total du récap les ignorait (56 au lieu de 129 Tourangelle le 24/12). Section
 **« 📝 Autres commandes clients (sans fiche) »** (`rpAutres` : Mont-Blanc, pain d'épices, texte libre faits à Veigné). Autre lieu de retrait = « dont ⭐ N ailleurs » sous le total. La case = **vitrine seule**, Tours compris. A4 pareil. Test : spec 99.
+**v20.436 — la feuille complète du 24** (Phil, 22/12 : « c'est Veigné qui envoie toute la pâtisserie dans tous les magasins ce jour-là exceptionnellement ») : (1) fiches **sans origine** (Mont-Blanc, Forêt noire
+ind, cakes : `rpSansOrigine`) = Veigné, affichées dès qu'un prévis existe ; le Mont-Blanc de la carte rejoint sa fiche (même nom). (2) **24, 25 et 31/12 seulement** : bloc **« 🟡 Fait au Local, à envoyer aussi »** (`rpLocal` : tartes,
+tartelettes, cannelés, cookies, flans ; prévis des 3 magasins modifiables, commandes clients), hors du total de Veigné ; un petit gâteau livré par Veigné commandé par un client de St-Av / Tours compte à Veigné (`rpCmdVeigne`).
+(3) Deux impressions : **🖨 A4 quantités** (magasins + commandes, 2 pages le 24) et 🖨 A4 avec les noms. Pain d'épices visible dans le récap ET Prod Noël (Phil : « on garde la vision dans les deux »). Test : spec 99.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
 Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**

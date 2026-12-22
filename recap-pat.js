@@ -33,7 +33,7 @@ async function rpCharger() {
   s.data = null; rpRender();
   const iso = s.iso;
   const res = await Promise.all([
-    supa.from('previs').select('boutique_id,product_id,qty,updated_by').eq('tenant_id', TENANT_ID).in('boutique_id', ['veigne', 'saint-avertin']).eq('service_date', iso),
+    supa.from('previs').select('boutique_id,product_id,qty,updated_by').eq('tenant_id', TENANT_ID).in('boutique_id', ['veigne', 'tours', 'saint-avertin']).eq('service_date', iso),
     supa.from('reappros').select('id,boutique_id,product_id,commander,sent_at,updated_by').eq('tenant_id', TENANT_ID).in('boutique_id', ['tours', 'saint-avertin']).eq('service_date', iso),
     supa.from('special_orders').select('*').eq('tenant_id', TENANT_ID).eq('pickup_date', iso).neq('status', 'annulee'),
     supa.from('pro_orders').select('*, pro_order_items(*)').eq('tenant_id', TENANT_ID).eq('boutique_source', 'veigne').eq('date_livraison', iso).neq('statut', 'annule'),
@@ -44,7 +44,7 @@ async function rpCharger() {
   if (rpState !== s || s.iso !== iso) return;
   const bad = res.slice(0, 6).find(function(r) { return r && r.error; });
   if (bad) showToast('Récap pâtisserie : ' + bad.error.message, 'error');
-  const d = { prev: { veigne: {}, 'saint-avertin': {} }, prevBy: { veigne: {}, 'saint-avertin': {} }, reap: { tours: {}, 'saint-avertin': {} }, vps: {}, spe: [], pros: (res[3].data || []), mk: {}, mkCli: [] };
+  const d = { prev: { veigne: {}, tours: {}, 'saint-avertin': {} }, prevBy: { veigne: {}, tours: {}, 'saint-avertin': {} }, reap: { tours: {}, 'saint-avertin': {} }, vps: {}, spe: [], pros: (res[3].data || []), mk: {}, mkCli: [] };
   (res[0].data || []).forEach(function(r) { if (!d.prev[r.boutique_id]) return; d.prev[r.boutique_id][r.product_id] = r.qty == null ? null : parseQty(r.qty); d.prevBy[r.boutique_id][r.product_id] = r.updated_by; });
   (res[1].data || []).forEach(function(r) { if (d.reap[r.boutique_id]) d.reap[r.boutique_id][r.product_id] = r; });
   (res[4].data || []).forEach(function(v) { d.vps[v.product_id] = v; });
@@ -77,7 +77,45 @@ function rpCmdOk(p, shop, vps) {
 function rpItemPid(it, byId) {
   if (it.product_id) return it.product_id;
   const k = typeof noelCleItem === 'function' ? noelCleItem(it) : null;
-  return k && /^noel_buche/.test(k) && byId[k] ? k : null;
+  if (k && /^noel_buche/.test(k) && byId[k]) return k;
+  const nom = sansAccentsRp(it.product_name_custom);   // v20.436 — même nom qu'une fiche de pâtisserie (« Mont-Blanc » de la carte) : même ligne
+  return nom ? Object.keys(byId).find(function(id) { const p = byId[id]; return p && p.actif !== false && (p.usage === 'ventes' || p.usage === 'both') && RP_PAT3.indexOf(p.category) !== -1 && sansAccentsRp(p.name) === nom; }) || null : null;
+}
+const RP_PAT3 = ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'];
+// v20.436 — pâtisserie dont la fiche ne dit pas qui la fait (Mont-Blanc, Forêt noire ind, cakes) : c'est Veigné
+function rpSansOrigine(p) { return !!p && RP_PAT3.indexOf(p.category) !== -1 && (p.usage === 'ventes' || p.usage === 'both') && !getProductSupply(p, 'veigne') && !getProductSupply(p, 'saint-avertin') && !petitFourVeigne(p.id); }
+function rpNoel() { return typeof noelJourDe === 'function' && !!noelJourDe(rpState.iso); }
+// Commande client faite à Veigné ? Les jours de Noël, un petit gâteau livré par Veigné commandé ailleurs aussi (Éclair café à St-Av)
+function rpCmdVeigne(it, o, p) {
+  if (rpNoel() && p && RP_PAT3.indexOf(p.category) !== -1 && getProductSupply(p, o.origin_shop) === 'local' && !rpSansOrigine(p) && getProductSupply(p, 'veigne') === 'local') return false;   // tarte du Local : avec les autres, dans son bloc
+  return getItemProductionShop(it, o) === 'veigne' || (rpNoel() && !!p && RP_PAT3.indexOf(p.category) !== -1 && getProductSupply(p, o.origin_shop) === 'veigne');
+}
+/* v20.436 — jours de Noël (24, 25, 31/12) : Veigné envoie TOUTE la pâtisserie dans les magasins (Phil, 22/12) → aussi celle faite au Local
+   (tartes, tartelettes, cannelés, cookies, flans) : prévis des 3 magasins (modifiables) et commandes clients, dans un bloc à part, hors du total de Veigné. */
+function rpLocal() {
+  if (!rpNoel()) return [];
+  const D = rpState.data, byId = psProductsById(), rows = {};
+  const ok = function(p) { return !!p && !petitFourVeigne(p.id) && (RP_PAT3.indexOf(p.category) !== -1 || /^flan/i.test(p.name || '')); };
+  const row = function(id) { return rows[id] || (rows[id] = { key: 'l:' + id, pid: id, p: { name: byId[id].name, category: '_local' }, ve: true, toPv: true, saPv: true, cli: 0, cliSh: { ve: 0, to: 0, sa: 0, au: 0 }, cliDet: [], pro: 0, proDet: [] }); };
+  const ailleurs = function(p, shop) { const x = getProductSupply(p, shop); return x === 'local' || (x === 'on_site' && shop === 'tours'); };
+  ['veigne', 'tours', 'saint-avertin'].forEach(function(shop) {
+    Object.keys(D.prev[shop]).forEach(function(id) { if (D.prev[shop][id] > 0 && ok(byId[id]) && ailleurs(byId[id], shop) && !rpSansOrigine(byId[id])) row(id); });
+  });
+  D.spe.forEach(function(o) {
+    (o.items || []).forEach(function(it) {
+      const p = byId[it.product_id]; if (!ok(p) || rpCmdVeigne(it, o, p)) return;
+      const q = parseQty(it.qty) || 0; if (q) rpCliAdd(row(pbVenteKey(it.product_id)), it, o, q);
+    });
+  });
+  return Object.keys(rows).map(function(id) {
+    const r = rows[id], p = byId[id], v = function(shop) { return ailleurs(p, shop) ? (D.prev[shop][id] || 0) : 0; };
+    r.ve = ailleurs(p, 'veigne'); r.toPv = ailleurs(p, 'tours'); r.saPv = ailleurs(p, 'saint-avertin');
+    r.veQ = v('veigne'); r.toQ = v('tours'); r.toM = 1; r.saPvQ = r.saPieces = v('saint-avertin'); r.saCmdQ = 0; r.saM = 1;
+    r.chef = { ve: D.prevBy.veigne[id] === RP_BY, to: D.prevBy.tours[id] === RP_BY, sa: D.prevBy['saint-avertin'][id] === RP_BY };
+    r.cliDet.sort(function(a, b) { return a.h.localeCompare(b.h); });
+    r.total = r.veQ + r.toQ + r.saPieces + r.cli;
+    return r;
+  }).sort(function(a, b) { return a.p.name.localeCompare(b.p.name, 'fr'); });
 }
 function rpShopK(shop) { return shop === 'veigne' ? 've' : shop === 'tours' ? 'to' : shop === 'saint-avertin' ? 'sa' : 'au'; }
 function rpCliAdd(r, it, o, q) {
@@ -115,6 +153,7 @@ function rpLignes() {
       if (getProductSupply(p, 'veigne') === 'on_site') row(key).ve = true;
       if (getProductSupply(p, 'saint-avertin') === 'veigne' && veigneFaitPrevisStAv(p, iso)) row(key).saPv = true;
     }
+    if (rpSansOrigine(p) && ((D.prev.veigne[id] != null) || (D.prev['saint-avertin'][id] != null))) row(id);
     ['tours', 'saint-avertin'].forEach(function(shop) {
       if (!rpCmdOk(p, shop, D.vps)) return;
       const r = row(key), f = shop === 'tours' ? 'toPid' : 'saPid';
@@ -125,8 +164,7 @@ function rpLignes() {
   D.spe.forEach(function(o) {
     (o.items || []).forEach(function(it) {
       const pid = rpItemPid(it, byId);
-      if (!pid || petitFourVeigne(pid) || getItemProductionShop(it, o) !== 'veigne') return;
-      const p = byId[pid]; if (!p || PS_PAT_CATS.indexOf(p.category) === -1) return;
+      const p = pid && byId[pid]; if (!p || petitFourVeigne(pid) || PS_PAT_CATS.indexOf(p.category) === -1 || !rpCmdVeigne(it, o, p)) return;
       const q = parseQty(it.qty) || 0; if (!q) return;
       rpCliAdd(row(pbVenteKey(pid)), it, o, q);
     });
@@ -143,6 +181,7 @@ function rpLignes() {
   const mult = function(pid) { return pid ? pbMult(byId[pid], D.vps) : 1; };
   return Object.keys(rows).map(function(k) {
     const r = rows[k];
+    if (rpSansOrigine(r.p)) r.ve = r.saPv = true;
     if (!r.p) r.p = byId[r.toPid] || byId[r.saPid] || { id: k, name: k, category: '' };
     r.veQ = r.ve ? (D.prev.veigne[k] || 0) : 0;
     r.toRow = r.toPid ? D.reap.tours[r.toPid] : null;
@@ -271,10 +310,11 @@ function rpInput(kind, r) {
   const s = rpState, ro = s.unlocked ? '' : ' readonly onclick="rpDeverrouiller()"';
   const k0 = kind, mag = kind === 've' ? r.veQ : kind === 'to' ? r.toQ * r.toM : (r.f ? r.saPvQ : r.saPieces), cliH = rpCliHtml(r, k0, mag), na = '<td class="rp-na rp-c-' + k0 + '">' + (cliH || '—') + '</td>';
   let v, pid, sous = '', chef;
-  if (kind === 've') { if (!r.ve) return na; v = r.veQ; pid = r.key; chef = r.chef.ve; }
+  if (kind === 've') { if (!r.ve) return na; v = r.veQ; pid = r.pid || r.key; chef = r.chef.ve; }
+  else if (kind === 'to' && r.toPv) { v = r.toQ; pid = r.pid; chef = r.chef.to; kind = 'toPv'; }
   else if (kind === 'to') { if (!r.toPid) return na; v = r.toQ; pid = r.toPid; chef = r.chef.to; if (r.toM > 1) sous = rpUnite(pid) + (v ? ' = ' + formatQty(v * r.toM) : ''); }
   else {
-    if (r.saPv) { v = r.saPvQ; pid = r.key; chef = r.chef.sa; if (r.saCmdQ) sous = '+ cmd ' + formatQty(r.saCmdQ * r.saM) + ' → le plus grand'; kind = 'saPv'; }
+    if (r.saPv) { v = r.saPvQ; pid = r.pid || r.key; chef = r.chef.sa; if (r.saCmdQ) sous = '+ cmd ' + formatQty(r.saCmdQ * r.saM) + ' → le plus grand'; kind = 'saPv'; }
     else if (r.saPid) { v = r.saCmdQ; pid = r.saPid; chef = r.chef.sa; if (r.saM > 1) sous = rpUnite(pid) + (v ? ' = ' + formatQty(v * r.saM) : ''); kind = 'saCmd'; }
     else return na;
   }
@@ -282,7 +322,7 @@ function rpInput(kind, r) {
     + ' onchange="rpSaisir(\'' + kind + '\',\'' + escapeHtml(pid) + '\',this.value)" onfocus="this.select()">'
     + (sous || chef ? '<div class="rp-sous">' + (chef ? '✏️ chef ' : '') + escapeHtml(sous) + '</div>' : '') + cliH + '</td>';
 }
-function rpCatNom(c) { return c === '_autres' ? '📝 Autres commandes clients (sans fiche)' : CAT_LABELS[c] || c || 'Autre'; }
+function rpCatNom(c) { return c === '_local' ? '🟡 Fait au Local, à envoyer aussi (hors du total de Veigné)' : c === '_autres' ? '📝 Autres commandes clients (sans fiche)' : CAT_LABELS[c] || c || 'Autre'; }
 function rpRender() {
   const s = rpState; if (!s) return;
   let el = document.getElementById('rp-modal');
@@ -295,7 +335,7 @@ function rpRender() {
   h += '<div class="rp-bar">'
     + '<input type="search" class="rp-q" placeholder="🔍 Chercher" value="' + escapeHtml(s.q) + '" oninput="rpChercher(this.value)">'
     + '<label class="rp-vides"><input type="checkbox"' + (s.vides ? ' checked' : '') + ' onchange="rpVides(this.checked)"> Seulement ce qui a un chiffre</label>'
-    + '<button type="button" class="btn-gold-sm" onclick="rpImprimer()">🖨 A4</button></div>';
+    + '<button type="button" class="btn-gold-sm" onclick="rpImprimer(true)">🖨 A4 quantités</button><button type="button" class="btn-gold-sm" onclick="rpImprimer()">🖨 A4 avec les noms</button></div>';
   const catOrder = Object.keys(CAT_LABELS);
   const list = L.slice().sort(function(a, b) {
     const ia = catOrder.indexOf(a.p.category), ib = catOrder.indexOf(b.p.category);
@@ -307,16 +347,19 @@ function rpRender() {
   let t = '<table class="pw-grid rp-t"><thead><tr><th>Produit</th><th class="cc-ve">Veigné<br><span>prévis</span></th><th class="cc-to">Tours<br><span>commande</span></th><th class="cc-sa">St-Av<br><span>prévis / cmd</span></th><th class="cc-pro">💼 Pros</th><th>Total<br><span>pièces</span></th></tr></thead><tbody>';
   let cat = null, n = 0;
   const q = sansAccentsRp(s.q);
-  list.forEach(function(r) {
-    tot.ve += r.veQ + r.cliSh.ve; tot.to += r.toQ * r.toM + r.cliSh.to; tot.sa += r.saPieces + r.cliSh.sa; tot.pro += r.pro; tot.all += r.total;
+  const ligneHtml = function(r) {
+    if (r.p.category !== '_local') { tot.ve += r.veQ + r.cliSh.ve; tot.to += r.toQ * r.toM + r.cliSh.to; tot.sa += r.saPieces + r.cliSh.sa; tot.pro += r.pro; tot.all += r.total; }
     if (s.vides && !r.total) return;
     if (q && sansAccentsRp(r.p.name).indexOf(q) === -1) return;
     n++;
     if (r.p.category !== cat) { cat = r.p.category; t += '<tr class="pw-site"><td colspan="6">' + escapeHtml(rpCatNom(cat)) + '</td></tr>'; }
     t += '<tr data-k="' + escapeHtml(r.key) + '"><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + rpInput('ve', r) + rpInput('to', r) + rpInput('sa', r) + rpProTotHtml(r) + '</tr>' + rpDetRow(r, 6);
-  });
+  };
+  list.forEach(ligneHtml);
   if (!n) t += '<tr><td colspan="6" class="empty-state">Rien à afficher.</td></tr>';
-  t += '<tr class="pw-foot"><td>Total pièces<br><span class="rp-sous">magasin + clients</span></td><td>' + formatQty(tot.ve) + '</td><td>' + formatQty(tot.to) + '</td><td>' + formatQty(tot.sa) + '</td><td>' + formatQty(tot.pro) + '</td><td>' + formatQty(tot.all) + '</td></tr></tbody></table>';
+  t += '<tr class="pw-foot"><td>Total fait à Veigné<br><span class="rp-sous">magasin + clients</span></td><td>' + formatQty(tot.ve) + '</td><td>' + formatQty(tot.to) + '</td><td>' + formatQty(tot.sa) + '</td><td>' + formatQty(tot.pro) + '</td><td>' + formatQty(tot.all) + '</td></tr>';
+  rpLocal().forEach(ligneHtml);
+  t += '</tbody></table>';
   h += rpFoursHtml() + '<div class="rp-pf-titre">🍰 Gâteaux</div><div class="pw-grid-scroll">' + t + '</div>'
     + '<div class="pw-grid-hint" style="margin-top:8px">Veigné et St-Av : prévis du magasin en pièces (les restes d\'hier sont déduits sur l\'écran « À produire »). Tours et St-Av : commande Cmd Veigné Pât. dans l\'unité de la boutique (gr. = grilles). '
     + 'Une commande modifiée ici compte comme envoyée. « ✏️ chef » = chiffre posé par le chef, la boutique le voit sur son écran. ⭐ = commandes clients à retirer dans ce magasin, en plus de sa case (un appui = les noms) ; « = » = vitrine + clients. Petits fours : un appui sur 🧺 = changer le marché ; une commande client se change dans la commande.</div>';
@@ -352,8 +395,8 @@ async function rpSaisir(kind, pid, raw) {
   const iso = s.iso, now = new Date().toISOString();
   setSyncStatus('syncing');
   let err = null;
-  if (kind === 've' || kind === 'saPv') {
-    const shop = kind === 've' ? 'veigne' : 'saint-avertin';
+  if (kind === 've' || kind === 'saPv' || kind === 'toPv') {
+    const shop = kind === 've' ? 'veigne' : kind === 'toPv' ? 'tours' : 'saint-avertin';
     const r = await supa.from('previs').upsert({ tenant_id: TENANT_ID, boutique_id: shop, product_id: pid, service_date: iso, qty: v, updated_by: RP_BY, updated_at: now }, { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
     err = r.error;
     if (!err) {
@@ -377,7 +420,8 @@ async function rpSaisir(kind, pid, raw) {
   if (rpState === s) rpRender();
 }
 
-function rpImprimer() {
+// court = quantités seules (magasins + commandes), sans la ligne des noms de clients
+function rpImprimer(court) {
   const s = rpState; if (!s || !s.data) return;
   const L = rpLignes().filter(function(r) { return r.total; }), F = rpFours().filter(function(r) { return r.total; });
   rpAutres().forEach(function(r) { L.push(r); });
@@ -388,11 +432,12 @@ function rpImprimer() {
   // « 28 + ⭐33 = 61 » : vitrine + clients du magasin
   const mag = function(n, c) { return cell(n) + (c ? (n ? ' ' : '') + '<span class="cmd">' + (n ? '+ ' : '') + '⭐' + formatQty(c) + '</span>' + (n ? ' = <b>' + formatQty(n + c) + '</b>' : '') : ''); };
   const cliTxt = function(r) { return r.cliDet.map(function(c) { return '⭐ ' + ({ ve: 'Veigné', to: 'Tours', sa: 'St-Av' }[c.k] || BOUTIQUE_NAMES[c.shop] || c.shop) + ' ' + (c.h ? c.h + ' ' : '') + c.nom + ' ' + formatQty(c.q) + (c.note ? ' (' + c.note + ')' : ''); }); };
+  rpLocal().filter(function(r) { return r.total; }).forEach(function(r) { L.push(r); });
   let cat = null, t = '';
   L.forEach(function(r) {
     if (r.p.category !== cat) { cat = r.p.category; t += '<tr class="c"><td colspan="7">' + escapeHtml(rpCatNom(cat)) + '</td></tr>'; }
     t += '<tr><td>' + escapeHtml(r.p.name) + '</td><td>' + mag(r.veQ, r.cliSh.ve) + '</td><td>' + mag(r.toQ * r.toM, r.cliSh.to) + '</td><td>' + mag(r.saPieces, r.cliSh.sa) + '</td><td class="pro">' + cell(r.pro) + '</td><td class="t">' + formatQty(r.total) + '</td><td class="ok">☐</td></tr>';
-    if (r.cliDet.length) t += '<tr class="d"><td colspan="7">' + escapeHtml(cliTxt(r).join(' · ')) + '</td></tr>';
+    if (r.cliDet.length && !court) t += '<tr class="d"><td colspan="7">' + escapeHtml(cliTxt(r).join(' · ')) + '</td></tr>';
   });
   let tf = '', gf = null;
   F.forEach(function(r) {
@@ -400,7 +445,7 @@ function rpImprimer() {
     tf += '<tr><td>' + escapeHtml(r.p.name) + '</td><td>' + mag(r.veQ, r.cliSh.ve) + '</td><td>' + mag(r.toQ, r.cliSh.to) + '</td><td>' + mag(r.saPvQ, r.cliSh.sa) + '</td><td class="mk">' + cell(r.mkQ) + '</td><td class="pro">' + cell(r.pro) + '</td><td class="t">' + formatQty(r.total) + '</td><td class="ok">☐</td></tr>';
     const cl = cliTxt(r);
     Object.keys(r.mk).forEach(function(m) { r.mk[m].cli.forEach(function(c) { cl.push('🧺 ' + c.client + ' ' + formatQty(+c.qty || 0)); }); });
-    if (cl.length) tf += '<tr class="d"><td colspan="8">' + escapeHtml(cl.join(' · ')) + '</td></tr>';
+    if (cl.length && !court) tf += '<tr class="d"><td colspan="8">' + escapeHtml(cl.join(' · ')) + '</td></tr>';
   });
   if (tf) tf = '<h2>🍡 Petits fours · en plateaux</h2><table><thead><tr><th>Plateau</th><th class="ve">Veigné</th><th class="to">Tours</th><th class="sa">St-Av</th><th class="mk">🧺 Marché</th><th>💼 Pros</th><th>Total</th><th>✓</th></tr></thead><tbody>' + tf + '</tbody></table>' + (t ? '<h2>🍰 Gâteaux</h2>' : '');
   const css = 'h2{font-size:14px;margin:10px 0 4px}td.mk,th.mk{color:#D4701A}body{font-family:Georgia,serif;color:#3D2B1F}h1{font-size:18px;margin:0 0 4px}.s{font-size:11px;color:#6B4226;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:12px}'
