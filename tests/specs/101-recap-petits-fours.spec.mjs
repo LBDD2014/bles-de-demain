@@ -15,7 +15,7 @@ function db() {
   d.market_entries = [
     { id: 'me1', tenant_id: T, market_id: 'amboise', service_date: J, product_id: X16, marche: 2, commande: 3, commande_tranchee: null },
     { id: 'me2', tenant_id: T, market_id: 'amboise', service_date: J, product_id: SAL, marche: 2, commande: 3, commande_tranchee: null }];
-  const o = (id, shop, nom) => d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: shop, customer_name: nom, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J, pickup_time: '10:00', status: 'confirmee' });
+  const o = (id, shop, nom) => d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: shop, customer_name: nom, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J, pickup_time: '10:00', status: 'confirmee', notes: nom === 'M. Carte' ? 'Baguettes bien blanches' : null });
   o('a', 'saint-avertin', 'Mme Fiche'); o('b', 'tours', 'M. Carte');
   d.special_order_items = (d.special_order_items || []).concat([
     { id: 'a0', order_id: 'a', product_id: SAL, qty: 3, position: 0, product_name_custom: null },
@@ -49,13 +49,18 @@ export const tests = [{
       await page.waitForFunction(([k, s, vv]) => window.__mockDB.previs.some((p) => p.boutique_id === s && p.product_id === k && Number(p.qty) === Number(vv) && p.updated_by === 'chef_pat'), [SAL, shop, v]);
     }
     assertEq(await tot(page, SAL), '20', 'total après les prévis');
+    assert(/note de toute la commande : « Baguettes bien blanches »/.test(det), 'la note de la commande est annoncée comme telle');
+    // v20.433 — Tours : commande à Veigné, comptée comme envoyée
+    await page.evaluate((k) => { const i = document.querySelector('#rp-modal .rp-pf tr[data-k="' + k + '"] input[data-kind="to"]'); i.value = '2'; i.dispatchEvent(new Event('change')); }, SAL);
+    await page.waitForFunction((k) => (window.__mockDB.reappros || []).some((r) => r.boutique_id === 'tours' && r.product_id === k && String(r.commander) === '2' && r.sent_at && r.supplier === 'veigne'), SAL);
+    assertEq(await tot(page, SAL), '22', 'Tours compte dans le total');
     // marché : la feuille 🧺 par-dessus, puis chiffres relus
     await page.evaluate((k) => rpMarche('amboise', k), SAL);
     await page.waitForFunction(() => mfEd && marcheFeuille && marcheFeuille.fam === 'p');
     await page.evaluate(async () => { mfEd.marche = 6; await mfEdEnregistrer(); });
     await page.waitForFunction((k) => window.__mockDB.market_entries.some((e) => e.product_id === k && Number(e.marche) === 6), SAL);
     await page.evaluate(() => marcheFeuilleFermer());
-    await page.waitForFunction((k) => { const c = document.querySelector('#rp-modal .rp-pf tr[data-k="' + k + '"] .pw-tot'); return c && c.innerText.trim() === '24'; }, SAL);
+    await page.waitForFunction((k) => { const c = document.querySelector('#rp-modal .rp-pf tr[data-k="' + k + '"] .pw-tot'); return c && c.innerText.trim() === '26'; }, SAL);
     // routage : à Veigné partout, plus chez les touriers ; Prod Noël : même ligne que la carte
     const r = await page.evaluate(([s, x]) => [getProductionShopForProduct(s, 'saint-avertin'), getProductionShopForProduct(x, 'tours'), marcheFamille(products.find((p) => p.id === s), s), noelCleItem({ product_id: s })], [SAL, X16]);
     assertEq(r, ['veigne', 'veigne', 'p', 'noel_mini_feuilletes'], 'routage');

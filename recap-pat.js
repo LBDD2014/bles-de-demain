@@ -100,7 +100,7 @@ function rpLignes() {
       const q = parseQty(it.qty) || 0; if (!q) return;
       const r = row(pbVenteKey(it.product_id));
       r.cli += q;
-      r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, q: q, note: [it.notes, o.notes].filter(Boolean).join(' · ') });
+      r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, q: q, note: rpNote(it, o) });
     });
   });
   D.pros.forEach(function(o) {
@@ -142,21 +142,24 @@ const RP_FOURS = [
   { k: 'plateau_minis_sales_x25_oo4t', n: 'Minis salés / feuilletés x25', g: 'Salés', re: /mini.?s? (feuillet|sal[ée])/i },
   { k: 'pf_bouchees', n: 'Bouchées à la reine', g: 'Salés', re: /bouch[ée]es? (à|a) la reine/i, carte: true }   // carte de Noël seulement : pas de fiche magasin, celles du marché sont faites au Local
 ];
+// v20.433 — la note de la COMMANDE vaut pour tous ses produits (« Baguettes bien blanches » d'un client qui a aussi des bouchées) : on le dit
+function rpNote(it, o) { return [it.notes, o.notes ? 'note de toute la commande : « ' + o.notes + ' »' : ''].filter(Boolean).join(' · '); }
 function rpFours() {
   const D = rpState.data, byId = psProductsById();
   return RP_FOURS.map(function(f) {
     const p = byId[f.k], ok = !f.carte && !!p && p.actif !== false;
-    const r = { key: f.k, f: f, p: { name: f.n }, ve: ok, saPv: ok, cli: 0, cliDet: [], pro: 0, proDet: [], mk: {}, mkQ: 0, saCmdQ: 0, saM: 1 };
+    const r = { key: f.k, f: f, p: { name: f.n }, ve: ok, saPv: ok, toPid: ok ? f.k : null, toM: 1, toRow: ok ? D.reap.tours[f.k] : null, cli: 0, cliDet: [], pro: 0, proDet: [], mk: {}, mkQ: 0, saCmdQ: 0, saM: 1 };
     r.veQ = ok ? (D.prev.veigne[f.k] || 0) : 0;
+    r.toQ = r.toRow ? (parseQty(r.toRow.commander) || 0) : 0;   // v20.433 — Tours : une commande à Veigné, comme les gâteaux
     r.saPvQ = ok ? (D.prev['saint-avertin'][f.k] || 0) : 0;
-    r.chef = { ve: D.prevBy.veigne[f.k] === RP_BY, sa: D.prevBy['saint-avertin'][f.k] === RP_BY };
+    r.chef = { ve: D.prevBy.veigne[f.k] === RP_BY, sa: D.prevBy['saint-avertin'][f.k] === RP_BY, to: !!(r.toRow && r.toRow.updated_by === RP_BY) };
     D.spe.forEach(function(o) {
       (o.items || []).forEach(function(it) {
         if (it.product_id ? it.product_id !== f.k : !f.re.test(it.product_name_custom || '')) return;
         if (getItemProductionShop(it, o) !== 'veigne') return;
         const q = parseQty(it.qty) || 0; if (!q) return;
         r.cli += q;
-        r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, q: q, note: [it.notes, o.notes].filter(Boolean).join(' · ') });
+        r.cliDet.push({ h: o.pickup_time ? String(o.pickup_time).slice(0, 5) : '', nom: o.customer_name || 'client', shop: o.origin_shop, q: q, note: rpNote(it, o) });
       });
     });
     r.cliDet.sort(function(a, b) { return a.h.localeCompare(b.h); });
@@ -175,21 +178,21 @@ function rpFours() {
         r.mkQ += m + c;
       });
     }
-    r.total = r.veQ + r.saPvQ + r.mkQ + r.cli + r.pro;
+    r.total = r.veQ + r.toQ + r.saPvQ + r.mkQ + r.cli + r.pro;
     return r;
   });
 }
 function rpFoursHtml() {
-  const s = rpState, mids = Object.keys(s.data.mk), q = sansAccentsRp(s.q), nb = 6 + (mids.length ? 1 : 0);
+  const s = rpState, mids = Object.keys(s.data.mk), q = sansAccentsRp(s.q), nb = 7 + (mids.length ? 1 : 0);
   const L = rpFours().filter(function(r) { return (!s.vides || r.total) && (!q || sansAccentsRp(r.p.name).indexOf(q) !== -1); });
-  let h = '<div class="rp-pf-titre">🍡 Petits fours · en plateaux</div><div class="pw-grid-scroll" style="margin-bottom:14px"><table class="pw-grid rp-t rp-pf"><thead><tr><th>Plateau</th><th class="cc-ve">Veigné<br><span>prévis</span></th><th class="cc-sa">St-Av<br><span>prévis</span></th>'
+  let h = '<div class="rp-pf-titre">🍡 Petits fours · en plateaux</div><div class="pw-grid-scroll" style="margin-bottom:14px"><table class="pw-grid rp-t rp-pf"><thead><tr><th>Plateau</th><th class="cc-ve">Veigné<br><span>prévis</span></th><th class="cc-to">Tours<br><span>commande</span></th><th class="cc-sa">St-Av<br><span>prévis</span></th>'
     + (mids.length ? '<th class="cc-mk">🧺 Marché<br><span>' + escapeHtml(mids.map(function(m) { return String(BOUTIQUE_NAMES[m] || m).replace(/^March[ée] /i, ''); }).join(' + ')) + '</span></th>' : '')
     + '<th class="cc-cmd">⭐ Clients</th><th class="cc-pro">💼 Pros</th><th>Total</th></tr></thead><tbody>';
   let g = null;
   L.forEach(function(r) {
     if (r.f.g !== g) { g = r.f.g; h += '<tr class="pw-site"><td colspan="' + nb + '">' + g + '</td></tr>'; }
     const tap = ' onclick="rpDetail(\'' + r.key + '\')"', det = r.cliDet.length || r.proDet.length;
-    h += '<tr data-k="' + r.key + '"><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + rpInput('ve', r) + rpInput('sa', r);
+    h += '<tr data-k="' + r.key + '"><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + rpInput('ve', r) + rpInput('to', r) + rpInput('sa', r);
     if (mids.length) h += r.f.carte ? '<td class="rp-na">—</td>' : '<td class="rp-ro cc-mk' + (r.mkQ ? ' has' : '') + '">' + mids.map(function(m) {
       const x = r.mk[m];
       return '<button type="button" class="rp-mk" onclick="rpMarche(\'' + m + '\',\'' + r.key + '\')" title="Modifier dans la feuille de marché">' + (mids.length > 1 ? escapeHtml(BOUTIQUE_NAMES[m] || m) + ' ' : '') + (x.q ? formatQty(x.q) + ' ✏️' : '+')
@@ -352,13 +355,13 @@ function rpImprimer() {
   });
   let tf = '', gf = null;
   F.forEach(function(r) {
-    if (r.f.g !== gf) { gf = r.f.g; tf += '<tr class="c"><td colspan="8">' + gf + '</td></tr>'; }
-    tf += '<tr><td>' + escapeHtml(r.p.name) + '</td><td>' + cell(r.veQ) + '</td><td>' + cell(r.saPvQ) + '</td><td class="mk">' + cell(r.mkQ) + '</td><td class="cmd">' + cell(r.cli) + '</td><td class="pro">' + cell(r.pro) + '</td><td class="t">' + formatQty(r.total) + '</td><td class="ok">☐</td></tr>';
+    if (r.f.g !== gf) { gf = r.f.g; tf += '<tr class="c"><td colspan="9">' + gf + '</td></tr>'; }
+    tf += '<tr><td>' + escapeHtml(r.p.name) + '</td><td>' + cell(r.veQ) + '</td><td>' + cell(r.toQ) + '</td><td>' + cell(r.saPvQ) + '</td><td class="mk">' + cell(r.mkQ) + '</td><td class="cmd">' + cell(r.cli) + '</td><td class="pro">' + cell(r.pro) + '</td><td class="t">' + formatQty(r.total) + '</td><td class="ok">☐</td></tr>';
     const cl = r.cliDet.map(function(c) { return '⭐ ' + (c.h ? c.h + ' ' : '') + c.nom + ' ' + formatQty(c.q) + (c.note ? ' (' + c.note + ')' : ''); });
     Object.keys(r.mk).forEach(function(m) { r.mk[m].cli.forEach(function(c) { cl.push('🧺 ' + c.client + ' ' + formatQty(+c.qty || 0)); }); });
-    if (cl.length) tf += '<tr class="d"><td colspan="8">' + escapeHtml(cl.join(' · ')) + '</td></tr>';
+    if (cl.length) tf += '<tr class="d"><td colspan="9">' + escapeHtml(cl.join(' · ')) + '</td></tr>';
   });
-  if (tf) tf = '<h2>🍡 Petits fours · en plateaux</h2><table><thead><tr><th>Plateau</th><th class="ve">Veigné</th><th class="sa">St-Av</th><th class="mk">🧺 Marché</th><th>⭐ Clients</th><th>💼 Pros</th><th>Total</th><th>✓</th></tr></thead><tbody>' + tf + '</tbody></table>' + (t ? '<h2>🍰 Gâteaux</h2>' : '');
+  if (tf) tf = '<h2>🍡 Petits fours · en plateaux</h2><table><thead><tr><th>Plateau</th><th class="ve">Veigné</th><th class="to">Tours</th><th class="sa">St-Av</th><th class="mk">🧺 Marché</th><th>⭐ Clients</th><th>💼 Pros</th><th>Total</th><th>✓</th></tr></thead><tbody>' + tf + '</tbody></table>' + (t ? '<h2>🍰 Gâteaux</h2>' : '');
   const css = 'h2{font-size:14px;margin:10px 0 4px}td.mk,th.mk{color:#D4701A}body{font-family:Georgia,serif;color:#3D2B1F}h1{font-size:18px;margin:0 0 4px}.s{font-size:11px;color:#6B4226;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:12px}'
     + 'th,td{border:1px solid #CCB98A;padding:3px 5px;text-align:right}td:first-child,th:first-child{text-align:left}th{background:#FAF6EE}tr.c td{background:#EFE6D2;font-weight:700;text-align:left}'
     + 'tr.d td{text-align:left;font-size:10px;color:#8B6914;font-style:italic}td.t{font-weight:700}td.cmd{color:#8B6914}td.pro{color:#2C5F8A}td.ok{text-align:center}'
