@@ -3236,7 +3236,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.436';
+const APP_VERSION  = 'v20.437';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22091,7 +22091,7 @@ const NOEL_LIGNES = [
   { k: 'noel_mont_blanc', n: 'Mont-Blanc', re: /mont.?blanc/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_truffettes', n: 'Sachet truffettes (150 g)', re: /truffette/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_mini_feuilletes', n: 'Mini feuilletés x25', re: /mini.?feuillet/i, fam: 'p', zero: true, g: 'Salé' },
-  { k: 'noel_bouchees_reine', n: 'Bouchées à la reine', re: /bouch[ée]es? (à|a) la reine/i, fam: 'p', zero: true, g: 'Salé' }
+  { k: 'noel_bouchees_reine', n: 'Bouchées à la reine', re: /bouch[ée]es? (à|a) la reine/i, fam: 'p', zero: true, g: 'Salé', cmdSeul: true }
 ];
 const NOEL_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
 function noelFam(l) { return l.fam || 'pains'; }
@@ -22192,7 +22192,32 @@ function noelDefaut2025(k, md) { const r = (NOEL_2025[md] || {})[k]; if (!r) ret
 const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_graines_pj58p1: 'noel_pp_graines',
   // v20.432 — mêmes plateaux que la carte de Noël (commandes et marché d'Amboise) : une seule ligne, faite à Veigné
   plateau_mini_sucres_16_p_t9iz: 'noel_mignardises_16', plateau_mini_sucres_9_pi_i3sk: 'noel_mignardises_9', plateau_douceurs_d3de: 'noel_plateau_douceurs',
-  truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes' };
+  truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes', mont_blanc_marche: 'noel_mont_blanc' };
+/* v20.437 — la pâtisserie de Prod Noël suit le récap pâtisserie toute seule (Phil, 22/12) : mêmes chiffres lus à la même source, plus de total à part.
+   Plateaux et Mont-Blanc : total = Prévis du magasin (Veigné, St-Av) + commandes. Tours (bûches comprises) : Cmd Veigné Pât. + commandes, en lecture.
+   Bûches de Veigné / St-Av : inchangé (v20.427, déjà liées au Prévis). */
+const NOEL_SUIVI = { noel_mignardises_16: 'plateau_mini_sucres_16_p_t9iz', noel_mignardises_9: 'plateau_mini_sucres_9_pi_i3sk', noel_plateau_douceurs: 'plateau_douceurs_d3de',
+  noel_truffettes: 'truffettes_sachet_150_g_mqqe', noel_mini_feuilletes: 'plateau_minis_sales_x25_oo4t', noel_mont_blanc: 'mont_blanc_marche' };
+// Fiche suivie par une ligne pour un magasin, null = total tapé dans Prod Noël comme avant
+function noelFicheSuivie(k, site) {
+  const l = noelLigne(k); if (!l || noelFam(l) !== 'p' || l.cmdSeul) return null;
+  if (!NOEL_SUIVI[k] && site !== 'tours') return null;
+  const id = NOEL_SUIVI[k] || k;
+  return (products || []).some(function(p) { return p.id === id && p.actif !== false; }) ? id : null;
+}
+function noelSuivreRecap(dates, reap, vps) {
+  const s = prodNoel, cmdT = {}, vp = {};
+  (vps || []).forEach(function(v) { vp[v.product_id] = v; });
+  (reap || []).forEach(function(r) { (cmdT[r.service_date] = cmdT[r.service_date] || {})[r.product_id] = parseQty(r.commander) || 0; });
+  NOEL_SITES_PREVIS.forEach(function(site) { NOEL_LIGNES.forEach(function(l) {
+    const id = noelFicheSuivie(l.k, site); if (!id) return;
+    dates.forEach(function(d) {
+      const mag = site === 'tours' ? ((cmdT[d] || {})[id] || 0) * pbMult((products || []).find(function(p) { return p.id === id; }), vp) : ((((s.prev[site] || {})[d]) || {})[id] || 0);
+      const c = noelCmd(s.cmd, site, d, l.k);
+      ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[l.k] = (mag + c[0] + c[1]) || null;
+    });
+  }); });
+}
 function noelCleItem(it) {
   if (it.product_id && NOEL_FICHE_ALIAS[it.product_id]) return NOEL_FICHE_ALIAS[it.product_id];
   if (it.product_id && noelLigne(it.product_id)) return it.product_id;
@@ -22297,11 +22322,12 @@ async function noelPrevisSaisi(pid, site, date, qty) {
   } catch (e) {}
 }
 
-async function loadProdNoel() {
-  const s = prodNoel;
+// silencieux = relecture de l'écran déjà ouvert : rien n'est écrit, rien ne bouge si quelqu'un tape
+async function loadProdNoel(silencieux) {
+  const s = prodNoel, ecr = s.ecr || 0;
   if (!s.md) { const md = todayISO().slice(5, 10); s.md = NOEL_JOURS.find(function(j) { return j >= md; }) || '12-24'; }
   const dates = NOEL_JOURS.map(noelDate);
-  s.obj = {}; s.prev = {}; s.cmd = {};
+  if (!silencieux) { s.obj = {}; s.prev = {}; s.cmd = {}; }
   // v20.426 — tout est lu EN MÊME TEMPS (avant : 42 lectures l'une après l'autre, 4 s au bureau, bien plus sur les tablettes)
   const lirePrevis = function() {
     return Promise.all(NOEL_SITES_PREVIS.map(function(site) { return supa.from('previs').select('product_id,service_date,qty').eq('tenant_id', TENANT_ID).eq('boutique_id', site).in('service_date', dates); }))
@@ -22311,8 +22337,14 @@ async function loadProdNoel() {
     noelChargeCommandes(dates, ['veigne', 'saint-avertin', 'tours']).catch(function(e) { showToast(e.message, 'error'); return {}; }),
     noelChargeMarche(dates).catch(function() { return {}; }),
     lirePrevis(),
-    supa.from('fete_objectifs').select('site,service_date,product_id,objectif').eq('tenant_id', TENANT_ID).in('service_date', dates)
+    supa.from('fete_objectifs').select('site,service_date,product_id,objectif').eq('tenant_id', TENANT_ID).in('service_date', dates),
+    supa.from('reappros').select('product_id,service_date,commander').eq('tenant_id', TENANT_ID).eq('boutique_id', 'tours').in('service_date', dates),
+    supa.from('veigne_pat_stock').select('*').eq('tenant_id', TENANT_ID)
   ]);
+  if (silencieux) {
+    if (ecr !== (s.ecr || 0) || prodNoelTape() || res.slice(3).some(function(r) { return r && r.error; })) return false;
+    s.obj = {};
+  }
   s.cmd = res[0]; s.mkt = res[1]; s.prev = res[2];
   const ro = res[3];
   s.tableOk = !ro.error;
@@ -22322,6 +22354,7 @@ async function loadProdNoel() {
     s.loaded = true; return;
   }
   (ro.data || []).forEach(function(o) { ((s.obj[o.site] = s.obj[o.site] || {})[o.service_date] = s.obj[o.site][o.service_date] || {})[o.product_id] = o.objectif == null ? null : parseQty(o.objectif); });
+  if (silencieux) { noelSuivreRecap(dates, res[4].data, res[5].data); return true; }
   // Première ouverture : objectif de départ = Prévis déjà tapé (chiffre global, convention de Phil), sinon les feuilles 2025 (Veigné)
   const graines = [];
   NOEL_SITES_PREVIS.forEach(function(site) {
@@ -22347,6 +22380,7 @@ async function loadProdNoel() {
     const w = await supa.from('fete_objectifs').upsert(graines, { onConflict: 'tenant_id,site,service_date,product_id' });
     if (w.error) showToast(w.error.message, 'error');
   }
+  noelSuivreRecap(dates, res[4].data, res[5].data);
   s.loaded = true;
   // v20.426 — recalcul du magasin APRÈS l'affichage, avec ce qui vient d'être lu (il est déjà refait à chaque commande enregistrée)
   const gen = (s.gen = (s.gen || 0) + 1);
@@ -22365,6 +22399,14 @@ async function loadProdNoel() {
     if (currentVue === 'prod_noel' && gen === s.gen && !(document.activeElement && document.activeElement.classList.contains('pn-in'))) renderProdNoel();
   }, 0);
 }
+
+function prodNoelTape() { const a = document.activeElement; return !!(a && a.classList.contains('pn-in')); }
+// v20.437 — écran ouvert : relu chaque minute (récap changé sur une autre tablette, nouvelle commande)
+async function prodNoelRelire() {
+  if (currentVue !== 'prod_noel' || !prodNoel.loaded || !prodNoel.tableOk || prodNoelOuverture || document.hidden || prodNoelTape()) return;
+  try { if (await loadProdNoel(true) && currentVue === 'prod_noel') renderProdNoel(); } catch (e) {}
+}
+setInterval(prodNoelRelire, 60000);
 
 // Lignes d'une vue : { k, n, at, p25, fait, det, obj, c:[entières, tranchées] }
 // Produits du marché d'Amboise ce jour-là qui ne sont pas dans la liste de Noël (une ligne de plus, faite au Local)
@@ -22407,6 +22449,8 @@ function prodNoelLignes() {
     }
     if (l.marche) return { obj: null, c: [0, 0] };
     const r = { obj: objOf(site, l.k), c: noelCmd(s.cmd, site, d, l.k).slice(), paq: noelPaq(s.cmd, site, d, l.k) };
+    if (r.obj == null && noelPatPrevis(l.k, site)) r.obj = ((((s.prev[site] || {})[d]) || {})[l.k] || 0) + r.c[0] + r.c[1] || null;   // v20.437 — bûche sans total tapé : vitrine + commandes, comme le récap (affichage seul)
+    if (site === 'tours' && noelFicheSuivie(l.k, 'tours')) r.lecture = true;   // v20.437 — se change dans le récap / Cmd Veigné Pât.
     if (l.cmdSeul) { r.obj = r.c[0] + r.c[1] || null; r.cmdSeul = true; }   // v20.419 — petits pains : jamais de magasin, seulement les commandes (Phil, 19/12)
     if (site === 'veigne') { const h = (NOEL_2025[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.fait = h[1]; r.det = h[2]; } }
     if (site === 'tours') { const h = (NOEL_2025_TOURS[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.p25txt = h[2]; } }
@@ -22495,8 +22539,8 @@ function renderProdNoel() {
     const quoi = fam === 't' ? 'Touriers : brioches de Noël et viennoiserie.' : 'Pâtisserie : bûches (Indiv. = bûchette), douceurs et salé de la carte, tout fait à Veigné.';
     infos.veigne = infos['saint-avertin'] = infos.tours = quoi + ' Tape le total voulu (vitrine + commandes) : chaque commande se déduit, le magasin est ce qui reste. Rien n\'est écrit dans le Prévis ni dans les réassorts.';
     if (fam === 'p') {   // v20.427
-      infos.veigne = infos['saint-avertin'] = quoi + ' Tape le total voulu (vitrine + commandes) : chaque commande se déduit. Pour les bûches et bûchettes, le magasin est écrit dans le Prévis de la boutique (Veigné fabrique d\'après lui) ; taper le Prévis dans Ventes change aussi le total ici. Douceurs et salé : rien n\'est écrit dans le Prévis.';
-      infos.tours = quoi + ' Tours commande ses bûches et bûchettes à Veigné par Cmd Veigné Pât. : le total tapé ici sert de repère, rien n\'est écrit dans le Prévis ni dans les réassorts.';
+      infos.veigne = infos['saint-avertin'] = quoi + ' Mêmes chiffres que le récap pâtisserie : changer ici ou là-bas, c\'est pareil. Bûches et bûchettes : une nouvelle commande se prend sur la vitrine, le total ne bouge pas. Plateaux et Mont-Blanc : une nouvelle commande s\'ajoute au total.';
+      infos.tours = quoi + ' Mêmes chiffres que le récap pâtisserie : ce que Tours commande à Veigné (Cmd Veigné Pât.) + les commandes clients. Pour changer : le récap pâtisserie ou Cmd Veigné Pât.';
     }
     infos['a-v'] = 'Ce que Veigné fabrique pour toutes les boutiques ce jour-là.';
     infos['a-l'] = 'Ce que les touriers du Local fabriquent pour toutes les boutiques ce jour-là.';
@@ -22543,7 +22587,7 @@ function renderProdNoel() {
     if (avec25) h += '<td class="pn-25">' + (r.p25 != null ? f(r.p25) + (r.p25txt ? '<small>' + escapeHtml(r.p25txt) + '</small>' : '') : '<span class="pn-na">—</span>') + '</td><td class="pn-25">' + (r.fait != null ? '<b>' + f(r.fait) + '</b><small>' + escapeHtml(r.det || '') + '</small>' : (r.p25 != null ? '<span class="pn-na">prévu seul.</span>' : '<span class="pn-na">—</span>')) + '</td><td class="pn-25">' + ec + '</td>';
     h += '<td class="pn-26 cc-cmd">' + (r.c[0] ? f(r.c[0]) : '<span class="pn-na">0</span>') + '</td><td class="pn-26 cc-tr">' + (r.c[1] ? f(r.c[1]) : '<span class="pn-na">0</span>') + '</td>';
     h += '<td class="pn-26' + (s.vue === 'amboise' ? ' cc-mk' : '') + '">' + (mag == null ? '<span class="pn-na">—</span>' : (mag < 0 ? '<span class="pn-neg" title="Les commandes dépassent l\'objectif">' + mag + '</span>' : f(mag))) + '</td>';
-    h += '<td class="pn-26 pn-mag">' + (editable && !r.cmdSeul ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
+    h += '<td class="pn-26 pn-mag">' + (editable && !r.cmdSeul && !r.lecture ? '<input class="pn-in" inputmode="numeric" value="' + (r.obj == null ? '' : f(r.obj)) + '" placeholder="—" onchange="prodNoelObjectif(\'' + r.k + '\', this.value)">' : (r.obj == null ? '<span class="pn-na">—</span>' : '<b>' + f(r.obj) + '</b>')) + '</td>';
     h += '<td class="pn-26"><div class="pn-bar"><i class="c" style="width:' + (r.c[0] / tot * 100) + '%"></i><i class="t" style="width:' + (r.c[1] / tot * 100) + '%"></i><i class="m" style="width:' + (Math.max(0, mag || 0) / tot * 100) + '%"></i></div></td></tr>';
   });
   h += '</tbody></table></div>';
@@ -22603,6 +22647,19 @@ async function prodNoelObjectif(k, raw) {
   const s = prodNoel, site = s.vue, d = noelDate(s.md);
   if (['veigne', 'saint-avertin', 'tours'].indexOf(site) === -1 || !s.tableOk) return;
   const v = String(raw || '').trim() === '' ? null : parseQty(raw);
+  s.ecr = (s.ecr || 0) + 1;
+  const fiche = noelFicheSuivie(k, site);
+  if (fiche) {   // v20.437 — plateaux, Mont-Blanc : on écrit le Prévis du magasin (total − commandes), le récap montre la même chose
+    if (site === 'tours') return;
+    const c = noelCmd(s.cmd, site, d, k), nc = c[0] + c[1], mag = Math.max(0, (v || 0) - nc);
+    setSyncStatus('syncing');
+    const w = await supa.from('previs').upsert({ tenant_id: TENANT_ID, boutique_id: site, product_id: fiche, service_date: d, qty: mag, updated_by: DEVICE_ID, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
+    if (w.error) { setSyncStatus('error'); showToast(w.error.message, 'error'); return; }
+    ((s.prev[site] = s.prev[site] || {})[d] = s.prev[site][d] || {})[fiche] = mag;
+    ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[k] = (mag + nc) || null;
+    if ((v || 0) < nc) showToast('Déjà ' + formatQty(nc) + ' en commande : le total ne peut pas être plus bas', 'error');
+    setSyncStatus('ok'); renderProdNoel(); return;
+  }
   setSyncStatus('syncing');
   const { error } = await supa.from('fete_objectifs').upsert({ tenant_id: TENANT_ID, site: site, service_date: d, product_id: k, objectif: v, updated_by: DEVICE_ID, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id,site,service_date,product_id' });
   if (error) { setSyncStatus('error'); showToast(error.message, 'error'); return; }

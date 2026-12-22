@@ -289,7 +289,7 @@ export const tests = [
       await page.evaluate(() => prodNoelFam('p'));
       assert(!(await page.evaluate(() => [...document.querySelectorAll('.pn-vues button')].some((b) => /Atelier Local/.test(b.textContent)))), 'pas d\'Atelier Local en pâtisserie');
       let r = await ligne(page, 'noel_buchette_tourangelle');
-      assertEq([r[1], r[4]], ['3', ''], 'bûchette Tourangelle : 3 commandées, objectif vide');
+      assertEq([r[1], r[4]], ['3', '3'], 'bûchette Tourangelle : 3 commandées, rien en vitrine → total 3 (v20.437)');
       assertEq((await ligne(page, 'noel_buche_trad_praline'))[1], '1', 'grande bûche praliné');
       assertEq((await ligne(page, 'noel_buche_fraicheur'))[1], '3', 'grande Fraîcheur (commande v1)');
       assertEq((await ligne(page, 'noel_mignardises_9'))[1], '2', 'mignardises x9');
@@ -344,13 +344,60 @@ export const tests = [
       assertEq(await prev(page, 'saint-avertin', 'noel_mignardises_9'), null, 'mignardises : pas de Prévis');
       // Tours : total repère, rien au Prévis
       await page.evaluate(() => prodNoelSet('vue', 'tours'));
-      await page.evaluate(() => prodNoelObjectif('noel_buchette_ecureuil', '12'));
+      await page.evaluate(() => prodNoelObjectif('noel_buchette_ecureuil', '12'));   // v20.437 — en lecture
       await page.waitForTimeout(200);
       assertEq(await prev(page, 'tours', 'noel_buchette_ecureuil'), null, 'Tours : pas de Prévis');
       assert(/Cmd Veigné Pât/.test(await page.evaluate(() => document.querySelector('.pn-info').innerText)), 'Tours : rappel Cmd Veigné Pât.');
       // Prévis tapé dans Ventes un jour de Noël = le magasin : l'objectif suit
       await page.evaluate(() => noelPrevisSaisi('noel_buchette_ecureuil', 'veigne', '2026-12-24', 10));
       assertEq(await obj(page, 'veigne', 'noel_buchette_ecureuil'), 10, 'Veigné : objectif = prévis tapé (aucune commande)');
+      assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+      await page.close();
+    }
+  },
+  {
+    name: 'Prod Noël (v20.437) — plateaux, Mont-Blanc et Tours suivent le récap pâtisserie tout seuls',
+    fn: async (ctx) => {
+      const d = db();
+      const P = (id, name, cat, supply) => d.products.push({ id, tenant_id: T, name, category: cat, actif: true, usage: 'both', supply_by_boutique: sup(supply) });
+      P('plateau_mini_sucres_16_p_t9iz', 'Plateau mini sucrés 16 pièces', 'patisserie_petits', { tours: 'veigne' });
+      P('mont_blanc_marche', 'Mont-Blanc', 'patisserie_petits', {});
+      P('noel_buche_ecureuil', 'Bûche Écureuil (grande)', 'patisserie_gros', { veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'veigne' });
+      const pv = (b, id, qty) => d.previs.push({ tenant_id: T, boutique_id: b, product_id: id, service_date: J24, qty });
+      pv('veigne', 'plateau_mini_sucres_16_p_t9iz', 10); pv('saint-avertin', 'mont_blanc_marche', 8);
+      d.reappros = d.reappros || [];
+      d.reappros.push({ id: 'r1', tenant_id: T, boutique_id: 'tours', product_id: 'noel_buche_ecureuil', service_date: J24, commander: '8' }, { id: 'r2', tenant_id: T, boutique_id: 'tours', product_id: 'plateau_mini_sucres_16_p_t9iz', service_date: J24, commander: '5' });
+      d.fete_objectifs = d.fete_objectifs || [];
+      d.fete_objectifs.push({ id: 'o1', tenant_id: T, site: 'veigne', service_date: J24, product_id: 'noel_mignardises_16', objectif: 14 });   // vieux total tapé : ne compte plus
+      const cmd = (id, shop, nom, qty) => {
+        d.special_orders.push({ id, tenant_id: T, origin_shop: shop, production_shop: 'veigne', customer_name: 'C ' + id, customer_phone: '0600000000', paiement: 'non_regle', pickup_date: J24, pickup_time: '10:00', status: 'confirmee', notes: null });
+        d.special_order_items.push({ id: id + '-0', order_id: id, notes: null, tranche: false, position: 0, product_id: null, product_name_custom: nom, prod_site: 'veigne', qty });
+      };
+      cmd('s1', 'veigne', 'Mignardises sucrées x16', 8); cmd('s2', 'saint-avertin', 'Mont-Blanc', 1); cmd('s3', 'tours', 'Bûche Écureuil Grande', 7);
+      const page = await preparePage(ctx, { db: d, nowMs: NOW });
+      await gotoApp(page);
+      await enterBoutique(page, 'veigne');
+      await page.evaluate(() => setVue('prod_noel'));
+      await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
+      await page.evaluate(() => { prodNoelFam('p'); prodNoelSet('vue', 'veigne'); });
+      const c = async (k) => { const r = await ligne(page, k); return [r[1], r[3], r[4]]; };
+      assertEq(await c('noel_mignardises_16'), ['8', '10', '18'], 'x16 : 8 cmd + 10 vitrine = 18, pas le vieux 14');
+      // le chef change la vitrine dans le récap (autre tablette) : l'écran suit
+      await page.evaluate((iso) => { window.__mockDB.previs.find((p) => p.boutique_id === 'veigne' && p.product_id === 'plateau_mini_sucres_16_p_t9iz' && p.service_date === iso).qty = 13; return prodNoelRelire(); }, J24);
+      assertEq(await c('noel_mignardises_16'), ['8', '13', '21'], 'relu : 13 + 8');
+      // l'inverse : total tapé ici = Prévis du magasin
+      await page.evaluate(() => prodNoelObjectif('noel_mignardises_16', '20'));
+      assertEq(await prev(page, 'veigne', 'plateau_mini_sucres_16_p_t9iz'), 12, 'Prévis = 20 − 8');
+      await page.evaluate(() => prodNoelObjectif('noel_mignardises_16', '5'));
+      assertEq(await c('noel_mignardises_16'), ['8', '0', '8'], 'jamais sous les commandes');
+      await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
+      assertEq(await c('noel_mont_blanc'), ['1', '8', '9'], 'Mont-Blanc St-Av');
+      await page.evaluate(() => prodNoelSet('vue', 'tours'));
+      assertEq(await c('noel_buche_ecureuil'), ['7', '8', '15'], 'Tours : Cmd Veigné Pât. + commandes');
+      assertEq(await c('noel_mignardises_16'), ['0', '5', '5'], 'Tours : plateaux');
+      assert(!(await page.evaluate(() => document.querySelector('.pn-t tr[data-k="noel_buche_ecureuil"] input'))), 'Tours : en lecture');
+      await page.evaluate(() => prodNoelSet('vue', 'global'));
+      assertEq((await ligne(page, 'noel_buche_ecureuil')).pop(), '15', 'vue globale');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }
