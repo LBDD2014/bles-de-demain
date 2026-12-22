@@ -3236,7 +3236,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.437';
+const APP_VERSION  = 'v20.438';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -22194,14 +22194,13 @@ const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_g
   plateau_mini_sucres_16_p_t9iz: 'noel_mignardises_16', plateau_mini_sucres_9_pi_i3sk: 'noel_mignardises_9', plateau_douceurs_d3de: 'noel_plateau_douceurs',
   truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes', mont_blanc_marche: 'noel_mont_blanc' };
 /* v20.437 — la pâtisserie de Prod Noël suit le récap pâtisserie toute seule (Phil, 22/12) : mêmes chiffres lus à la même source, plus de total à part.
-   Plateaux et Mont-Blanc : total = Prévis du magasin (Veigné, St-Av) + commandes. Tours (bûches comprises) : Cmd Veigné Pât. + commandes, en lecture.
-   Bûches de Veigné / St-Av : inchangé (v20.427, déjà liées au Prévis). */
+   Plateaux, Mont-Blanc, et depuis la v20.438 bûches et bûchettes (Phil : « la commande s'ajoute au total ») : total = Prévis du magasin (Veigné, St-Av) + commandes. Tours (bûches comprises) : Cmd Veigné Pât. + commandes, en lecture.
+   Une commande ne touche donc jamais au Prévis (= la vitrine). */
 const NOEL_SUIVI = { noel_mignardises_16: 'plateau_mini_sucres_16_p_t9iz', noel_mignardises_9: 'plateau_mini_sucres_9_pi_i3sk', noel_plateau_douceurs: 'plateau_douceurs_d3de',
   noel_truffettes: 'truffettes_sachet_150_g_mqqe', noel_mini_feuilletes: 'plateau_minis_sales_x25_oo4t', noel_mont_blanc: 'mont_blanc_marche' };
 // Fiche suivie par une ligne pour un magasin, null = total tapé dans Prod Noël comme avant
 function noelFicheSuivie(k, site) {
   const l = noelLigne(k); if (!l || noelFam(l) !== 'p' || l.cmdSeul) return null;
-  if (!NOEL_SUIVI[k] && site !== 'tours') return null;
   const id = NOEL_SUIVI[k] || k;
   return (products || []).some(function(p) { return p.id === id && p.actif !== false; }) ? id : null;
 }
@@ -22264,14 +22263,6 @@ async function noelChargeCommandes(dates, sites) {
   return out;
 }
 function noelCmd(cmd, site, date, k) { return ((cmd[site] || {})[date] || {})[k] || [0, 0]; }
-// v20.427 — bûches et bûchettes (fiches vitrine noel_buche_* / noel_buchette_*) à Veigné et St-Avertin : le magasin de Prod Noël
-// s'écrit dans le Prévis de la boutique (Veigné fabrique d'après son prévis et celui de St-Av). Tours commande par Cmd Veigné Pât. : rien d'écrit.
-function noelPatPrevis(k, site) {
-  if (site !== 'veigne' && site !== 'saint-avertin') return false;
-  const l = noelLigne(k); if (!l || noelFam(l) !== 'p') return false;
-  return (products || []).some(function(p) { return p.id === k; });
-}
-
 // Recalcule le Prévis (= magasin) d'une boutique pour un jour de Noël : objectif − commandes. N'écrit que ce qui change.
 // v20.426 — pre = { objs, cmd, prev } déjà lus par loadProdNoel (sinon relus ici) ; renvoie true si le Prévis a été écrit
 async function noelRecalc(site, date, pre) {
@@ -22281,7 +22272,6 @@ async function noelRecalc(site, date, pre) {
     if (ro.error) return false;   // migration pas lancée : rien à faire
     const objs = (ro.data || []).filter(function(o) {
       if (o.objectif == null) return false;
-      if (noelPatPrevis(o.product_id, site)) return true;   // v20.427 — bûches / bûchettes
       if (String(o.product_id).indexOf('noel_') === 0) return false;
       const p = (products || []).find(function(x) { return x.id === o.product_id; });
       if (site === 'tours' && (noelToursLocal(o.product_id) || !p || getProductSupply(p, 'tours') !== 'on_site')) return false;   // Tours : ses pains faits sur place seulement
@@ -22312,7 +22302,7 @@ function noelApresCommande(lieux) {
 }
 // Prévis tapé à la main un jour de Noël (Ventes, Prévis…) = le magasin → l'objectif suit (magasin + commandes)
 async function noelPrevisSaisi(pid, site, date, qty) {
-  if (NOEL_SITES_PREVIS.indexOf(site) === -1 || !noelJourDe(date) || !noelLigne(pid) || (noelLigne(pid).zero && !noelPatPrevis(pid, site))) return;
+  if (NOEL_SITES_PREVIS.indexOf(site) === -1 || !noelJourDe(date) || !noelLigne(pid) || noelLigne(pid).zero) return;   // pâtisserie (v20.438) : Prod Noël lit le Prévis, rien à recopier
   if (site === 'tours' && noelToursLocal(pid)) return;
   try {
     const cmd = await noelChargeCommandes([date], [site]);
@@ -22350,7 +22340,7 @@ async function loadProdNoel(silencieux) {
   s.tableOk = !ro.error;
   if (ro.error) {
     // Sans la migration : lecture seule, le Prévis de chaque boutique tient lieu d'objectif
-    NOEL_SITES_PREVIS.forEach(function(site) { dates.forEach(function(d) { const p = (s.prev[site] || {})[d] || {}; Object.keys(p).forEach(function(k) { if (noelLigne(k) && (!noelLigne(k).zero || noelPatPrevis(k, site))) ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[k] = p[k]; }); }); });
+    NOEL_SITES_PREVIS.forEach(function(site) { dates.forEach(function(d) { const p = (s.prev[site] || {})[d] || {}; Object.keys(p).forEach(function(k) { if (noelLigne(k) && !noelLigne(k).zero) ((s.obj[site] = s.obj[site] || {})[d] = s.obj[site][d] || {})[k] = p[k]; }); }); });
     s.loaded = true; return;
   }
   (ro.data || []).forEach(function(o) { ((s.obj[o.site] = s.obj[o.site] || {})[o.service_date] = s.obj[o.site][o.service_date] || {})[o.product_id] = o.objectif == null ? null : parseQty(o.objectif); });
@@ -22363,11 +22353,8 @@ async function loadProdNoel(silencieux) {
       NOEL_LIGNES.forEach(function(l) {
         if (Object.prototype.hasOwnProperty.call(have, l.k)) return;
         let v = null;
-        if (l.zero) {   // v20.396 — touriers / pâtisserie : on part de zéro
-          // v20.427 — sauf bûches / bûchettes déjà au Prévis (= le magasin tapé par la boutique) : objectif = ce prévis + les commandes, le Prévis ne bouge pas
-          if (!noelPatPrevis(l.k, site) || !(p[l.k] > 0)) return;
-          const c = noelCmd(s.cmd, site, d, l.k); v = p[l.k] + c[0] + c[1];
-        } else v = (p[l.k] != null && p[l.k] > 0) ? p[l.k] : null;
+        if (l.zero) return;   // v20.396 — touriers / pâtisserie : on part de zéro
+        v = (p[l.k] != null && p[l.k] > 0) ? p[l.k] : null;
         if (v == null && site === 'veigne') v = noelDefaut2025(l.k, md);
         if (v == null && site === 'tours') v = noelDefautTours(l.k, md);
         if (v == null) return;
@@ -22449,7 +22436,6 @@ function prodNoelLignes() {
     }
     if (l.marche) return { obj: null, c: [0, 0] };
     const r = { obj: objOf(site, l.k), c: noelCmd(s.cmd, site, d, l.k).slice(), paq: noelPaq(s.cmd, site, d, l.k) };
-    if (r.obj == null && noelPatPrevis(l.k, site)) r.obj = ((((s.prev[site] || {})[d]) || {})[l.k] || 0) + r.c[0] + r.c[1] || null;   // v20.437 — bûche sans total tapé : vitrine + commandes, comme le récap (affichage seul)
     if (site === 'tours' && noelFicheSuivie(l.k, 'tours')) r.lecture = true;   // v20.437 — se change dans le récap / Cmd Veigné Pât.
     if (l.cmdSeul) { r.obj = r.c[0] + r.c[1] || null; r.cmdSeul = true; }   // v20.419 — petits pains : jamais de magasin, seulement les commandes (Phil, 19/12)
     if (site === 'veigne') { const h = (NOEL_2025[md] || {})[l.k]; if (h) { r.p25 = h[0]; r.fait = h[1]; r.det = h[2]; } }
@@ -22521,7 +22507,7 @@ function renderProdNoel() {
   const editable = s.tableOk && ['veigne', 'saint-avertin', 'tours'].indexOf(s.vue) !== -1;
   const f = function(n) { return n == null ? '' : formatQty(n); };
   let h = '<div class="pn">';
-  h += '<div class="pn-head"><button type="button" class="pn-print" onclick="prodNoelPrint()">🖨 Imprimer A4</button><h2>🎄 Prod Noël</h2><span class="pn-sub">Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste' + (fam === 'pains' ? ' (écrit dans le Prévis de la boutique)' : fam === 'p' ? ' (bûches et bûchettes de Veigné et St-Avertin : écrit dans le Prévis de la boutique)' : '') + '.</span></div>';
+  h += '<div class="pn-head"><button type="button" class="pn-print" onclick="prodNoelPrint()">🖨 Imprimer A4</button><h2>🎄 Prod Noël</h2><span class="pn-sub">' + (fam === 'p' ? 'Total = magasin + commandes. Chaque commande s\'ajoute au total, le magasin ne bouge pas' : 'Objectif = magasin + commandes. Chaque commande se déduit, le magasin est ce qui reste' + (fam === 'pains' ? ' (écrit dans le Prévis de la boutique)' : '')) + '.</span></div>';
   if (!s.tableOk) h += '<div class="pn-warn">⚠️ La mise à jour de la base (migration v20.370) n\'est pas encore lancée : lecture seule, l\'objectif affiché est le Prévis de chaque boutique.</div>';
   h += '<div class="pn-tabs pn-fam">' + NOEL_FAMS.map(function(x) { return '<button class="' + (x[0] === fam ? 'on' : '') + '" onclick="prodNoelFam(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
   h += '<div class="pn-tabs pn-days">' + NOEL_JOURS.map(function(m) { return '<button class="' + (m === md ? 'on' : '') + '" onclick="prodNoelSet(\'md\',\'' + m + '\')">' + nomJour(m) + '</button>'; }).join('') + '</div>';
@@ -22539,7 +22525,7 @@ function renderProdNoel() {
     const quoi = fam === 't' ? 'Touriers : brioches de Noël et viennoiserie.' : 'Pâtisserie : bûches (Indiv. = bûchette), douceurs et salé de la carte, tout fait à Veigné.';
     infos.veigne = infos['saint-avertin'] = infos.tours = quoi + ' Tape le total voulu (vitrine + commandes) : chaque commande se déduit, le magasin est ce qui reste. Rien n\'est écrit dans le Prévis ni dans les réassorts.';
     if (fam === 'p') {   // v20.427
-      infos.veigne = infos['saint-avertin'] = quoi + ' Mêmes chiffres que le récap pâtisserie : changer ici ou là-bas, c\'est pareil. Bûches et bûchettes : une nouvelle commande se prend sur la vitrine, le total ne bouge pas. Plateaux et Mont-Blanc : une nouvelle commande s\'ajoute au total.';
+      infos.veigne = infos['saint-avertin'] = quoi + ' Mêmes chiffres que le récap pâtisserie : changer ici ou là-bas, c\'est pareil. Une nouvelle commande s\'ajoute au total, la vitrine ne bouge pas.';
       infos.tours = quoi + ' Mêmes chiffres que le récap pâtisserie : ce que Tours commande à Veigné (Cmd Veigné Pât.) + les commandes clients. Pour changer : le récap pâtisserie ou Cmd Veigné Pât.';
     }
     infos['a-v'] = 'Ce que Veigné fabrique pour toutes les boutiques ce jour-là.';

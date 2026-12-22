@@ -296,7 +296,6 @@ export const tests = [
       assertEq((await ligne(page, 'noel_buchette_fraicheur'))[1], '0', 'pas de bûchette Fraîcheur');
       await page.evaluate(() => prodNoelObjectif('noel_buchette_tourangelle', '20'));
       await page.waitForFunction(() => { const tr = document.querySelector('.pn-t tr[data-k="noel_buchette_tourangelle"]'); return tr && tr.cells[3].innerText.trim() === '17'; });
-      assertEq(await obj(page, 'veigne', 'noel_buchette_tourangelle'), 20, 'objectif gardé');
       await page.waitForFunction(() => (window.__mockDB.previs || []).some((p) => p.boutique_id === 'veigne' && p.product_id === 'noel_buchette_tourangelle' && Number(p.qty) === 17));   // v20.427 — bûchette : magasin au Prévis
       await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
       assertEq((await ligne(page, 'noel_bouchees_reine'))[1], '6', 'bouchées à la reine St-Av');
@@ -315,7 +314,7 @@ export const tests = [
     }
   },
   {
-    name: 'Prod Noël (v20.427) — bûches et bûchettes : le magasin s\'écrit dans le Prévis de Veigné et St-Avertin, pas Tours ni les douceurs',
+    name: 'Prod Noël (v20.438) — bûches et bûchettes : total = Prévis du magasin + commandes, une commande s\'ajoute sans toucher la vitrine',
     fn: async (ctx) => {
       const d = db();
       const pat = (id, name, cat) => ({ id, tenant_id: T, name, category: cat, actif: true, usage: 'both', supply_by_boutique: sup({ veigne: 'on_site', tours: 'veigne', 'saint-avertin': 'veigne' }) });
@@ -329,8 +328,6 @@ export const tests = [
       await page.evaluate(() => setVue('prod_noel'));
       await page.waitForSelector('.pn-t tr[data-k="vp_tra"]', { timeout: 8000 });
       await page.evaluate(() => { prodNoelFam('p'); prodNoelSet('vue', 'saint-avertin'); });
-      // 1re ouverture : objectif = prévis déjà tapé + commandes, le Prévis ne bouge pas
-      assertEq(await obj(page, 'saint-avertin', 'noel_buche_ecureuil'), 17, 'objectif = 15 au Prévis + 2 commandées');
       await page.waitForTimeout(300);
       assertEq(await prev(page, 'saint-avertin', 'noel_buche_ecureuil'), 15, 'Prévis St-Av inchangé');
       let r = await ligne(page, 'noel_buche_ecureuil');
@@ -338,6 +335,17 @@ export const tests = [
       // le chef tape le total : le Prévis suit
       await page.evaluate(() => prodNoelObjectif('noel_buche_ecureuil', '25'));
       await page.waitForFunction(() => window.__mockDB.previs.some((p) => p.boutique_id === 'saint-avertin' && p.product_id === 'noel_buche_ecureuil' && Number(p.qty) === 23));
+      // nouvelle commande de 4 : la vitrine reste à 23, le total monte à 29 (même avec un vieux total en base)
+      await page.evaluate(async (iso) => {
+        window.__mockDB.fete_objectifs.push({ id: 'vieux', tenant_id: window.__mockDB.special_orders[0].tenant_id, site: 'saint-avertin', service_date: iso, product_id: 'noel_buche_ecureuil', objectif: 25 });
+        window.__mockDB.special_orders.push(Object.assign({}, window.__mockDB.special_orders.find((o) => o.id === 'b1'), { id: 'b2' }));
+        window.__mockDB.special_order_items.push({ id: 'b2-0', order_id: 'b2', tranche: false, position: 0, product_id: null, product_name_custom: 'Bûche Écureuil Grande', qty: 4 });
+        await noelRecalc('saint-avertin', iso);
+        await prodNoelRelire();
+      }, J24);
+      r = await ligne(page, 'noel_buche_ecureuil');
+      assertEq([r[1], r[3], r[4]], ['6', '23', '29'], 'la commande s\'ajoute au total');
+      assertEq(await prev(page, 'saint-avertin', 'noel_buche_ecureuil'), 23, 'vitrine intacte');
       // douceurs : rien au Prévis
       await page.evaluate(() => prodNoelObjectif('noel_mignardises_9', '8'));
       await page.waitForTimeout(200);
@@ -348,9 +356,6 @@ export const tests = [
       await page.waitForTimeout(200);
       assertEq(await prev(page, 'tours', 'noel_buchette_ecureuil'), null, 'Tours : pas de Prévis');
       assert(/Cmd Veigné Pât/.test(await page.evaluate(() => document.querySelector('.pn-info').innerText)), 'Tours : rappel Cmd Veigné Pât.');
-      // Prévis tapé dans Ventes un jour de Noël = le magasin : l'objectif suit
-      await page.evaluate(() => noelPrevisSaisi('noel_buchette_ecureuil', 'veigne', '2026-12-24', 10));
-      assertEq(await obj(page, 'veigne', 'noel_buchette_ecureuil'), 10, 'Veigné : objectif = prévis tapé (aucune commande)');
       assert(page.__pageErrors.length === 0, String(page.__pageErrors));
       await page.close();
     }

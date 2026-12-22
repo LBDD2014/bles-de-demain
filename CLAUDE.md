@@ -444,7 +444,7 @@ tartelettes, cannelés, cookies, flans ; prévis des 3 magasins modifiables, com
 (3) Deux impressions : **🖨 A4 quantités** (magasins + commandes, 2 pages le 24) et 🖨 A4 avec les noms. Pain d'épices visible dans le récap ET Prod Noël (Phil : « on garde la vision dans les deux »). Test : spec 99.
 **v20.437 — Prod Noël pâtisserie suit le récap tout seul** (Phil, 22/12) : plus de total à part pour les plateaux et le Mont-Blanc (`NOEL_SUIVI`, `noelFicheSuivie`, `noelSuivreRecap`) : Veigné / St-Av = **Prévis du magasin + commandes** ;
 taper le total dans Prod Noël écrit le Prévis (total − commandes, jamais sous les commandes). **Tours** (bûches comprises) = Cmd Veigné Pât. + commandes, **en lecture**. Bouchées à la reine = commandes seulement. Les anciens totaux
-`fete_objectifs` de ces lignes ne comptent plus. Bûches de Veigné / St-Av inchangées (v20.427 : une commande se prend sur la vitrine ; sur un plateau elle s'ajoute au total) ; sans total tapé, elles affichent vitrine + commandes.
+`fete_objectifs` de ces lignes ne comptent plus. **v20.438 — bûches et bûchettes pareil** (Phil : « la commande s'ajoute au total ») : une commande ne baisse plus jamais la vitrine (remplace la règle v20.427, `noelPatPrevis` supprimé). Les **pains** gardent leur règle : la commande se déduit du magasin.
 Écran ouvert relu chaque minute sans rien écrire (`prodNoelRelire`, `loadProdNoel(true)`). Test : spec 69.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
