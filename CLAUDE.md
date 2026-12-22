@@ -431,8 +431,10 @@ plateau douceurs, truffettes ; salés x25 (= « Mini feuilletés x25 »), bouch�
 🧺 marché du jour = la feuille 🧺 au-dessus (`rpMarche`, relu par `rpApresFeuille`), ⭐ clients et 💼 pros en lecture ; dans l'A4 aussi. **Tous ces plateaux sont faits à Veigné, quelle que soit la
 boutique ou le marché** (`PETITS_FOURS_VEIGNE`, `petitFourVeigne` : `getProductionShopForProduct`, `marcheFamille`) ; avant, les salés du marché sortaient chez les touriers et un plateau commandé
 à St-Avertin / Tours y restait. Prod Noël : fiches et carte sur la même ligne (`NOEL_FICHE_ALIAS`). Pas de SQL. Test : spec 101.
-**v20.433** : colonne **Tours** dans les petits fours (Phil : « je ne vois pas la case Tours ») = `reappros` de Tours, comptée comme envoyée (le livreur la voit ; Tours n'a pas ces plateaux
-sur son écran Cmd Veigné Pât., fiches sans supply). Détail ⭐ : la note de la commande est annoncée « note de toute la commande : … » (`rpNote`).
+**v20.433** : colonne **Tours** dans les petits fours (Phil : « je ne vois pas la case Tours ») = `reappros` de Tours, comptée comme envoyée (le livreur la voit). Détail ⭐ : la note de la commande est annoncée « note de toute la commande : … » (`rpNote`).
+**v20.434 — Tours commande ses plateaux elle-même** (Phil : « oui, ajoute-les », données + code) : les 5 fiches (sucrés x16 / x9, douceurs, truffettes, salés x25) passent `usage both`, supply **Tours = `veigne`
+seulement** (Veigné et St-Avertin gardent leur prévis, pas de deuxième chemin), et entrent au catalogue du pâtissier (`veigne_pat_stock`, `shops ["tours"]`, stock 0) → visibles dans Cmd Veigné Pât. de Tours,
+Stock Pât. (à préparer), le récap et la tournée. `renderReappro` : un plateau salé (traiteur) n'est plus écarté (`petitFourVeigne`). Sauvegarde `data-backups/2026-12-22-plateaux-tours-avant.json`. Test : spec 101.
 **v20.429 — ✏️ Récap du jour du Local, chef boulanger / chef tourier (21/12/2026, approche A, module `recap-local.js`)** : Phil : « la même fiche pour le chef
 tourier et les boulangers, et surtout au Local modifier les quantités et les commandes depuis cette fiche » + « rentrer les noms des clients des marchés à la main ».
 Depuis 🗓️ Semaine du Local (bouton « ✏️ Récap boulangers / touriers du jour » ou appui sur un jour) : une ligne par produit (`pbVenteKey`), colonnes **🧺 marché du jour**

@@ -71,4 +71,29 @@ export const tests = [{
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
     await page.close();
   }
+}, {
+  name: 'Petits fours (v20.434) — Tours les commande sur Cmd Veigné Pât., Stock Pât. et le récap les voient',
+  fn: async (ctx) => {
+    const d = db();
+    d.category_settings = (d.category_settings || []).filter((c) => c.category !== 'traiteur').concat([{ tenant_id: T, category: 'traiteur', a_previs: true }]);
+    d.products.filter((p) => p.id === X16 || p.id === SAL).forEach((p) => { p.usage = 'both'; p.supply_by_boutique = JSON.stringify({ tours: 'veigne' }); });
+    d.veigne_pat_stock = [X16, SAL].map((id) => ({ tenant_id: T, product_id: id, stock: 0, stock_unit: 'piece', unit_pieces: 1, actif: true, shops: ['tours'] }));
+    d.reappros = [];
+    const page = await preparePage(ctx, { db: d, nowMs: NOW });
+    await gotoApp(page);
+    await enterBoutique(page, 'tours');
+    await page.evaluate(() => setVue('reappro_pat'));
+    await page.waitForFunction(() => /Plateau minis salés x25/.test(document.getElementById('main-content').innerText), null, { timeout: 8000 });
+    assert(/Plateau mini sucrés 16/.test(await page.evaluate(() => document.getElementById('main-content').innerText)), 'sucrés aussi');
+    page.on('dialog', (x) => x.accept().catch(() => {}));
+    await page.evaluate(async ([k, j]) => { window.confirm = () => true; currentReapproDate = j; reapprosData = { [k]: { avoir: '', commander: '3' } }; await upsertReappro(k); await sendReapproToSupplier('veigne'); }, [SAL, J]);
+    await page.waitForFunction((k) => window.__mockDB.reappros.some((r) => r.boutique_id === 'tours' && r.product_id === k && String(r.commander) === '3' && r.sent_at), SAL);
+    const st = await page.evaluate(async (j) => { veignePatDate = j; await loadVeignePatStock(); return [veignePatReassort.tours.map((r) => r.product_id), veignePatOrphelins.length]; }, J);
+    assertEq(st, [[SAL], 0], 'Stock Pât. : à préparer pour Tours');
+    await page.evaluate((j) => openRecapPat(j), J);
+    await page.waitForSelector('#rp-modal .rp-pf tr[data-k]', { timeout: 8000 });
+    assertEq(await tot(page, SAL), '15', 'récap : 12 + 3 de Tours');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+    await page.close();
+  }
 }];

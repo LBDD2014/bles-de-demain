@@ -3232,7 +3232,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.433';
+const APP_VERSION  = 'v20.434';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -6272,7 +6272,7 @@ if (getProductSupply(p, currentBoutique) == null) return false;
 if (currentBoutique === 'saint-avertin' && !isConsommable(p)) return false;
 const s = getProductSupply(p, currentBoutique);
 // Exclusions v20 : les produits qui ont leur propre ecran Prévis / Traiteur
-if (p.category === 'traiteur' && categoryHasPrevis(p.category) && (s === 'on_site' || s === 'veigne')) return false;
+if (p.category === 'traiteur' && categoryHasPrevis(p.category) && (s === 'on_site' || s === 'veigne') && !petitFourVeigne(p.id)) return false;   // v20.434 — les plateaux salés se commandent à Veigné
 if (s === 'on_site' && categoryHasPrevis(p.category) && p.category !== 'traiteur') return false;
 // v20.78 — catalogue pâtissier : la pâtisserie commandée à Veigné = UNIQUEMENT les produits du stock pâtissier, actifs + magasin autorisé
 const isPatCat = ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1;

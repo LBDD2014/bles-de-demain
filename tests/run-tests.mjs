@@ -17,10 +17,14 @@ const filter = process.argv[2] || '';
 
 const specFiles = fs.readdirSync(SPEC_DIR)
   .filter((f) => f.endsWith('.spec.mjs') && f.includes(filter))
+  // TEST_PART=1/4 (avec TEST_PORT=8791, 8792… par part) : la suite en plusieurs morceaux lancés en même temps
+  .filter((f, i) => { const [k, n] = (process.env.TEST_PART || '1/1').split('/').map(Number); return i % n === k - 1; })
   .sort();
 
-const server = await startServer(8787);
-const browser = await chromium.launch();
+// les specs visent toujours le port 8787 : avec TEST_PORT, le navigateur est redirigé vers le serveur de cette part
+const port = Number(process.env.TEST_PORT) || 8787;
+const server = await startServer(port);
+const browser = await chromium.launch(port === 8787 ? {} : { args: ['--host-resolver-rules=MAP 127.0.0.1:8787 127.0.0.1:' + port] });
 
 let passed = 0, failed = 0;
 const failures = [];
