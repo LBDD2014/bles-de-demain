@@ -316,7 +316,8 @@ function mrClients() {
       if (/(^|[\s·,])(réglé|regle)(?=$|[\s·,])/i.test(l.note || '')) regle = true;
     });
     const items = c.lignes.map(function(l) {
-      return { qty: +l.qty || 0, nom: l.product_id ? mcNomProd(l.product_id) : (l.libelle || '?'), tranche: !!l.tranche, cuisson: l.cuisson, note: mrNoteSansHeure(l.note) };
+      const nom = l.product_id ? mcNomProd(l.product_id) : (l.libelle || '?'), px = mrPrix(l.product_id, nom, l.note);
+      return { qty: +l.qty || 0, nom: nom, tranche: !!l.tranche, cuisson: l.cuisson, note: mrNoteSansHeure(l.note), pu: px.pu, kg: px.kg };
     });
     return { cle: c.cle, client: c.client, heure: hhmm, regle: regle, items: items, lignes: c.lignes };
   }));
@@ -331,7 +332,7 @@ function mrRepartir(L) {
     const ok = c.items.every(function(i) {
       return i.note && i.note.replace(/\([^)]*\)/g, '').split('·').every(function(t) {
         const m = /^(.+?)\s+((?:≈\s*)?\d.*)$/.exec(t.trim());
-        if (m) parts.push({ client: m[1], nom: i.nom, note: m[2].trim() });
+        if (m) parts.push({ client: m[1], nom: i.nom, note: m[2].trim(), kg: i.kg });
         return !!m;
       });
     });
@@ -340,10 +341,39 @@ function mrRepartir(L) {
       const k = mcNorm(x.client);
       let d = out.find(function(o) { return o.cle === k; });
       if (!d) { d = { cle: k, client: x.client, heure: null, regle: false, items: [], lignes: [] }; out.push(d); }
-      d.items.push({ qty: 0, nom: x.nom, tranche: false, cuisson: null, note: x.note });
+      d.items.push({ qty: 0, nom: x.nom, tranche: false, cuisson: null, note: x.note, pu: null, kg: x.kg });
     });
   });
   return out;
+}
+// v20.442 — PRIX (Phil, 23/12 : « prix carte de Noël + les prix que tu connais déjà, si tu ne sais pas tu mets un ? »).
+// 1) la carte de la fête, 2) le prix à la pièce de la fiche, 3) sinon « ? » (avec le prix au kilo en rappel). Un poids noté qui ne
+// correspond pas au pain de la carte (Mathis de 1,1 kg), une moitié ou un morceau = « ? » : on pèse.
+function mrCarte(pid, nom) {
+  const L = (typeof feteProducts === 'undefined' ? [] : feteProducts).filter(function(f) { return f.actif !== false && +f.prix > 0; });
+  const n = mcNorm(nom), pp = /^petits? pains? /.test(n);
+  const cible = pp ? (/graine/.test(n) ? 'petit pain de table aux graines' : /tradition|trad\b|blanc|table/.test(n) ? 'petit pain de table' : n) : n;
+  return L.find(function(f) { return pid && f.product_id === pid; }) || L.find(function(f) { return !f.product_id && !f.taille && mcNorm(f.nom) === cible; }) || null;
+}
+function mrPrix(pid, nom, note) {   // { pu: prix d'une pièce ou null, kg: rappel « 7,00 € / kg » }
+  const p = pid ? products.find(function(x) { return x.id === pid; }) : null, carte = mrCarte(pid, nom);
+  const auKilo = p && +p.prix_vente > 0 && /^(kg|100g)$/.test(p.prix_vente_unite || '') ? +p.prix_vente * (p.prix_vente_unite === '100g' ? 10 : 1) : 0;
+  const out = { pu: null, kg: auKilo ? prixVenteRappel(p) : '' };
+  const txt = nom + ' ' + (note || '');
+  if (/½|\bdemi\b|(^|\s)1\/[234](?!\d)/i.test(note || '')) return out;
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i.exec(txt);
+  if (carte) {
+    const attendu = m && auKilo ? parseFloat(m[1].replace(',', '.')) / (m[2].toLowerCase() === 'g' ? 1000 : 1) * auKilo : 0;
+    if (!attendu || Math.abs(attendu - carte.prix) <= attendu * 0.16) out.pu = +carte.prix;
+  } else out.pu = prixVenteAuto(p);
+  return out;
+}
+function mrLignePrix(i) { return i.qty && i.pu != null ? Math.round(i.qty * i.pu * 100) / 100 : null; }
+function mrPrixTxt(i) { const x = mrLignePrix(i); return x == null ? '?' : feteEUR(x); }
+function mrTotalTxt(c) {
+  let t = 0, inconnu = false;
+  c.items.forEach(function(i) { const x = mrLignePrix(i); if (x == null) inconnu = true; else t += x; });
+  return t ? feteEUR(t) + (inconnu ? ' + ?' : '') : '?';
 }
 function mrQ(i) { return i.qty ? formatQty(i.qty) : '•'; }   // • = un morceau, pas un pain entier
 function mrHeureTxt(h) { return h ? h.replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h') : '—'; }
@@ -358,12 +388,17 @@ function mrVisibles() {
       return mrecap.sort === 'nom' ? n : (String(a.heure || '99').localeCompare(String(b.heure || '99')) || n);
     });
 }
-function openMarcheRecap() { mrecap = { sort: 'heure', heure: null, q: '', showDone: false, memo: mrMemoLire(), just: null }; renderMarcheRecap(); }
+async function openMarcheRecap() {
+  if (!feteProducts.length) await loadFetes();   // la carte de la fête = les prix
+  mrecap = { sort: 'heure', heure: null, q: '', showDone: false, memo: mrMemoLire(), just: null };
+  renderMarcheRecap();
+}
 function closeMarcheRecap() { mrecap = null; const o = document.getElementById('mr-ov'); if (o) o.remove(); }
 function mrSet(k, v) { mrecap[k] = v; mrecap.just = null; if (k === 'showDone') mrecap.heure = null; renderMarcheRecap(); }
 function mrItemHtml(i) {
   return '<b>' + mrQ(i) + '</b> ' + escapeHtml(i.nom) + (i.tranche ? ' <span class="mc-tag tr">🔪 à trancher</span>' : '')
-    + (i.cuisson ? ' <span class="mf-chip ' + i.cuisson + '">' + i.cuisson.toUpperCase() + '</span>' : '') + (i.note ? ' <span class="mc-note">' + escapeHtml(i.note) + '</span>' : '');
+    + (i.cuisson ? ' <span class="mf-chip ' + i.cuisson + '">' + i.cuisson.toUpperCase() + '</span>' : '') + (i.note ? ' <span class="mc-note">' + escapeHtml(i.note) + '</span>' : '')
+    + ' <span class="mr-px" style="white-space:nowrap;color:var(--gold-dark);font-weight:700">· ' + mrPrixTxt(i) + '</span>' + (mrLignePrix(i) == null && i.kg ? ' <span class="mc-note">' + i.kg + '</span>' : '');
 }
 function renderMarcheRecap() {
   const s = mrecap; if (!s) return;
@@ -392,7 +427,7 @@ function mrListe() {   // la loupe ne redessine que la liste (le clavier reste o
     if (c.heure && vals.indexOf(c.heure) === -1) { vals.push(c.heure); vals.sort(); }
     vals.forEach(function(v) { opts.push('<option value="' + v + '"' + (v === c.heure ? ' selected' : '') + '>' + mrHeureTxt(v) + '</option>'); });
     h += '<div class="rj-row mr-row' + (m.fait ? ' done' : '') + '" style="flex-wrap:wrap"><div class="rj-main" style="min-width:230px"><div class="rj-client">' + escapeHtml(c.client) + (c.regle ? ' <span class="rj-st">✓ réglé</span>' : '') + '</div>'
-      + '<div class="rj-cmd" style="line-height:1.55">' + c.items.map(mrItemHtml).join('<br>') + '</div></div>'
+      + '<div class="rj-cmd" style="line-height:1.55">' + c.items.map(mrItemHtml).join('<br>') + '</div><div class="mr-total" style="font-weight:800;margin-top:4px">Total : ' + mrTotalTxt(c) + '</div></div>'
       + '<div class="rj-act" style="flex-wrap:wrap">' + (c.lignes.length ? '<select class="mc-sel" style="flex:0 0 auto" onchange="mrHeure(\'' + k + '\',this.value)">' + opts.join('') + '</select>' : '')
       + '<span class="mc-q" title="Combien de contenants ?"><button type="button" onclick="mrCont(\'' + k + '\',-1)">−</button><b>' + n + '</b><button type="button" onclick="mrCont(\'' + k + '\',1)">+</button></span>'
       + '<button type="button" class="btn-grey-sm" onclick="mrPrint(\'' + k + '\')">🏷️ Retrait</button>'
@@ -428,9 +463,9 @@ function mrTicketHtml(c, n) {
       + '<div class="lb-num"><div><small>' + (c.heure ? 'Retrait' : 'Commande') + '</small>' + (c.heure ? '<b>' + mrHeureTxt(c.heure) + '</b>' : '') + (n > 1 ? '<span class="lb-part">' + i + '/' + n + '</span>' : '') + '</div><div class="lb-when"><span>' + escapeHtml(ticketJourCourt(marcheCmd.date)) + '</span></div></div>'
       + '<div class="lb-client">' + escapeHtml(c.client) + '</div><ul class="lb-items">'
       + c.items.map(function(l) {
-        const det = [l.cuisson ? l.cuisson.toUpperCase() : '', l.note].filter(Boolean).join(' · ');
-        return '<li' + (l.tranche ? ' class="lb-tranche"' : '') + '><b>' + mrQ(l) + '</b><span>' + escapeHtml(l.nom) + (l.tranche ? ' — À TRANCHER' : '') + (det ? '<small>' + escapeHtml(det) + '</small>' : '') + '</span></li>';
-      }).join('') + '</ul>' + (c.regle ? '<div class="lb-pay"><div class="lb-big">Réglé ✓</div></div>' : '') + '</div>';
+        const det = [l.cuisson ? l.cuisson.toUpperCase() : '', l.note, mrLignePrix(l) == null ? l.kg : ''].filter(Boolean).join(' · ');
+        return '<li' + (l.tranche ? ' class="lb-tranche"' : '') + '><b>' + mrQ(l) + '</b><span>' + escapeHtml(l.nom) + (l.tranche ? ' — À TRANCHER' : '') + (det ? '<small>' + escapeHtml(det) + '</small>' : '') + '</span><i>' + mrPrixTxt(l) + '</i></li>';
+      }).join('') + '</ul><div class="lb-pay"><div class="lb-big">Total : ' + mrTotalTxt(c) + '</div>' + (c.regle ? '<div class="lb-big">Réglé ✓</div>' : '') + '</div></div>';
   }
   return h;
 }
@@ -444,11 +479,11 @@ function mrA4Html() {
   const L = mrVisibles();
   return '<div class="rj-sheet"><div class="rj-sheet-head"><img src="' + TICKET_LOGO + '" alt="Les Blés de Demain"><h1>' + escapeHtml(BOUTIQUE_NAMES[marcheCmd.market] || '') + '</h1></div>'
     + '<div class="rj-sheet-sub">Commandes clients · ' + escapeHtml(formatDateFr(marcheCmd.date)) + ' · ' + (mrecap.heure ? recapHeureLabel(mrecap.heure) + ' · ' : '') + (mrecap.sort === 'nom' ? 'par client' : 'par heure') + ' · ' + L.length + ' client' + (L.length > 1 ? 's' : '') + '</div>'
-    + '<table><thead><tr><th>Heure</th><th>Client</th><th>Commande</th><th>Fait</th></tr></thead><tbody>'
+    + '<table><thead><tr><th>Heure</th><th>Client</th><th>Commande</th><th>Total</th><th>Fait</th></tr></thead><tbody>'
     + L.map(function(c) {
       return '<tr style="page-break-inside:avoid;break-inside:avoid"><td class="h">' + mrHeureTxt(c.heure) + '</td><td><strong>' + escapeHtml(c.client) + '</strong>' + (c.regle ? '<br><small>réglé ✓</small>' : '') + '</td><td>'
-        + c.items.map(function(i) { return '<b>' + mrQ(i) + '</b> ' + escapeHtml(i.nom) + (i.tranche ? ' <b>🔪 À TRANCHER</b>' : '') + (i.cuisson ? ' <b>' + i.cuisson.toUpperCase() + '</b>' : '') + (i.note ? ' <i>(' + escapeHtml(i.note) + ')</i>' : ''); }).join('<br>')
-        + '</td><td class="c">' + (mrMemo(c.cle).fait ? '✓' : '☐') + '</td></tr>';
+        + c.items.map(function(i) { return '<b>' + mrQ(i) + '</b> ' + escapeHtml(i.nom) + (i.tranche ? ' <b>🔪 À TRANCHER</b>' : '') + (i.cuisson ? ' <b>' + i.cuisson.toUpperCase() + '</b>' : '') + (i.note ? ' <i>(' + escapeHtml(i.note) + ')</i>' : '') + ' · ' + mrPrixTxt(i) + (mrLignePrix(i) == null && i.kg ? ' <small>(' + i.kg + ')</small>' : ''); }).join('<br>')
+        + '</td><td style="white-space:nowrap"><strong>' + mrTotalTxt(c) + '</strong></td><td class="c">' + (mrMemo(c.cle).fait ? '✓' : '☐') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
 }
 function mrPrintA4() {

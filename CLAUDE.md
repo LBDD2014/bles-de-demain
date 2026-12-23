@@ -975,6 +975,9 @@ d'heures, loupe client ou produit, contenants − N +, 🏷️ ticket retrait (u
 **l'heure est écrite dans la précision d'une ligne** (« retrait 9h », `mrHeure`) ; mis de côté et contenants restent **sur la tablette**
 (`lbdd_mr_<marché>_<date>`). Ticket : « Réglé ✓ » seulement si « réglé » est noté, jamais « à régler » (le carnet ne le dit pas). Un client
 « <pain> à découper au marché » est réparti : chaque morceau sur le ticket de son client (`mrRepartir`). Test : spec 103.
+**v20.442 — prix et total** (Phil : « prix carte de Noël + les prix que tu connais déjà, si tu ne sais pas tu mets un ? ») sur l'écran, le ticket retrait
+**du marché** (celui des boutiques reste sans prix) et l'A4 : prix de la **carte de la fête**, sinon prix à la pièce de la fiche, sinon **« ? »** avec le prix
+au kilo en rappel (`mrPrix`). Moitié, morceau, ou poids noté qui ne colle pas au pain de la carte = « ? ». Total « 45,60 € + ? » (`mrTotalTxt`). Rien n'est enregistré.
 
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 

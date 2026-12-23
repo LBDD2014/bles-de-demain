@@ -33,7 +33,7 @@ export const tests = [{
     assertEq(await page.evaluate(() => window.__mockDB.marche_commandes.find((x) => x.id === 'a').note), '6 pers. · réglé', 'heure retirée');
     await page.evaluate(() => { mrFait('bruno'); mrSet('sort', 'nom'); });
     assertEq(await noms(), ['Mme Alban', 'Zoé'], 'mis de côté : cachée');
-    await page.evaluate(() => { closeMarcheRecap(); openMarcheRecap(); mrSet('showDone', true); });
+    await page.evaluate(async () => { closeMarcheRecap(); await openMarcheRecap(); mrSet('showDone', true); });
     assertEq((await noms()).length, 3, 'gardé sur la tablette, visible avec « Voir les faites »');
   },
 }, {
@@ -43,8 +43,28 @@ export const tests = [{
     d.marche_commandes = [mc('a', 'Fougeron', 'vt_trad', 2), mc('b', 'Fruité à découper au marché', 'vt_trad_gr', 1, { note: 'Fougeron ≈ 4 cm · J-F 7 cm · Conan 1/3 (≈ 2,3 kg en tout)' })];
     const page = await preparePage(ctx, { db: d });
     await gotoApp(page); await enterBoutique(page, 'amboise');
-    const r = await page.evaluate(async () => { currentMarketId = 'amboise'; await marcheCmdCharger('amboise', '2026-07-24'); openMarcheRecap(); mrSet('sort', 'nom');
+    const r = await page.evaluate(async () => { currentMarketId = 'amboise'; await marcheCmdCharger('amboise', '2026-07-24'); await openMarcheRecap(); mrSet('sort', 'nom');
       return mrVisibles().map((c) => [c.client, c.items.map((i) => mrQ(i) + ' ' + i.note).join('|')]); });
     assertEq(r, [['Conan', '• 1/3'], ['Fougeron', '2 |• ≈ 4 cm'], ['J-F', '• 7 cm']], 'répartition');
+  },
+}, {
+  name: 'Récap du marché — prix : carte de la fête, puis fiche à la pièce, sinon « ? »',
+  fn: async (ctx) => {
+    const page = await preparePage(ctx, { db: makeDB() });
+    await gotoApp(page); await enterBoutique(page, 'amboise');
+    const r = await page.evaluate(async () => {
+      products.push({ id: 'mat', name: 'Mathis', prix_vente: 7, prix_vente_unite: 'kg' }, { id: 'mie', name: 'Pain de Mie', prix_vente: 11, prix_vente_unite: 'kg' },
+        { id: 'rai', name: 'Pain aux Raisins', prix_vente: 1.7, prix_vente_unite: 'piece' }, { id: 'ppt', name: 'Petit pain tradition' }, { id: 'fru', name: 'Fruité', prix_vente: 16, prix_vente_unite: 'kg' });
+      feteProducts = [{ nom: 'Mathis', prix: 5.7, product_id: 'mat', actif: true }, { nom: 'Pain de mie rond', prix: 3.3, product_id: 'mie', actif: false },
+        { nom: 'Pain de mie carré (700 g)', prix: 7.7, product_id: 'mie', actif: true }, { nom: 'Petit pain de table', taille: '', prix: 0.6, actif: true }];
+      const l = (id, client, product_id, qty, note) => ({ id, client, product_id, qty, note, position: +id });
+      marcheCmd = Object.assign(marcheCmd, { market: 'amboise', date: '2026-07-24', list: [l('1', 'Ana', 'mat', 2, null), l('2', 'Ana', 'mie', 1, 'carré 700 g'), l('3', 'Ana', 'rai', 8, null), l('4', 'Ana', 'ppt', 10, 'réglé'),
+        l('5', 'Bob', 'mat', 1, '1,1 kg'), l('6', 'Bob', 'rai', 1, null), l('7', 'Cid', 'mat', 1, '½ Mathis'), l('8', 'Cid', 'fru', 1, 'entier')] });
+      await openMarcheRecap(); mrSet('sort', 'nom');
+      return { L: mrVisibles().map((c) => [c.client, c.items.map(mrPrixTxt).join('|'), mrTotalTxt(c)]), t: mrTicketHtml(mrVisibles()[1], 1), a: mrA4Html(), e: document.getElementById('mr-liste').textContent };
+    });
+    assertEq(r.L, [['Ana', '11,40 €|7,70 €|13,60 €|6,00 €', '38,70 €'], ['Bob', '?|1,70 €', '1,70 € + ?'], ['Cid', '?|?', '?']], 'prix');
+    assert(/Total : 1,70 € \+ \?/.test(r.t) && /7,00 € \/ kg/.test(r.t), 'ticket : ' + r.t);
+    assert(/38,70 €/.test(r.a) && /16,00 € \/ kg/.test(r.a) && /Total : 38,70 €/.test(r.e), 'A4 et écran');
   },
 }];
