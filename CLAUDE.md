@@ -969,6 +969,13 @@ son nom dans une carte, `mecChoisirPro`) = **son mois seul** : bandeau 👤, cal
 en compte (N) »** (`mecToutMettreEnCompte`, confirmation, une seule écriture `in('id', …)`, signée `backoffice`) ; « ✕ Tous les pros » revient.
 Le filtre site × état s'applique aussi au pro choisi.
 
+**📋 Récap du marché (v20.441, 23/12/2026)** : Phil : « un récap comme en boutique par heure ou par clients et aussi pour imprimer les tickets
+retrait ». Tableau marché → 🧾 Commandes clients → **« 📋 Récap · tickets »** (`openMarcheRecap`, `marche-carnet.js`) : par heure / par client, puces
+d'heures, loupe client ou produit, contenants − N +, 🏷️ ticket retrait (un ou tous, Brother), 🖨 feuille A4, « Mis de côté ✓ » / ↩️. Pas de SQL :
+**l'heure est écrite dans la précision d'une ligne** (« retrait 9h », `mrHeure`) ; mis de côté et contenants restent **sur la tablette**
+(`lbdd_mr_<marché>_<date>`). Ticket : « Réglé ✓ » seulement si « réglé » est noté, jamais « à régler » (le carnet ne le dit pas). Un client
+« <pain> à découper au marché » est réparti : chaque morceau sur le ticket de son client (`mrRepartir`). Test : spec 103.
+
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 
 Phil : « je n'ai pas le même code couleur partout, je souhaite les mêmes » (production, feuille 🧺, Récap du jour, Prod Noël). **Une couleur = un sens,

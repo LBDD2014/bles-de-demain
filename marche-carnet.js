@@ -74,7 +74,8 @@ function marcheCmdBlocHtml() {
   let h = '<div class="mc-bloc' + (marcheCmdOuvert ? ' open' : '') + '"><div class="mc-head">'
     + '<button type="button" class="mc-toggle" onclick="marcheCmdToggle()"><b>🧾 Commandes clients</b> · ' + (nb ? nb + ' client' + (nb > 1 ? 's' : '') : 'aucune') + ' <span>' + (marcheCmdOuvert ? '▲' : '▼') + '</span></button>'
     + '<label class="btn-gold-sm mc-photo">📷 Photo du carnet<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="marcheCmdPhoto(this)"></label>'
-    + '<button type="button" class="btn-grey-sm" onclick="marcheCmdMain()">✏️ À la main</button></div>';
+    + '<button type="button" class="btn-grey-sm" onclick="marcheCmdMain()">✏️ À la main</button>'
+    + (nb ? '<button type="button" class="btn-gold-sm" onclick="openMarcheRecap()">📋 Récap · tickets</button>' : '') + '</div>';
   if (nb) h += '<div class="mc-hint">Les cases <b>Cmd</b> et <b>Cmd 🔪</b> des produits commandés se remplissent toutes seules d\'après ces commandes.</div>';
   if (!marcheCmdOuvert || !nb) return h + '</div>';
   h += '<div class="mc-liste">';
@@ -287,4 +288,170 @@ async function mcValider() {
     setSyncStatus('error'); showToast('Pas enregistré : ' + (e.message || e), 'error');
     if (mcEd) { mcEd.saving = false; mcRender(); }
   }
+}
+
+/* ===== v20.441 — 📋 RÉCAP DU MARCHÉ (Phil, 23/12/2026) =====
+   « je veux un recap comme en boutique par heure ou par clients et aussi pour imprimer les tickets retrait ».
+   Lecture de marche_commandes, une ligne par client. Pas de colonne heure : l'heure est écrite dans la précision d'une ligne
+   (« retrait 9h », « vers 10h ») et le menu ⏰ du récap l'écrit de la même façon. « Mis de côté » et le nombre de contenants
+   restent sur la tablette (localStorage). */
+let mrecap = null;   // { sort: 'heure'|'nom', heure, q, showDone, memo: { cle: { fait, n } } }
+const MR_HEURE = /\b(retrait|vers|à)\s*(\d{1,2})\s*h\s*([0-5]\d)?(?!\w)/i;
+function mrCle() { return 'lbdd_mr_' + marcheCmd.market + '_' + marcheCmd.date; }
+function mrMemoLire() { try { return JSON.parse(localStorage.getItem(mrCle()) || '{}') || {}; } catch (e) { return {}; } }
+function mrMemoEcrire() {
+  try {
+    const lim = addDaysISO(todayISO(), -14);
+    Object.keys(localStorage).forEach(function(k) { if (/^lbdd_mr_/.test(k) && k.slice(-10) < lim) localStorage.removeItem(k); });
+    localStorage.setItem(mrCle(), JSON.stringify(mrecap.memo));
+  } catch (e) {}
+}
+function mrNoteSansHeure(n) { return String(n || '').replace(MR_HEURE, '').replace(/(^|·|,)\s*(réglé|regle)\s*(?=$|·|,)/i, '$1').replace(/\s*·\s*(·\s*)*/g, ' · ').replace(/^[\s·,]+|[\s·,]+$/g, ''); }
+function mrClients() {
+  return mrRepartir(mcGrouper(marcheCmd.list).map(function(c) {
+    let hhmm = null, regle = false;
+    c.lignes.forEach(function(l) {
+      const m = MR_HEURE.exec(l.note || '');
+      if (m && +m[2] < 24 && !hhmm) hhmm = String(m[2]).padStart(2, '0') + ':' + (m[3] || '00');
+      if (/(^|[\s·,])(réglé|regle)(?=$|[\s·,])/i.test(l.note || '')) regle = true;
+    });
+    const items = c.lignes.map(function(l) {
+      return { qty: +l.qty || 0, nom: l.product_id ? mcNomProd(l.product_id) : (l.libelle || '?'), tranche: !!l.tranche, cuisson: l.cuisson, note: mrNoteSansHeure(l.note) };
+    });
+    return { cle: c.cle, client: c.client, heure: hhmm, regle: regle, items: items, lignes: c.lignes };
+  }));
+}
+// Une ligne « Fruité à découper au marché » (« Fougeron ≈ 4 cm · Richard 7 tranches ») = un pain entier pour plusieurs clients :
+// chaque morceau va sur le récap et le ticket de SON client (créé s'il n'a que ça). Si un bout ne se lit pas, la ligne reste telle quelle.
+function mrRepartir(L) {
+  const out = L.filter(function(c) { return !/ a decouper( au marche)?$/.test(c.cle); });
+  L.forEach(function(c) {
+    if (out.indexOf(c) !== -1) return;
+    const parts = [];
+    const ok = c.items.every(function(i) {
+      return i.note && i.note.replace(/\([^)]*\)/g, '').split('·').every(function(t) {
+        const m = /^(.+?)\s+((?:≈\s*)?\d.*)$/.exec(t.trim());
+        if (m) parts.push({ client: m[1], nom: i.nom, note: m[2].trim() });
+        return !!m;
+      });
+    });
+    if (!ok) { out.push(c); return; }
+    parts.forEach(function(x) {
+      const k = mcNorm(x.client);
+      let d = out.find(function(o) { return o.cle === k; });
+      if (!d) { d = { cle: k, client: x.client, heure: null, regle: false, items: [], lignes: [] }; out.push(d); }
+      d.items.push({ qty: 0, nom: x.nom, tranche: false, cuisson: null, note: x.note });
+    });
+  });
+  return out;
+}
+function mrQ(i) { return i.qty ? formatQty(i.qty) : '•'; }   // • = un morceau, pas un pain entier
+function mrHeureTxt(h) { return h ? h.replace(/^0/, '').replace(':', 'h').replace(/h00$/, 'h') : '—'; }
+function mrH(c) { return c.heure ? c.heure.slice(0, 2) : 'sans'; }
+function mrMemo(cle) { return mrecap.memo[cle] || {}; }
+function mrBase() { return mrClients().filter(function(c) { return mrecap.showDone || !mrMemo(c.cle).fait || mrecap.just === c.cle; }); }
+function mrVisibles() {
+  const q = mcNorm(mrecap.q);
+  return mrBase().filter(function(c) { return (!mrecap.heure || mrH(c) === mrecap.heure) && (!q || (c.cle + ' ' + c.items.map(function(i) { return mcNorm(i.nom); }).join(' ')).indexOf(q) !== -1); })
+    .sort(function(a, b) {
+      const n = recapCustomerKey(a.client).localeCompare(recapCustomerKey(b.client), 'fr');
+      return mrecap.sort === 'nom' ? n : (String(a.heure || '99').localeCompare(String(b.heure || '99')) || n);
+    });
+}
+function openMarcheRecap() { mrecap = { sort: 'heure', heure: null, q: '', showDone: false, memo: mrMemoLire(), just: null }; renderMarcheRecap(); }
+function closeMarcheRecap() { mrecap = null; const o = document.getElementById('mr-ov'); if (o) o.remove(); }
+function mrSet(k, v) { mrecap[k] = v; mrecap.just = null; if (k === 'showDone') mrecap.heure = null; renderMarcheRecap(); }
+function mrItemHtml(i) {
+  return '<b>' + mrQ(i) + '</b> ' + escapeHtml(i.nom) + (i.tranche ? ' <span class="mc-tag tr">🔪 à trancher</span>' : '')
+    + (i.cuisson ? ' <span class="mf-chip ' + i.cuisson + '">' + i.cuisson.toUpperCase() + '</span>' : '') + (i.note ? ' <span class="mc-note">' + escapeHtml(i.note) + '</span>' : '');
+}
+function renderMarcheRecap() {
+  const s = mrecap; if (!s) return;
+  let ov = document.getElementById('mr-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'mr-ov'; ov.className = 'mc-ov'; document.body.appendChild(ov); }
+  const tous = mrClients(), cnt = {};
+  mrBase().forEach(function(c) { const h = mrH(c); cnt[h] = (cnt[h] || 0) + 1; });
+  const hs = Object.keys(cnt).sort(function(a, b) { return a === 'sans' ? 1 : b === 'sans' ? -1 : a.localeCompare(b); });
+  if (s.heure && !cnt[s.heure]) s.heure = null;
+  const seg = function(k, cur, o) { return '<div class="rj-seg">' + o.map(function(x) { return '<button type="button" class="' + (cur === x[0] ? 'on' : '') + '" onclick="mrSet(\'' + k + '\',' + (x[0] ? '\'' + x[0] + '\'' : 'null') + ')">' + x[1] + '</button>'; }).join('') + '</div>'; };
+  ov.innerHTML = '<div class="mc-ed"><div class="mc-ed-head"><h2>📋 Récap du marché</h2><span>' + escapeHtml(BOUTIQUE_NAMES[marcheCmd.market] || '') + ' · ' + escapeHtml(formatDateFr(marcheCmd.date)) + ' · ' + tous.length + ' client' + (tous.length > 1 ? 's' : '') + '</span></div>'
+    + '<div class="rj-bar">' + seg('sort', s.sort, [['heure', '⏰ Par heure'], ['nom', '🔤 Par client']])
+    + '<input type="search" class="product-filter-input rj-search" placeholder="🔍 Client ou produit" value="' + escapeHtml(s.q) + '" oninput="mrecap.q=this.value;mrListe()">'
+    + '<label class="rj-done"><input type="checkbox" ' + (s.showDone ? 'checked' : '') + ' onchange="mrSet(\'showDone\',this.checked)"> Voir les faites (' + tous.filter(function(c) { return mrMemo(c.cle).fait; }).length + ')</label></div>'
+    + (hs.length > 1 ? '<div class="rj-bar rj-heures">' + seg('heure', s.heure, [[null, 'Toutes les heures']].concat(hs.map(function(h) { return [h, recapHeureLabel(h) + ' (' + cnt[h] + ')']; }))) + '</div>' : '')
+    + '<div class="rj-list" id="mr-liste"></div><div class="mc-foot" id="mr-pied"></div></div>';
+  mrListe();
+}
+function mrListe() {   // la loupe ne redessine que la liste (le clavier reste ouvert)
+  const L = mrVisibles(); let cour = null, h = '';
+  L.forEach(function(c) {
+    const m = mrMemo(c.cle), k = escapeHtml(c.cle), n = m.n || 1;
+    if (mrecap.sort === 'heure' && mrH(c) !== cour) { cour = mrH(c); h += '<div class="rj-hsep">' + recapHeureLabel(cour) + '</div>'; }
+    const opts = ['<option value="">⏰ heure</option>'];
+    const vals = []; for (let x = 7; x <= 13; x++) { vals.push(String(x).padStart(2, '0') + ':00', String(x).padStart(2, '0') + ':30'); }
+    if (c.heure && vals.indexOf(c.heure) === -1) { vals.push(c.heure); vals.sort(); }
+    vals.forEach(function(v) { opts.push('<option value="' + v + '"' + (v === c.heure ? ' selected' : '') + '>' + mrHeureTxt(v) + '</option>'); });
+    h += '<div class="rj-row mr-row' + (m.fait ? ' done' : '') + '" style="flex-wrap:wrap"><div class="rj-main" style="min-width:230px"><div class="rj-client">' + escapeHtml(c.client) + (c.regle ? ' <span class="rj-st">✓ réglé</span>' : '') + '</div>'
+      + '<div class="rj-cmd" style="line-height:1.55">' + c.items.map(mrItemHtml).join('<br>') + '</div></div>'
+      + '<div class="rj-act" style="flex-wrap:wrap">' + (c.lignes.length ? '<select class="mc-sel" style="flex:0 0 auto" onchange="mrHeure(\'' + k + '\',this.value)">' + opts.join('') + '</select>' : '')
+      + '<span class="mc-q" title="Combien de contenants ?"><button type="button" onclick="mrCont(\'' + k + '\',-1)">−</button><b>' + n + '</b><button type="button" onclick="mrCont(\'' + k + '\',1)">+</button></span>'
+      + '<button type="button" class="btn-grey-sm" onclick="mrPrint(\'' + k + '\')">🏷️ Retrait</button>'
+      + (m.fait ? '<button type="button" class="btn-grey-sm" onclick="mrFait(\'' + k + '\')">↩️ Annuler</button>' : '<button type="button" class="btn-gold-sm" onclick="mrFait(\'' + k + '\')">Mis de côté ✓</button>') + '</div></div>';
+  });
+  document.getElementById('mr-liste').innerHTML = h || '<div class="empty-state">' + (marcheCmd.list.length ? 'Rien à afficher ici.' : 'Aucune commande client ce jour-là.') + '</div>';
+  document.getElementById('mr-pied').innerHTML = '<button type="button" class="btn-grey" onclick="closeMarcheRecap()">Fermer</button>'
+    + '<button type="button" class="btn-gold"' + (L.length ? '' : ' disabled') + ' onclick="mrPrintA4()">🖨 Feuille A4</button>'
+    + '<button type="button" class="btn-gold"' + (L.length ? '' : ' disabled') + ' onclick="mrPrint()">🏷️ Tickets retrait (' + L.length + ')</button>';
+}
+function mrCont(cle, d) { const m = mrecap.memo[cle] = mrMemo(cle); m.n = Math.max(1, Math.min(9, (m.n || 1) + d)); mrMemoEcrire(); mrListe(); }
+function mrFait(cle) { const m = mrecap.memo[cle] = mrMemo(cle); m.fait = !m.fait; mrecap.just = m.fait ? cle : null; mrMemoEcrire(); renderMarcheRecap(); }
+async function mrHeure(cle, v) {
+  const c = mrClients().find(function(x) { return x.cle === cle; }); if (!c) return;
+  setSyncStatus('syncing');
+  let premier = true;
+  for (const l of c.lignes) {
+    const base = String(l.note || '').replace(MR_HEURE, '').replace(/\s*·\s*(·\s*)*/g, ' · ').replace(/^[\s·,]+|[\s·,]+$/g, '');
+    const note = [base, premier && v ? 'retrait ' + mrHeureTxt(v) : ''].filter(Boolean).join(' · ') || null;
+    premier = false;
+    if (note === (l.note || null)) continue;
+    const r = await supa.from('marche_commandes').update({ note: note }).eq('id', l.id);
+    if (r.error) { setSyncStatus('error'); showToast('Heure pas enregistrée : ' + r.error.message, 'error'); break; }
+    l.note = note;
+  }
+  setSyncStatus('ok');
+  renderMarcheRecap();
+}
+function mrTicketHtml(c, n) {
+  let h = '';
+  for (let i = 1; i <= n; i++) {
+    h += '<div class="lb lb-sac"><div class="lb-brand"><img src="' + TICKET_LOGO + '" alt="Les Blés de Demain"></div><div class="lb-site">' + escapeHtml(ticketSiteNom(marcheCmd.market)) + '</div><div class="lb-cut"></div>'
+      + '<div class="lb-num"><div><small>' + (c.heure ? 'Retrait' : 'Commande') + '</small>' + (c.heure ? '<b>' + mrHeureTxt(c.heure) + '</b>' : '') + (n > 1 ? '<span class="lb-part">' + i + '/' + n + '</span>' : '') + '</div><div class="lb-when"><span>' + escapeHtml(ticketJourCourt(marcheCmd.date)) + '</span></div></div>'
+      + '<div class="lb-client">' + escapeHtml(c.client) + '</div><ul class="lb-items">'
+      + c.items.map(function(l) {
+        const det = [l.cuisson ? l.cuisson.toUpperCase() : '', l.note].filter(Boolean).join(' · ');
+        return '<li' + (l.tranche ? ' class="lb-tranche"' : '') + '><b>' + mrQ(l) + '</b><span>' + escapeHtml(l.nom) + (l.tranche ? ' — À TRANCHER' : '') + (det ? '<small>' + escapeHtml(det) + '</small>' : '') + '</span></li>';
+      }).join('') + '</ul>' + (c.regle ? '<div class="lb-pay"><div class="lb-big">Réglé ✓</div></div>' : '') + '</div>';
+  }
+  return h;
+}
+function mrPrint(cle) {
+  const L = cle ? mrClients().filter(function(c) { return c.cle === cle; }) : mrVisibles();
+  if (!L.length) return;
+  printWindowOpen();
+  printLabels(L.map(function(c) { return mrTicketHtml(c, mrMemo(c.cle).n || 1); }).join(''));
+}
+function mrA4Html() {
+  const L = mrVisibles();
+  return '<div class="rj-sheet"><div class="rj-sheet-head"><img src="' + TICKET_LOGO + '" alt="Les Blés de Demain"><h1>' + escapeHtml(BOUTIQUE_NAMES[marcheCmd.market] || '') + '</h1></div>'
+    + '<div class="rj-sheet-sub">Commandes clients · ' + escapeHtml(formatDateFr(marcheCmd.date)) + ' · ' + (mrecap.heure ? recapHeureLabel(mrecap.heure) + ' · ' : '') + (mrecap.sort === 'nom' ? 'par client' : 'par heure') + ' · ' + L.length + ' client' + (L.length > 1 ? 's' : '') + '</div>'
+    + '<table><thead><tr><th>Heure</th><th>Client</th><th>Commande</th><th>Fait</th></tr></thead><tbody>'
+    + L.map(function(c) {
+      return '<tr style="page-break-inside:avoid;break-inside:avoid"><td class="h">' + mrHeureTxt(c.heure) + '</td><td><strong>' + escapeHtml(c.client) + '</strong>' + (c.regle ? '<br><small>réglé ✓</small>' : '') + '</td><td>'
+        + c.items.map(function(i) { return '<b>' + mrQ(i) + '</b> ' + escapeHtml(i.nom) + (i.tranche ? ' <b>🔪 À TRANCHER</b>' : '') + (i.cuisson ? ' <b>' + i.cuisson.toUpperCase() + '</b>' : '') + (i.note ? ' <i>(' + escapeHtml(i.note) + ')</i>' : ''); }).join('<br>')
+        + '</td><td class="c">' + (mrMemo(c.cle).fait ? '✓' : '☐') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function mrPrintA4() {
+  showToast('Dans la fenêtre d\'impression : choisir l\'imprimante A4 (pas la Brother)', 'sync');
+  _printDocument(mrA4Html(), '@page { size: A4 portrait; margin: 12mm; }');
 }
