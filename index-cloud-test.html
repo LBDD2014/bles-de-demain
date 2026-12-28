@@ -235,6 +235,16 @@ text-align: center; line-height: 1.15; white-space: normal; word-break: break-wo
 .bnav-item.active .lbl { color: var(--gold); }
 .bnav-item.active { border-top: 2px solid var(--gold); padding-top: 8px; }
 
+/* v20.443 — 🚚 livraisons */
+.lv-card { background:#fff; border:1px solid #E0D8C8; border-left:5px solid var(--gold); border-radius:12px; padding:12px; margin-bottom:10px; font-size:14px; line-height:1.5; }
+.lv-card.lv-ok { border-left-color:var(--green); background:#F5F8F2; } .lv-card.lv-annul { opacity:.55; }
+.lv-h { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:16px; color:var(--brown); }
+.lv-st { font-size:12px; font-weight:700; white-space:nowrap; color:var(--gold-dark); } .lv-ok .lv-st { color:var(--green); }
+.lv-adr { font-weight:600; white-space:pre-line; margin:4px 0; } .lv-items { margin:6px 0; } .lv-items small { color:var(--brown-mid); font-weight:700; }
+.lv-btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .lv-btns button { padding:10px 14px; font-size:14px; border:0; border-radius:9px; cursor:pointer; }
+.lv-lien { display:inline-block; padding:11px 14px; border-radius:9px; background:#EAF1F7; color:var(--blue); font-weight:700; text-decoration:none; }
+.lv-form { background:#FBF6EA; border:1px solid var(--gold-light); border-radius:12px; padding:12px; margin-bottom:12px; }
+.lv-bloc { margin:12px 0; } .lv-bloc-h { font-weight:700; font-size:16px; color:var(--brown); margin-bottom:8px; }
 .info-banner {
 background: white; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px;
 border-left: 4px solid var(--blue); font-size: 12px; color: var(--brown-mid); line-height: 1.5;
@@ -3224,7 +3234,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.442"></script>
-<script src="recap-pat.js?v=20.439"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.439"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3236,7 +3246,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.442';
+const APP_VERSION  = 'v20.443';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -3482,10 +3492,12 @@ const NAV_ITEMS = {
     { id: 'metro',          lbl: 'Metro' },
     { id: 'specials',       lbl: 'Spéciales' },
     { id: 'pros_orders',    lbl: 'Pros' },
+    { id: 'livraisons',     lbl: '🚚 Livraisons' },   // v20.443
     { id: 'messages',       lbl: 'Messages' },
     { id: 'hygiene',        lbl: '🧼 Hygiène' }   // v20.382
   ],
   'backoffice': [
+    { id: 'livraisons', lbl: '🚚 Livraisons' },   // v20.443 — clients de passage livrés par le livreur
     { id: 'produits', lbl: 'Produits' },
     { id: 'catégories', lbl: 'Catégories' },
     { id: 'valorisation', lbl: 'Valorisation' },
@@ -3505,7 +3517,7 @@ const NAV_ITEMS = {
 // maquette backoffice-accueil-mockup.html validée). La barre du bas montre les familles, les onglets de la famille s'affichent en haut.
 const BO_FAMILLES = [
   { id: 'pilotage', lbl: '📊 Pilotage', tabs: ['oublis_admin', 'pieces_boutiques', 'hygiene_admin', 'prod_noel'] },
-  { id: 'pros', lbl: '💼 Pros & clients', tabs: ['pros', 'mec_admin', 'clients_admin', 'fetes_admin', 'fetes'] },
+  { id: 'pros', lbl: '💼 Pros & clients', tabs: ['pros', 'livraisons', 'mec_admin', 'clients_admin', 'fetes_admin', 'fetes'] },
   { id: 'produits', lbl: '🥐 Produits & achats', tabs: ['produits', 'catégories', 'fiches_admin', 'valorisation'] },
   { id: 'reglages', lbl: '⚙️ Réglages', tabs: ['equipe', 'acces'] }
 ];
@@ -4966,6 +4978,7 @@ subscribeRealtimeDeliveries();
 if (!adminPros.length) await loadAdminPros();
 if (!adminProducts.length) await loadAdminProducts();
 await loadLivreurProOrders(currentDate);
+await lvChargerLivreur(currentDate);   // v20.443
 subscribeRealtimeLivreurProOrders();
 renderLivraison();
 } else if (v === 'production' || v === 'prod_boul' || v === 'prod_tour') {
@@ -5039,6 +5052,8 @@ renderValorisation();
 } else if (v === 'pieces_boutiques') {   // v20.344
 await loadPiecesBoutiques();
 renderPiecesBoutiques();
+} else if (v === 'livraisons') {   // v20.443
+await openLivraisons();
 } else if (v === 'mec_admin') {   // v20.352
 await loadMisesEnCompte();
 renderMisesEnCompte();
@@ -5059,6 +5074,8 @@ document.getElementById('main-content').innerHTML = '<div class="card" style="pa
   + '<button class="btn btn-gold" style="font-size:16px;padding:12px 18px" onclick="window.location.href=\'fiches.html\'">Ouvrir les fiches techniques →</button></div>';
 } else if (v === 'pros') {
 // v21.0 — Pros : CRUD client professionnel
+editingProOrderId = null; proOrderDraft = null;   // v20.443 — un formulaire laissé ouvert ailleurs ne revient pas ici
+if (adminProsView === 'orders') await setAdminProsView('orders');
 await loadAdminPros();
 subscribeRealtimePros();
 renderAdminPros();
@@ -7909,6 +7926,7 @@ d.setDate(d.getDate() + delta);
 currentDate = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 await loadDeliveries(currentDate);
 await loadLivreurProOrders(currentDate);
+await lvChargerLivreur(currentDate);   // v20.443
 renderLivraison();
 }
 
@@ -8058,6 +8076,7 @@ html += '<div class="tour-switch">'
 if (isLivreurMode) {
 html += await renderLivreurValidations();
 // v21.0.7 : section commandes pros à livrer (sous les réappros)
+html += lvLivreurHtml();   // v20.443
 html += renderLivreurProOrdersSection();
 }
 
@@ -8267,6 +8286,7 @@ async function loadMaJournee() {
   const d0 = todayISO();
   livreurDayData = await loadLivreurDayRow(d0);
   await loadLivreurProOrders(d0);
+  await lvChargerLivreur(d0);   // v20.443 — 🚚 clients de passage
   // Réassorts envoyés du jour, par boutique (badge « X produits chargés au Local »)
   maJourneeReassorts = { veigne: 0, tours: 0 };
   maJourneeReassortsPrets = { veigne: 0, tours: 0 };   // v20.262
@@ -8431,13 +8451,14 @@ function renderMaJournee() {
   let html = '<div class="info-banner" style="border-left-color:var(--gold)"><strong>🚚 ' + escapeHtml(dateLbl.charAt(0).toUpperCase() + dateLbl.slice(1)) + '</strong><br>Horaires ≈ indicatifs — l\'ordre peut changer selon la situation.</div>';
 
   if (dow === 0 || dow === 1) {
-    html += '<div class="empty-state">Pas de tournée le ' + DOW_FULL[dow].toLowerCase() + '.<br><span style="font-size:12.5px;color:var(--brown-mid)">La feuille de route couvre du mardi au samedi.</span></div>';
+    html += '<div class="empty-state">Pas de tournée le ' + DOW_FULL[dow].toLowerCase() + '.<br><span style="font-size:12.5px;color:var(--brown-mid)">La feuille de route couvre du mardi au samedi.</span></div>' + lvLivreurHtml();
     mc.innerHTML = html; return;
   }
   if (dow === 2) html += '<div class="metro-remind" style="border-left-color:#6B4FA0">🛒 <div><strong>Mardi = courses Metro.</strong> Vérifie avec Phil s\'il y a des bacs à emmener à Tours.</div></div>';
 
   const prosMap = {}; adminPros.forEach(function(pr) { prosMap[pr.id] = pr; });
   const steps = maJourneeTrame(dow);
+  html += lvLivreurHtml();   // v20.443
   html += '<div class="mj-tl">';
   steps.forEach(function(st) {
     if (st.type === 'pause') {
@@ -11079,11 +11100,11 @@ if (showSpe && productionSpecialOrders && productionSpecialOrders.length) {
       const list = speGroups[shop];
       if (!list || !list.length) return;
       list.sort(function(a, b) { return String(a.pickup_time || '99:99').localeCompare(String(b.pickup_time || '99:99')); });
-      html += '<div class="prod-special-group sg-' + shop + '"><span>🏪 Retrait ' + escapeHtml(BOUTIQUE_NAMES[shop] || shop) + '</span><span>' + list.length + ' commande' + (list.length > 1 ? 's' : '') + '</span></div>';
+      html += '<div class="prod-special-group sg-' + shop + '"><span>' + (shop === 'local' ? '🚚 Livraisons au départ du ' : '🏪 Retrait ') + escapeHtml((BOUTIQUE_NAMES[shop] || shop).replace(shop === 'local' ? /^Le / : /^$/, '')) + '</span><span>' + list.length + ' commande' + (list.length > 1 ? 's' : '') + '</span></div>';
       list.forEach(function(o) {
         const pickupTime = o.pickup_time ? String(o.pickup_time).slice(0, 5) : '—';
         const clientName = o.customer_name || o.client_name || '(sans nom)';
-        const deliv = o.delivery_type === 'delivery' ? '🚚 livraison' : '🏪 retrait';
+        const deliv = o.livraison ? '🚚 à livrer' : '🏪 retrait';   // v20.443
         html += '<div class="prod-special-row sg-' + shop + '">'
           + '<div class="prod-special-meta">'
           + '<strong>' + escapeHtml(pickupTime) + '</strong> · ' + escapeHtml(clientName) + ' · ' + deliv
@@ -15693,6 +15714,8 @@ async function saveAccessCode(el) {
 function renderAdminPros() {
   const mc = document.getElementById('main-content');
   if (adminProsEditingId !== null) { renderProForm(mc); return; }
+  if (editingProOrderId !== null && proOrderDraft) { renderProOrderForm(mc); return; }   // v20.443 — commande ouverte depuis 📋 Commandes ou la grille
+  if (adminProsView === 'orders') { renderProOrders(); return; }
   // v21.0.5 — Dispatcher vers la vue Récap si demandée
   if (adminProsView === 'recap') { renderProsRecap(mc); return; }
   // v21.0.6 — Dispatcher vers la vue Semaine si demandée
@@ -16242,12 +16265,17 @@ function renderProsViewToggle(active) {
     + '<button class="tour-btn' + (active === 'list' ? ' active' : '') + '" onclick="setAdminProsView(\'list\')">📋 Liste</button>'
     + '<button class="tour-btn' + (active === 'recap' ? ' active' : '') + '" onclick="setAdminProsView(\'recap\')">📊 Récap</button>'
     + '<button class="tour-btn' + (active === 'week' ? ' active' : '') + '" onclick="setAdminProsView(\'week\')">📅 Semaine</button>'
+    + '<button class="tour-btn' + (active === 'orders' ? ' active' : '') + '" onclick="setAdminProsView(\'orders\')">📋 Commandes</button>'
   + '</div>';
 }
 
 async function setAdminProsView(view) {
   adminProsView = view;
-  if (view === 'recap') {
+  if (view === 'orders') {   // v20.443 — les commandes des pros, toutes boutiques, modifiables depuis le BackOffice
+    if (!adminProducts.length) await loadAdminProducts();
+    proOrdersSourceFilter = 'all';
+    await loadProOrders('all');
+  } else if (view === 'recap') {
     if (!adminProducts.length) await loadAdminProducts();
     // Initialiser les dates custom avec le mois en cours si vides (utile si l'utilisateur switch sur "Personnalisé")
     if (!recapProCustomStart || !recapProCustomEnd) {
@@ -16790,7 +16818,7 @@ function prosWeekGridHtml(prosMap, productsMap, teamMode) {
         return '<button class="' + (prosWeekGridSite === b ? 'on' : '') + '" onclick="setProsWeekGrid(null, \'' + b + '\')">' + (b === 'all' ? 'Tous les sites' : escapeHtml(BOUTIQUE_NAMES[b] || b)) + '</button>';
       }).join('')
     + '</div>')
-    + '<div class="pw-grid-hint">Brouillon = commande récurrente pas encore confirmée (en italique, ⏳).</div>';
+    + '<div class="pw-grid-hint">Brouillon = commande récurrente pas encore confirmée (en italique, ⏳). En vue « Par pro », appuie sur une commande pour l\'ouvrir.</div>';
   html += '<div class="pw-grid-scroll" id="pw-grid-table">' + prosWeekGridTableHtml(orders, days, prosMap, productsMap) + '</div>';
   html += '</div>';
   return html;
@@ -16813,7 +16841,7 @@ function prosWeekGridTableHtml(orders, days, prosMap, productsMap) {
         if (!(Number(it.qty) > 0)) return;
         const aprem = o.creneau === 'apres_midi';   // v20.290 — l'après-midi sur sa propre ligne
         const ex = cell.find(function(c) { return c.pid === it.product_id && !!c.aprem === aprem; });
-        if (ex) ex.qty += Number(it.qty); else cell.push({ pid: it.product_id, qty: Number(it.qty), brouillon: o.statut === 'brouillon', aprem: aprem });
+        if (ex) ex.qty += Number(it.qty); else cell.push({ pid: it.product_id, qty: Number(it.qty), brouillon: o.statut === 'brouillon', aprem: aprem, oid: o.id });
       });
     });
     const dayTot = {}, dayN = {};
@@ -16824,7 +16852,7 @@ function prosWeekGridTableHtml(orders, days, prosMap, productsMap) {
         const cell = byPro[pid][d] || [];
         if (!cell.length) { h += '<td></td>'; return; }
         const brouillon = cell.some(function(c) { return c.brouillon; });
-        const lines = cell.map(function(c) { weekQty += c.qty; dayTot[d] = (dayTot[d] || 0) + c.qty; return '<div>' + (c.aprem ? '🌇 ' : '') + fmtQtyShort(c.qty) + ' ' + escapeHtml(nameOf(c.pid)) + '</div>'; }).join('');
+        const lines = cell.map(function(c) { weekQty += c.qty; dayTot[d] = (dayTot[d] || 0) + c.qty; return '<div style="cursor:pointer" title="Ouvrir la commande" onclick="openProOrderForm(\'' + escapeHtml(c.oid) + '\')">' + (c.aprem ? '🌇 ' : '') + fmtQtyShort(c.qty) + ' ' + escapeHtml(nameOf(c.pid)) + '</div>'; }).join('');
         dayN[d] = (dayN[d] || 0) + 1;
         h += '<td class="' + (brouillon ? 'brouillon' : '') + '">' + (brouillon ? '⏳ ' : '') + lines + '</td>';
       });
@@ -17318,15 +17346,17 @@ function mergeProOrdersByDate(orders) {
 
 // === v21.0.4 — COMMANDES PROS (saisie côté boutique) ===
 
+// v20.443 — ce que l'écran affiche : le filtre choisi, sinon sa boutique ; tout pour le BackOffice
+function proOrdersPortee() { return proOrdersSourceFilter || (currentBoutique === 'backoffice' ? 'all' : currentBoutique); }
 async function loadProOrders(boutique) {
   // On charge les commandes avec leurs items via select imbriqué Supabase
   // v20.172 — boutique = 'all' → toutes les boutiques (filtre de l'onglet Pros)
-  let q = supa
-    .from('pro_orders')
-    .select('*, pro_order_items(*)')
-    .eq('tenant_id', TENANT_ID);
-  if (boutique && boutique !== 'all') q = q.eq('boutique_source', boutique);
-  const { data, error } = await q.order('date_livraison', { ascending: true });
+  // v20.443 — lecture par pages : plus de 1 000 commandes en base, les plus lointaines manquaient dans « Tous »
+  const { data, error } = await oublisFetchAll(function(a, b) {
+    let q = supa.from('pro_orders').select('*, pro_order_items(*)').eq('tenant_id', TENANT_ID);
+    if (boutique && boutique !== 'all') q = q.eq('boutique_source', boutique);
+    return q.order('date_livraison', { ascending: true }).order('id').range(a, b);
+  });
   if (error) { showToast('Erreur: ' + error.message, 'error'); return; }
   proOrdersData = data || [];
 }
@@ -17391,14 +17421,14 @@ async function openProOrderForm(orderId) {
       id: null,
       pro_id: '',
       date_livraison: tmwISO,
-      boutique_source: currentBoutique,
+      boutique_source: currentBoutique === 'backoffice' ? 'local' : currentBoutique,
       creneau: 'matin',   // v20.290
       statut: 'confirme',
       notes: '',
       items: []
     };
   } else {
-    const o = proOrdersData.find(function(x) { return x.id === orderId; });
+    const o = proOrdersData.concat(recapWeekOrders || []).find(function(x) { return x.id === orderId; });   // v20.443 — aussi depuis la grille de la semaine
     if (!o) { editingProOrderId = null; renderProOrders(); return; }
     proOrderDraft = await proOrderDraftFrom(o);
   }
@@ -17525,6 +17555,7 @@ async function proOrderDuplicate(orderId) {
 function closeProOrderForm() {
   editingProOrderId = null;
   proOrderDraft = null;
+  if (recapWeekStart && (proOrdersWeekGridOpen || adminProsView === 'week')) loadRecapWeekOrders().then(function() { if (editingProOrderId === null && (currentVue === 'pros_orders' || (currentVue === 'pros' && adminProsView === 'week'))) renderProOrders(); });   // v20.443 — la grille suit la modification
   renderProOrders();
 }
 
@@ -17695,13 +17726,15 @@ function exportProRecapCSV() {
 function handleProOrderField(field, val) {
   if (!proOrderDraft) return;
   proOrderDraft[field] = val;
+  if (field === 'notes') return;   // v20.443 — texte tapé : ne pas redessiner, sinon le curseur est perdu à chaque lettre
   if (proOrderDraft.depannage && (field === 'pro_id' || field === 'date_livraison' || field === 'creneau')) setTimeout(proDepannageCheckExisting, 0);   // v20.342
+  if (field === 'date_livraison') return;   // v20.443 — idem : une date tapée au clavier (« 11/01 ») perdait le curseur au premier chiffre
   // v20.282 — la boutique choisie À LA MAIN (dépannage) reprend la main sur la fiche pro
   if (field === 'boutique_source') proOrderDraft.source_forcee = true;
   // Quand on change le pro : auto-définir boutique_source = boutique_principale du pro
   if (field === 'pro_id') {
     const pro = adminPros.find(function(p) { return p.id === val; });
-    if (pro) proOrderDraft.boutique_source = pro.boutique_principale || currentBoutique;
+    if (pro) proOrderDraft.boutique_source = pro.boutique_principale || (currentBoutique === 'backoffice' ? 'local' : currentBoutique);
     proOrderDraft.source_forcee = false;
     // Et recalculer les prix_applique des items existants
     proOrderDraft.items.forEach(function(it) {
@@ -17789,7 +17822,7 @@ async function saveProOrder() {
     else if (ajoutees.length) await proDepannageStock([], ajoutees);
   }
   setSyncStatus('ok');
-  await loadProOrders(currentBoutique);
+  await loadProOrders(proOrdersPortee());
   const dep = d.depannage;
   closeProOrderForm();
   const basc = proBasculesTexte(r.bascules, d.date_livraison);
@@ -17807,8 +17840,8 @@ async function cancelProOrder(orderId) {
     return;
   }
   setSyncStatus('ok');
-  await loadProOrders(currentBoutique);
-  renderProOrders();
+  await loadProOrders(proOrdersPortee());
+  closeProOrderForm();   // v20.443 — avant, on restait sur le formulaire de la commande annulée
   showToast('Commande annulée', 'sync');
 }
 
@@ -17990,6 +18023,7 @@ function closeSpeDetailModal() {
   if (host) host.remove();
 }
 
+const PRO_JOURS_PASSES = 60;
 function _proOrderInPeriod(o) {
   const todayISOval = todayISO();
   const tmw = new Date(); tmw.setDate(tmw.getDate() + 1);
@@ -17998,6 +18032,10 @@ function _proOrderInPeriod(o) {
   const sunISO = sun.toISOString().substring(0, 10);
   if (proOrderFilterPeriod === 'today')    return o.date_livraison === todayISOval;
   if (proOrderFilterPeriod === 'tomorrow') return o.date_livraison === tmwISO;
+  // v20.443 — Phil (28/12) : « voir ou modifier une commande au-delà de la semaine en cours ou de la semaine passée »
+  if (proOrderFilterPeriod === 'later')    return o.date_livraison > sunISO;
+  if (proOrderFilterPeriod === 'past')     return o.date_livraison < todayISOval && o.date_livraison >= addDays(todayISOval, -PRO_JOURS_PASSES);
+  if (/^\d{4}-/.test(proOrderFilterPeriod)) return o.date_livraison === proOrderFilterPeriod;
   // 'week' : aujourd'hui jusqu'à dimanche
   return o.date_livraison >= todayISOval && o.date_livraison <= sunISO;
 }
@@ -18005,7 +18043,7 @@ function _proOrderInPeriod(o) {
 function renderProOrders() {
   const mc = document.getElementById('main-content');
   // v20.342 — BackOffice : le formulaire 🚑 Dépannage vit ici ; fermé → retour à la liste des pros
-  if (currentBoutique === 'backoffice') { if (editingProOrderId !== null && proOrderDraft) renderProOrderForm(mc); else { adminProsView = 'list'; renderAdminPros(); } return; }
+  if (currentBoutique === 'backoffice') { if (editingProOrderId !== null && proOrderDraft) renderProOrderForm(mc); else { if (adminProsView === 'depannage') adminProsView = 'list'; if (adminProsView !== 'orders') renderAdminPros(); } if (editingProOrderId !== null || adminProsView !== 'orders') return; }
   if (editingProOrderId !== null) { renderProOrderForm(mc); return; }
 
   // Liste des commandes filtrées par période
@@ -18013,8 +18051,10 @@ function renderProOrders() {
     return o.statut !== 'annule' && _proOrderInPeriod(o);
   });
   const nbItems = visible.reduce(function(s, o) { return s + ((o.pro_order_items || []).length); }, 0);
+  const finSemaine = addDays(mondayOfWeek(todayISO()), 6);
+  const nbPlusTard = proOrdersData.filter(function(o) { return o.statut !== 'annule' && o.date_livraison > finSemaine; }).length;   // v20.443
 
-  let html = '<div class="info-banner"><strong>Commandes Pros</strong><br>Saisis les commandes des restos, cafés et hôtels que tu livres depuis cette boutique. Les commandes sont synchronisées en temps réel.</div>';
+  let html = (currentBoutique === 'backoffice' ? renderProsViewToggle('orders') : '') + '<div class="info-banner"><strong>Commandes Pros</strong><br>Saisis les commandes des restos, cafés et hôtels que tu livres depuis cette boutique. Les commandes sont synchronisées en temps réel.</div>';
   if (currentBoutique === 'tours') html += ferieRappelProsHtml('tours');
   html += '<div style="margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     + '<button class="btn-gold" onclick="openProOrderForm(\'new\')">+ Nouvelle commande</button>'
@@ -18024,6 +18064,9 @@ function renderProOrders() {
       + '<button class="pro-period-btn ' + (proOrderFilterPeriod === 'today' ? 'active' : '') + '" onclick="handleProOrderFilterPeriod(\'today\')">Aujourd\'hui</button>'
       + '<button class="pro-period-btn ' + (proOrderFilterPeriod === 'tomorrow' ? 'active' : '') + '" onclick="handleProOrderFilterPeriod(\'tomorrow\')">Demain</button>'
       + '<button class="pro-period-btn ' + (proOrderFilterPeriod === 'week' ? 'active' : '') + '" onclick="handleProOrderFilterPeriod(\'week\')">Semaine</button>'
+      + '<button class="pro-period-btn ' + (proOrderFilterPeriod === 'later' ? 'active' : '') + '" onclick="handleProOrderFilterPeriod(\'later\')">Plus tard (' + nbPlusTard + ')</button>'
+      + '<button class="pro-period-btn ' + (proOrderFilterPeriod === 'past' ? 'active' : '') + '" onclick="handleProOrderFilterPeriod(\'past\')">Passées</button>'
+      + '<label class="pro-period-btn ' + (/^\d/.test(proOrderFilterPeriod) ? 'active' : '') + '" style="display:inline-flex;align-items:center;gap:4px">📅 <input type="date" title="Un jour précis" style="border:0;background:transparent;color:inherit;font:inherit;width:auto" value="' + (/^\d/.test(proOrderFilterPeriod) ? escapeHtml(proOrderFilterPeriod) : '') + '" onchange="if (!this.value || this.value > \'2020\') handleProOrderFilterPeriod(this.value || \'week\')"></label>'
     + '</div>'
   + '</div>';
   // v20.288 — ⏰ horaires des pros de ce site, réglables sans le BackOffice
@@ -18034,7 +18077,7 @@ function renderProOrders() {
   html += '<div style="margin:0 0 10px"><button class="btn-gold' + (proOrdersRecapOpen ? '' : '-sm') + '" style="' + (proOrdersRecapOpen ? 'background:var(--green);border-color:var(--green)' : 'padding:10px 14px') + '" onclick="toggleProOrdersRecap()">📊 Pièces par client</button></div>';
   if (proOrdersRecapOpen) html += proRecapBlockHtml();
   // v20.172 — filtre par boutique source (défaut : ma boutique)
-  const srcF = proOrdersSourceFilter || currentBoutique;
+  const srcF = proOrdersPortee();
   html += '<div class="pro-period-filter" style="margin-bottom:10px">'
     + [['all', '🏠 Tous'], ['local', 'Le Local'], ['veigne', 'Veigné'], ['tours', 'Tours']].map(function(b) {
         return '<button class="pro-period-btn ' + (srcF === b[0] ? 'active' : '') + '" onclick="handleProOrdersSourceFilter(\'' + b[0] + '\')">' + b[1] + '</button>';
@@ -18056,7 +18099,9 @@ function renderProOrders() {
       if (!byDate[o.date_livraison]) byDate[o.date_livraison] = [];
       byDate[o.date_livraison].push(o);
     });
-    Object.keys(byDate).sort().forEach(function(date) {
+    const datesTriees = Object.keys(byDate).sort();
+    if (proOrderFilterPeriod === 'past') datesTriees.reverse();   // la plus récente d'abord
+    datesTriees.forEach(function(date) {
       html += '<div class="pro-orders-date-group">';
       html += '<div class="pro-orders-date">' + escapeHtml(formatProOrderDate(date)) + '</div>';
       byDate[date].sort(function(a, b) { return proCreneauRank(a) - proCreneauRank(b); });   // v20.290 — le matin avant l'après-midi
@@ -23096,6 +23141,7 @@ function getProductionShopForProduct(productId, originShop, dateISO) {
 //  - autres (pains, traiteur…) : logique d'approvisionnement (supply) inchangée
 const p = products.find(function(x) { return x.id === productId; });
 if (!p) return originShop; // fallback
+if (originShop === 'local') return petitFourVeigne(p.id) ? 'veigne' : lvAtelier(p);   // v20.443 — livraison qui part du Local
 if (petitFourVeigne(p.id)) return 'veigne';   // v20.432 — avant : un plateau commandé à St-Avertin ou Tours restait à la boutique
 const cat = p.category;
 // v20.141 — gros gâteaux : piloté par le supply (local si supply=local, sinon Veigné)
@@ -23232,6 +23278,7 @@ return keys[0];
 }
 
 async function loadSpecialOrders(b, weekStart) {
+if (currentVue === 'livraisons') { await lvChargerEcran(); return; }   // v20.443 — toutes les livraisons, pas une semaine
 const endD = new Date(weekStart + 'T12:00');
 endD.setDate(endD.getDate() + 6);
 const weekEnd = endD.getFullYear() + '-' + String(endD.getMonth()+1).padStart(2,'0') + '-' + String(endD.getDate()).padStart(2,'0');
@@ -23294,6 +23341,7 @@ if (!d.id) {
 }
 if (d.paiement === 'acompte' && !(parseQty(d.acompte_montant) > 0)) { showToast('Montant de l\'acompte ?', 'error'); return; }
 if (!d.pickup_date) { showToast('Date de retrait obligatoire', 'error'); return; }
+if (d.livraison && !String(d.livraison_adresse || '').trim()) { showToast('Adresse de livraison obligatoire', 'error'); return; }   // v20.443
 const cleanItems = (d.items || []).filter(function(it) {
 return (it.product_id || (it.product_name_custom && it.product_name_custom.trim()));
 });
@@ -23301,7 +23349,7 @@ const carteItems = speCarteLignes(d);   // v20.328 — la carte de la fête, en 
 if (!cleanItems.length && !carteItems.length) { showToast('Au moins 1 produit', 'error'); return; }
 // v20.237 — qui prend la commande : obligatoire, comme le téléphone depuis la v20.185.
 // On ne bloque que si la liste du magasin existe (sinon on empêcherait de travailler).
-if (shopPeopleReady && peopleOf(d.origin_shop || currentBoutique).length && !(d.taken_by || '').trim()) {
+if (shopPeopleReady && (d.livraison ? lvGens() : peopleOf(d.origin_shop || currentBoutique)).length && !(d.taken_by || '').trim()) {
   showToast('Choisis qui prend la commande (👤)', 'error'); return;
 }
 
@@ -23330,12 +23378,13 @@ if (speFeteReady) {
   // v20.329 — + les produits hors carte dont le prix a été tapé à la main
   const tot = carteItems.concat(cleanItems).reduce(function(s2, l) { return s2 + (parseQty(l.qty) || 0) * (parseQty(l.unit_price) || 0); }, 0);
   const remP = tot > 0 ? (+d.remise_pct || 0) : 0;   // v20.402 — total = ce que le client paie, après remise
-  orderRow.total = tot > 0 ? Math.round((tot - specialRemiseMontant(tot, remP)) * 100) / 100 : null;
+  orderRow.total = tot > 0 ? Math.round((tot - specialRemiseMontant(tot, remP) + lvFrais(d)) * 100) / 100 : (lvFrais(d) || null);   // v20.443 — + frais de livraison
   if (speRemiseReady) orderRow.remise_pct = remP || null;
   else if (remP) showToast('Remise appliquée au total, mais pas enregistrée à part : migration v20.402 à lancer', 'error');
   orderRow.event_id = carteItems.length ? (d.event_id || (feteActive && feteActive.id) || null) : null;
   if (!d.id) orderRow.canal = 'boutique';
 }
+Object.assign(orderRow, lvRow(d));   // v20.443
 
 let orderId = d.id;
 if (orderId) {
@@ -24360,15 +24409,19 @@ function ticketPaiement(o, kind) {
   if (o.total != null && +o.total > 0) {
     const total = +o.total, ac = +o.acompte_montant || 0;
     const hors = (o.items || []).some(function(it) { return it.unit_price == null || it.unit_price === ''; });
+    const fr = o.livraison ? (+o.livraison_frais || 0) : 0;   // v20.443 — compris dans total
     const rp = +o.remise_pct || 0;   // v20.402 — remise : sous-total, remise, puis ce que le client paie
     const brut = rp ? (o.items || []).reduce(function(s2, it) { return s2 + (+it.unit_price > 0 ? (+it.unit_price) * (parseQty(it.qty) || 0) : 0); }, 0) : 0;
-    const lignes = (rp && brut > total ? ['Sous-total : ' + feteEUR(brut), 'Remise ' + rp + ' % : −' + feteEUR(brut - total)] : [])
-      .concat(['Total : ' + feteEUR(total) + (hors ? ' + produits sans prix, en caisse' : '')]);
+    const lignes = (rp && brut > total - fr ? ['Sous-total : ' + feteEUR(brut), 'Remise ' + rp + ' % : −' + feteEUR(brut - total + fr)] : [])
+      .concat(fr ? ['Livraison : ' + feteEUR(fr)] : [])
+      .concat(['Total : ' + feteEUR(total) + (hors ? (o.livraison ? ' + produits sans prix' : ' + produits sans prix, en caisse') : '')]);
+    if (o.livraison && o.paiement !== 'regle') return { lignes: o.paiement === 'acompte' ? lignes.concat(['Acompte versé : ' + feteEUR(ac)]) : lignes, big: (o.paiement === 'acompte' ? 'Reste à facturer : ' + feteEUR(total - ac) : 'Facture à venir') };   // v20.443
     if (o.paiement === 'regle') return { lignes: lignes, big: 'Réglé ✓' };
     if (o.paiement === 'acompte') return { lignes: lignes.concat(['Acompte versé : ' + feteEUR(ac)]), big: 'Reste au retrait : ' + feteEUR(total - ac) };
     return { lignes: lignes, big: 'À régler au retrait' };
   }
   if (o.paiement === 'regle') return { lignes: [], big: 'Réglé ✓' };
+  if (o.livraison) return { lignes: o.paiement === 'acompte' ? ['Acompte versé : ' + formatQty(o.acompte_montant || 0) + ' €'] : [], big: 'Facture à venir' };   // v20.443
   if (o.paiement === 'acompte') return { lignes: ['Acompte versé : ' + formatQty(o.acompte_montant || 0) + ' €'], big: 'Reste à régler au retrait' };
   return { lignes: [], big: 'À régler au retrait' };
 }
@@ -24390,6 +24443,7 @@ function ticketLabelHtml(o, kind, variant, part) {   // v20.348 — part = { idx
     + '<div class="lb-when"><b>' + escapeHtml(ticketHeure(o)) + '</b><span>' + escapeHtml(ticketJourCourt(o.pickup_date)) + '</span></div></div>'
     + '<div class="lb-client">' + escapeHtml(o.customer_name || '') + '</div>'
     + (sac ? '<div class="lb-tel">📞 ' + escapeHtml(o.customer_phone || 'pas de numéro') + '</div>' : '')   // v20.320 — ticket retrait : le téléphone du client, toujours
+    + (o.livraison ? '<div class="lb-notes"><b>LIVRAISON</b><br>' + escapeHtml(o.livraison_adresse || '') + (o.livraison_contact ? '<br>' + escapeHtml(o.livraison_contact) : '') + '</div>' : '')   // v20.443
     + '<ul class="lb-items">';
   ticketLignes(o, kind).forEach(function(l) {
     // v20.326 — à trancher : rouge souligné (sort rouge avec le rouleau noir/rouge DK-22251, noir sinon)
@@ -24405,7 +24459,7 @@ function ticketLabelHtml(o, kind, variant, part) {   // v20.348 — part = { idx
     const tel = ticketTel(site);
     // v20.317 — adresse de la boutique de retrait (pas pour les marchés) ; Le Local depuis la v20.324
     const adr = (site === 'tours' || site === 'veigne' || site === 'saint-avertin' || site === 'local') ? SHOP_ADRESSES[site] : '';
-    h += '<div class="lb-foot">Retrait : <b>' + escapeHtml(ticketSiteNom(site)) + '</b>' + (tel ? ' · ' + escapeHtml(tel) : '') + (adr ? '<br>' + escapeHtml(adr) : '') + '<br>Merci de votre confiance, à très bientôt !</div>';   // v20.321 — phrase de Phil
+    h += '<div class="lb-foot">' + (o.livraison ? 'Livré par' : 'Retrait') + ' : <b>' + escapeHtml(ticketSiteNom(site)) + '</b>' + (tel ? ' · ' + escapeHtml(tel) : '') + (adr ? '<br>' + escapeHtml(adr) : '') + '<br>Merci de votre confiance, à très bientôt !</div>';   // v20.321 — phrase de Phil
   }
   return h + '</div>';
 }
@@ -25336,7 +25390,8 @@ if (o.taken_by) html += '<div class="ticket-row"><span>Prise par :</span><strong
 // v20.328 — commande avec la carte d'une fête : total, acompte, reste (mêmes mots que l'étiquette)
 const aPrix = o.total != null && +o.total > 0;
 const payTxt = aPrix ? ticketPaiement(o, 'special').lignes.concat([ticketPaiement(o, 'special').big]).join(' · ')
-  : (o.paiement === 'regle' ? 'Réglé ✓' : (o.paiement === 'acompte' ? 'Acompte ' + formatQty(o.acompte_montant || 0) + ' € — reste à encaisser' : 'À régler au retrait'));
+  : (o.paiement === 'regle' ? 'Réglé ✓' : (o.livraison ? 'Facture à venir' : o.paiement === 'acompte' ? 'Acompte ' + formatQty(o.acompte_montant || 0) + ' € — reste à encaisser' : 'À régler au retrait'));
+if (o.livraison) html += '<div class="ticket-row"><span>Livraison :</span><strong>' + escapeHtml((o.livraison_adresse || '') + (o.livraison_contact ? ' · ' + o.livraison_contact : '')) + '</strong></div>';   // v20.443
 html += '<div class="ticket-row"><span>Paiement :</span><strong>' + escapeHtml(payTxt) + '</strong></div>';
 html += '<table class="ticket-items"><thead><tr><th>Produit</th><th class="ticket-qty">Qté</th>' + (aPrix ? '<th class="ticket-qty">€</th>' : '') + '</tr></thead><tbody>';
 (o.items || []).forEach(function(it) {
@@ -25364,13 +25419,13 @@ realtimeChannelSpecials = supa.channel('specials_' + currentBoutique)
 .on('postgres_changes', { event: '*', schema: 'public', table: 'special_orders' }, async function() {
 if (specialFormMode) return; // ne pas rerender pendant edition
 await loadSpecialOrders(currentBoutique, currentSpecialWeekStart);
-if (currentVue === 'specials') renderSpecials(); // v20.167 — ne pas écraser un autre onglet
+if (currentVue === 'specials' || currentVue === 'livraisons') renderSpecials(); // v20.167 — ne pas écraser un autre onglet
 else if (currentVue === 'fetes') { if (feteView === 'prod') await loadFeteOrders(); renderFetes(); }   // v20.328
 })
 .on('postgres_changes', { event: '*', schema: 'public', table: 'special_order_items' }, async function() {
 if (specialFormMode) return;
 await loadSpecialOrders(currentBoutique, currentSpecialWeekStart);
-if (currentVue === 'specials') renderSpecials(); // v20.167
+if (currentVue === 'specials' || currentVue === 'livraisons') renderSpecials(); // v20.167
 else if (currentVue === 'fetes') { if (feteView === 'prod') await loadFeteOrders(); renderFetes(); }   // v20.328
 })
 .subscribe();
@@ -25515,6 +25570,7 @@ if (specialFormMode) {
 renderSpecialOrderForm();
 return;
 }
+if (currentVue === 'livraisons') { renderLivraisons(); return; }   // v20.443
 const mc = document.getElementById('main-content');
 let html = '';
 // v20.328 — dans l'onglet de la fête (qui remplace Special), son bandeau en tête
@@ -25555,7 +25611,7 @@ const myOrders = dayOrders.filter(function(o) { return o.origin_shop === current
 // Commandes à produire pour d'autres boutiques
 // v20.235 — au moins UNE ligne me concerne suffit (avant : seulement production_shop,
 // donc le flan du 05/09 pris à St-Av et noyé dans une commande routée Veigné était invisible).
-const toProduce = dayOrders.filter(function(o) { return o.origin_shop !== currentBoutique && orderConcernsShop(o, currentBoutique); });
+const toProduce = dayOrders.filter(function(o) { return (o.origin_shop !== currentBoutique || currentBoutique === 'local') && orderConcernsShop(o, currentBoutique); });   // v20.443 — Le Local voit aussi ses livraisons
 
 const dLbl = formatDateFr(selectedSpecialDay);
 html += '<div class="sp-section-title">📅 ' + escapeHtml(dLbl) + '</div>';
@@ -25642,6 +25698,7 @@ const editAttr = isMine ? ' onclick="openEditSpecialOrder(\'' + o.id + '\')"' : 
 let html = '<div class="sp-card status-' + o.status + (isMine ? '' : ' sp-readonly') + '"' + editAttr + '>';
 html += '<div class="sp-card-hdr"><strong>' + escapeHtml(o.customer_name) + '</strong>';
 if (o.total != null && +o.total > 0) html += '<span class="sp-fete-badge">' + (o.event_id ? escapeHtml(feteLabelOf(o)) + ' · ' : '💶 ') + feteEUR(o.total) + (+o.remise_pct ? ' (−' + (+o.remise_pct) + ' %)' : '') + '</span>';   // v20.328 — carte de la fête ; v20.329 — ou prix tapés à la main
+if (o.livraison) html += '<span class="sp-serie-badge">🚚 livraison</span>';   // v20.443
 if (o.serie_id) html += '<span class="sp-serie-badge">🔁 régulier</span>';
 if (!isMine) html += '<span class="sp-ro-badge">👁 lecture seule</span>';
 html += cmdDelaiBadgeHtml(o);   // v20.263 — prise hors délai
@@ -25691,9 +25748,10 @@ fete: {},                       // v20.328 — lignes de la carte de la fête { 
 // v20.329 — on part d'une commande vide : la recherche ajoute les produits (plus de ligne vide d'office)
 items: []
 };
+Object.assign(specialFormDraft, lvDraft(null));   // v20.443
 loadSpecialClientsIndex(); // v20.185 — mémoire clients (suggestion nom + téléphone)
 renderSpecials();
-loadSpecialFavoris(currentBoutique).then(specialMajFavoris);   // v20.332 — ⭐ en arrière-plan
+loadSpecialFavoris(specialFormDraft.origin_shop).then(specialMajFavoris);   // v20.332 — ⭐ en arrière-plan
 }
 
 function openEditSpecialOrder(oid) {
@@ -25729,6 +25787,7 @@ unit_price: it.unit_price == null || it.unit_price === '' ? null : +it.unit_pric
 };
 })
 };
+Object.assign(specialFormDraft, lvDraft(o));   // v20.443
 renderSpecials();
 }
 
@@ -26016,8 +26075,8 @@ const dateOpts = [];
 const today = serviceDateISO();
 // Permettre aussi les 7 derniers jours (rattrapage)
 // v20.328 — pendant une fête, jusqu'au dernier jour de retrait de la fête (ex. 1er janvier depuis le 1er décembre)
-let jMax = 30;
-if (feteActive && feteActive.date_fin) jMax = Math.max(30, Math.round((new Date(feteActive.date_fin + 'T12:00') - new Date(today + 'T12:00')) / 86400000));
+let jMax = d.livraison ? 90 : 30;   // v20.443 — une livraison se prend plus longtemps à l'avance
+if (feteActive && feteActive.date_fin) jMax = Math.max(jMax, Math.round((new Date(feteActive.date_fin + 'T12:00') - new Date(today + 'T12:00')) / 86400000));
 const shopRetrait = d.origin_shop || currentBoutique;   // v20.363
 for (let i = -7; i <= jMax; i++) {
 const iso = addDaysISO(today, i);
@@ -26031,7 +26090,7 @@ dateOpts.push({ v: iso, l: lbl + (iso === today ? ' (auj.)' : '') + (ferme ? ' �
 
 // Heures : par 15 min de 06:00 a 20:00 — v20.363 : plafonnées les jours de fête (24 et 31/12 15h, 25/12 Veigné 12h)
 const timeOpts = [{ v: '', l: '-- heure --' }];
-const hMax = retraitHeureMax(shopRetrait, d.pickup_date);
+const hMax = d.livraison ? null : retraitHeureMax(shopRetrait, d.pickup_date);
 for (let h = 6; h <= 20; h++) {
 for (let m = 0; m < 60; m += 15) {
 const v = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
@@ -26042,7 +26101,7 @@ timeOpts.push({ v: v, l: v + (tard ? ' — fermé' : ''), off: tard });
 
 let html = '<div class="sp-form-header">';
 html += '<button class="sp-back" onclick="cancelSpecialForm()">←</button>';
-html += '<div class="sp-form-title">' + (isEdit ? 'Éditer commande' : 'Nouvelle commande') + '</div>';
+html += '<div class="sp-form-title">' + (d.livraison ? (isEdit ? '🚚 Livraison' : '🚚 Nouvelle livraison') : isEdit ? 'Éditer commande' : 'Nouvelle commande') + '</div>';
 if (isEdit) {
 html += '<button class="sp-del-btn" onclick="openTicketChoice(\'special\',\'' + d.id + '\')" title="Imprimer (étiquettes Brother ou A4)">🖨</button>';   // v20.305
 html += '<button class="sp-del-btn" onclick="deleteSpecialOrder(\'' + d.id + '\')" title="Supprimer">🗑</button>';
@@ -26068,7 +26127,7 @@ html += '<input class="sp-input" id="sp-client-tel" type="tel" value="' + escape
 // Pré-rempli avec le dernier prénom utilisé sur CETTE tablette.
 html += '<div>';
 if (shopPeopleReady) {
-  const gens = peopleOf(d.origin_shop || currentBoutique);
+  const gens = d.livraison ? lvGens() : peopleOf(d.origin_shop || currentBoutique);
   html += '<label class="sp-lbl">👤 Prise par <span style="color:var(--red)">*</span></label>';
   if (!gens.length) {
     html += '<div class="sp-libre-warn" style="margin:0">Aucun prénom pour ce magasin : bouton <strong>⚙️ Prénoms</strong>.</div>';
@@ -26085,18 +26144,19 @@ html += '</div></div>';
 
 // Date + Heure
 html += '<div class="sp-form-row-double">';
-html += '<div><label class="sp-lbl">Date retrait *</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_date\', this.value); renderSpecials()">';
+html += '<div><label class="sp-lbl">' + (d.livraison ? 'Jour de livraison' : 'Date retrait') + ' *</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_date\', this.value); renderSpecials()">';
 dateOpts.forEach(function(o) {
 html += '<option value="' + o.v + '"' + (d.pickup_date === o.v ? ' selected' : '') + (o.off ? ' disabled' : '') + '>' + escapeHtml(o.l) + '</option>';
 });
 html += '</select></div>';
-html += '<div><label class="sp-lbl">Heure</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_time\', this.value); renderSpecials()">';
+html += '<div><label class="sp-lbl">' + (d.livraison ? 'Livrer avant' : 'Heure') + '</label><select class="sp-input" onchange="handleSpecialFormField(\'pickup_time\', this.value); renderSpecials()">';
 timeOpts.forEach(function(o) {
 html += '<option value="' + o.v + '"' + (d.pickup_time === o.v ? ' selected' : '') + (o.off ? ' disabled' : '') + '>' + escapeHtml(o.l) + '</option>';
 });
 html += '</select></div>';
 html += '</div>';
 if (hMax) html += '<div class="npf-hint" style="margin:-4px 0 6px">🕒 Retrait jusqu\'à ' + escapeHtml(hMax.replace(':00', 'h').replace(':', 'h')) + ' ce jour-là</div>';   // v20.363
+if (d.livraison) html += lvFormHtml(d);   // v20.443
 html += '<div id="spDelaiWarn">' + cmdDelaiWarnHtml(d.pickup_date, d.pickup_time, d.items.concat(speCarteLignes(d))) + '</div>'; // v20.263 — 24h / 48h selon la famille, 72h les jours de fête
 
 // v20.328 — la carte de la fête (prix fixes) en tête, le reste « hors carte » en dessous
@@ -26128,7 +26188,7 @@ if (carteHtml || tot > 0) {
   const remM = specialRemiseMontant(tot, remPct);
   html += '<div class="sp-total">'
     + (remPct ? '<div class="sp-total-s"><span>Sous-total</span><span>' + feteEUR(tot) + '</span></div><div class="sp-total-s"><span>Remise ' + remPct + ' %</span><span>−' + feteEUR(remM) + '</span></div>' : '')
-    + '<div class="sp-total-l"><span>' + (remPct ? 'À payer' : 'Total') + '</span><span>' + feteEUR(tot - remM) + '</span></div>'
+    + '<div class="sp-total-l"><span>' + (remPct ? 'À payer' : 'Total') + '</span><span id="sp-tot-net">' + feteEUR(specialDraftNet(d)) + '</span></div>'
     + (sansPrix ? '<small>+ les produits sans prix, à régler en caisse au retrait' + (remPct ? ' (remise à faire en caisse)' : '') + '</small>' : '') + '</div>';
 }
 // v20.402 — remise (Phil : « juste au-dessus de À régler / Réglé / Acompte »), un 2e appui la retire
@@ -26137,9 +26197,10 @@ if (tot > 0) {
     + SP_REMISES.map(function(r) { return '<button type="button" class="sp-remise' + (remPct === r ? ' on' : '') + '" onclick="setSpecialRemise(' + r + ')">' + r + ' %</button>'; }).join('')
     + '</div></div>';
 }
+if (d.livraison) html += lvFraisHtml(d);   // v20.443
 // v20.185 — paiement à la prise de commande
 html += '<div class="sp-form-row"><label class="sp-lbl">Paiement</label><div style="display:flex;gap:6px;flex-wrap:wrap">';
-[['non_regle', 'À régler'], ['acompte', 'Acompte'], ['regle', '💰 Réglé']].forEach(function(pm) {
+[d.livraison ? ['facture', '🧾 À facturer'] : ['non_regle', 'À régler'], ['acompte', 'Acompte'], ['regle', '💰 Réglé']].forEach(function(pm) {
   const on = (d.paiement || 'non_regle') === pm[0];
   html += '<button type="button" onclick="setSpecialPaiement(\'' + pm[0] + '\')" style="flex:1;min-width:90px;padding:10px 6px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;border:2px solid ' + (on ? 'var(--gold-dark)' : '#E0D8C8') + ';background:' + (on ? '#FFF3D6' : '#FAF8F4') + ';color:' + (on ? 'var(--gold-dark)' : 'var(--grey)') + '">' + pm[1] + '</button>';
 });
@@ -26164,7 +26225,8 @@ html += '</select></div>';
 
 // v20.250 — client régulier (ex. une ficelle sans sel tous les jours à Veigné) :
 // on répète la commande sur les jours cochés au lieu de la ressaisir chaque matin.
-if (isEdit) {
+if (d.livraison) {   // v20.443 — pas de commande régulière sur une livraison : les copies perdraient l'adresse
+} else if (isEdit) {
   const so = specialOrdersData.find(function(x) { return x.id === d.id; });
   html += '<div class="sp-serie-box">';
   if (so && so.serie_id) {
@@ -26230,8 +26292,8 @@ html += '<div class="sp-prod-hint">➜ Cette commande sera produite par <strong>
 const nbArt = tousItems.filter(function(it) { return it.product_id || it.fete_product_id || (it.product_name_custom && it.product_name_custom.trim()); })
   .reduce(function(sm, it) { return sm + (parseQty(it.qty) || 0); }, 0);
 const barSub = !nbArt ? 'aucun produit' : (nbArt + ' article' + (nbArt > 1 ? 's' : '') + (sansPrix && tot > 0 ? ' · + sans prix en caisse' : '')
-  + (d.paiement === 'acompte' ? ' · acompte ' + feteEUR(parseQty(d.acompte_montant)) : (d.paiement === 'regle' ? ' · réglé' : '')));
-html += '<div class="sp-bar"><div class="sp-bar-t"><b>' + (tot > 0 ? feteEUR(specialDraftNet(d)) : (nbArt ? nbArt + ' article' + (nbArt > 1 ? 's' : '') : '—')) + '</b><small id="sp-bar-sub">' + escapeHtml(tot > 0 || !nbArt ? barSub : (sansPrix ? 'prix en caisse' : '')) + '</small></div>'
+  + (d.paiement === 'acompte' ? ' · acompte ' + feteEUR(parseQty(d.acompte_montant)) : (d.paiement === 'regle' ? ' · réglé' : (d.paiement === 'facture' ? ' · à facturer' : ''))));
+html += '<div class="sp-bar"><div class="sp-bar-t"><b' + (tot > 0 ? ' id="sp-bar-net"' : '') + '>' + (tot > 0 ? feteEUR(specialDraftNet(d)) : (nbArt ? nbArt + ' article' + (nbArt > 1 ? 's' : '') : '—')) + '</b><small id="sp-bar-sub">' + escapeHtml(tot > 0 || !nbArt ? barSub : (sansPrix ? 'prix en caisse' : '')) + '</small></div>'
   + '<button class="btn-grey" onclick="cancelSpecialForm()">Annuler</button>'
   + '<button class="btn-gold"' + (nbArt ? '' : ' disabled') + ' onclick="upsertSpecialOrder()">' + (isEdit ? '✓ Enregistrer' : '✓ Créer' + (brotherBranchee() ? ' + 🖨' : '')) + '</button></div>';
 
@@ -26496,7 +26558,7 @@ function specialDraftTotal(d) {
 // v20.402 — remise : ce que le client paie = total − remise (arrondi au centime)
 const SP_REMISES = [5, 10, 15, 20];
 function specialRemiseMontant(brut, pct) { return pct > 0 ? Math.round(brut * pct) / 100 : 0; }
-function specialDraftNet(d) { const b = specialDraftTotal(d); return Math.round((b - specialRemiseMontant(b, +d.remise_pct || 0)) * 100) / 100; }
+function specialDraftNet(d) { const b = specialDraftTotal(d); return Math.round((b - specialRemiseMontant(b, +d.remise_pct || 0) + lvFrais(d)) * 100) / 100; }
 function setSpecialRemise(pct) {
   if (!specialFormDraft) return;
   specialFormDraft.remise_pct = (+specialFormDraft.remise_pct || 0) === pct ? 0 : pct;   // un 2e appui retire la remise

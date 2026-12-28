@@ -979,6 +979,16 @@ d'heures, loupe client ou produit, contenants − N +, 🏷️ ticket retrait (u
 **du marché** (celui des boutiques reste sans prix) et l'A4 : prix de la **carte de la fête**, sinon prix à la pièce de la fiche, sinon **« ? »** avec le prix
 au kilo en rappel (`mrPrix`). Moitié, morceau, ou poids noté qui ne colle pas au pain de la carte = « ? ». Total « 45,60 € + ? » (`mrTotalTxt`). Rien n'est enregistré.
 
+**🚚 Livraisons aux clients de passage (v20.443, 28/12/2026, module `livraisons.js`, `migration-v20.443-livraisons-clients.sql` **lancée le 28/12/2026**)** : Phil : « mon livreur doit livrer des
+clients éphémères, des associations ou des professionnels » (période des galettes). Réponses de Phil : saisie **normalement au BackOffice**, départ **du Local**, **facturé par Le Local**, frais « aucun, ou à préciser par
+Marc-Antoine », **toute l'année**. Une livraison = une commande client ordinaire (`special_orders`, `origin_shop 'local'`, `livraison = true`) + `livraison_adresse` / `_contact` / `_frais` (frais compris dans `total`),
+paiement `facture` = « 🧾 À facturer » par défaut, `livre_at`, `facture_at / _par`. Onglet **« 🚚 Livraisons »** au BackOffice (Pros & clients) et au Local : À venir (sans limite de semaine) / À facturer / Passées (120 j),
+« + Nouvelle livraison » = le formulaire des Spéciales (jusqu'à 90 jours, avertissement dimanche / lundi, pas de 🔁). Atelier de chaque ligne = `lvAtelier` (viennoiserie et brioches au Local, sinon la règle de St-Avertin :
+pâtisserie et traiteur à Veigné). **Livreur** : bloc en tête de Ma journée (dimanche / lundi compris) et de Tournée : adresse 🧭, 📞, « Charger au Local » / « Prendre à Veigné », ✓ Livré, **aucun prix**. Ticket « LIVRAISON » + adresse.
+**Une fiche pro `interne` en retrait (Marc-Antoine, Philippe) n'apparaît jamais chez le livreur** : pour qu'il livre, passer par 🚚. Test : spec 105.
+**Commandes pros au-delà de la semaine (v20.443)** : onglet Pros : « Plus tard (N) », « Passées » (60 j, la plus récente d'abord), 📅 un jour précis ; BackOffice → Pros → **📋 Commandes** = la même liste, toutes boutiques, modifiable ;
+grille 📅 Semaine : un appui sur une commande l'ouvre. `loadProOrders` lit par pages (plus de 1 000 commandes). Champs tapés au clavier (demande spéciale, date) : pas de re-rendu pendant la frappe. Tests : specs 104 et 105.
+
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 
 Phil : « je n'ai pas le même code couleur partout, je souhaite les mêmes » (production, feuille 🧺, Récap du jour, Prod Noël). **Une couleur = un sens,
