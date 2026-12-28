@@ -2771,6 +2771,22 @@ outline: none; border-color: var(--gold); background: white;
 .pw-week-nav > div { flex:1; font-size:13px; color:var(--brown); }
 .pw-week-nav > div span { font-size:11px; color:var(--brown-mid); }
 .pw-week-nav .tour-btn { flex:0 0 auto; min-width:48px; padding:8px 12px; }
+/* v20.444 — galettes, sans fiche, réouverture St-Avertin */
+.sa-rouvre { display:flex; gap:10px; background:var(--c-sa-bg); border:2px solid var(--c-sa); border-radius:12px; padding:12px 14px; margin:10px 0; color:var(--grey-dark); font-size:14.5px; line-height:1.45; }
+.sf-box { background:#FBEAEA; border:2px solid var(--red); border-radius:12px; padding:10px 12px; margin:10px 0; }
+.sf-t { color:var(--red); font-weight:700; font-size:16px; margin-bottom:6px; }
+.sf-l { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fff; border-radius:9px; padding:9px 11px; margin-top:6px; }
+.sf-l b { font-size:17px; color:var(--grey-dark); } .sf-l span { display:block; font-size:13.5px; color:var(--grey); } .sf-l em, .sf-vus em { display:block; font-style:normal; background:#FFF6D6; border-radius:6px; padding:2px 6px; margin-top:3px; font-size:13px; }
+.sf-l button { flex:none; min-height:44px; padding:0 16px; border:none; border-radius:9px; background:var(--red); color:#fff; font-weight:700; font-size:15px; }
+.sf-vus { font-size:13px; color:var(--green); margin:6px 0 10px; } .sf-vus button { border:none; background:none; font-size:15px; min-width:36px; min-height:32px; }
+.gal-rap { font-size:12.5px; font-weight:700; color:var(--gold-dark); }
+.gal-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; } .gal-kpi { flex:1; min-width:180px; font-size:16px; color:var(--brown); } .gal-kpi b { font-size:28px; }
+.gal-restes { background:#fff; border-radius:12px; padding:10px 14px; margin-bottom:10px; font-size:14px; line-height:1.6; } .gal-restes em { color:var(--orange); }
+.gr-veigne b { color:var(--c-veigne); } .gr-tours b { color:var(--green); } .gr-saint-avertin b { color:var(--c-sa); }
+.gal-t td, .gal-s td { text-align:center; vertical-align:top; } .gal-t td.pw-name, .gal-s td.pw-name { text-align:left; }
+.gal-t td b { font-size:18px; } .gal-t td b i { font-style:normal; font-size:12px; color:var(--grey); } .gal-t td small { display:block; font-size:11.5px; line-height:1.35; color:var(--grey); } .gal-t td small.gal-reste { color:var(--c-gris); font-weight:700; }
+.gal-t td.pw-tot { font-size:22px; font-weight:700; background:#FFF4CF; } .gal-t th.cc-ve { color:var(--c-veigne); } .gal-t th.cc-to { color:var(--green); } .gal-t th.cc-sa { color:var(--c-sa); } .gal-t th.cc-mk { color:var(--orange); } .gal-t th.cc-pro { color:var(--blue); } .gal-t tr.gal-0 td { opacity:.6; }
+.gal-aide { font-size:12.5px; color:var(--grey); margin:8px 2px 16px; line-height:1.45; } .gal-h { font-size:16px; color:var(--brown); margin:14px 0 6px; }
 .pw-grid-box { background:#fff; border-radius:14px; padding:14px; margin-top:10px; box-shadow:0 2px 8px rgba(61,43,31,0.05); }
 .pw-grid-hdr { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
 .pw-grid-title { font-family:Georgia,serif; font-size:14px; font-weight:700; color:var(--brown); }
@@ -3234,7 +3250,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.442"></script>
-<script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.439"></script><script src="recap-local.js?v=20.430"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="touriers.js?v=20.444"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.444"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3246,7 +3262,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.443';
+const APP_VERSION  = 'v20.444';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -4846,6 +4862,8 @@ if (feteRemplaceSpecial(boutique)) {
 }
 // v20.370 — 🎄 Prod Noël (code 24) : du 15/11 au 31/12, dans toutes les boutiques, au Local et au BackOffice
 if (noelOngletVisible(boutique)) base = base.concat([{ id: 'prod_noel', lbl: '🎄 Prod Noël' }]);
+// v20.444 — 👑 Galettes : tant qu'une galette est en vente
+if (galettesOnglet(boutique)) base = base.concat([{ id: 'galettes', lbl: '👑 Galettes' }]);
 let saved = [];
 try { saved = JSON.parse(localStorage.getItem('navOrder_' + boutique) || '[]'); } catch (e) {}
 if (!Array.isArray(saved) || !saved.length) return base;
@@ -4990,7 +5008,7 @@ await loadProductionLocal(currentReapproDate);
 await loadMarketUpcoming(currentReapproDate);
 if (ardoiseProdSite()) await loadArdoiseProduction(ardoiseProdSite(), currentReapproDate); // v20.251
 await loadProductionDone([currentBoutique], currentReapproDate); // v20.262
-if (currentBoutique === 'local' && v === 'prod_tour') await loadTourierStockSeul(); // v20.335 — ❄️ / 🥐
+if (currentBoutique === 'local' && v === 'prod_tour') { await loadTourierStockSeul(); await galPourProduction(currentReapproDate); } // v20.335 — ❄️ / 🥐 ; v20.444 — 👑
 if (currentBoutique === 'veigne' || currentBoutique === 'local' || currentBoutique === 'tours') {
 await loadSpecialOrdersForProduction(currentReapproDate);
 }
@@ -5054,6 +5072,8 @@ await loadPiecesBoutiques();
 renderPiecesBoutiques();
 } else if (v === 'livraisons') {   // v20.443
 await openLivraisons();
+} else if (v === 'galettes') {   // v20.444
+await openGalettes();
 } else if (v === 'mec_admin') {   // v20.352
 await loadMisesEnCompte();
 renderMisesEnCompte();
@@ -9545,8 +9565,12 @@ function estBuchette(p) { return !!p && (/^noel_buchette_/.test(p.id || '') || /
 function veigneFaitPrevisStAv(p, iso) {
   if (!p) return false;
   if (VEIGNE_SA_PREVIS_CATS.indexOf(p.category) !== -1) return true;
-  if (p.category !== 'patisserie_petits' || getProductSupply(p, 'saint-avertin') !== 'veigne') return false;
-  return estBuchette(p) || new Date((iso || currentReapproDate) + 'T12:00').getDay() === 2;
+  if (p.category !== 'patisserie_petits') return false;
+  const sup = getProductSupply(p, 'saint-avertin');
+  // v20.444 — le mardi, et tout lendemain de fermeture de St-Av (26/12, 2/1, 2/5) : pas de commande la veille, c'est Veigné qui sort ses gâteaux.
+  // Fiches sans origine (Forêt noire ind, Mont-Blanc) comprises ces jours-là : elles viennent de Veigné.
+  if (stAvFermeVeille(iso || currentReapproDate)) return sup === 'veigne' || !sup;
+  return sup === 'veigne' && estBuchette(p);
 }
 // pièces déjà commandées par St-Av dans Cmd Veigné Pât. ce jour-là, rattachées à la fiche vendue
 function stAvCmdPatPieces(pid) {
@@ -9962,6 +9986,7 @@ await loadProductionLocal(currentReapproDate);
 await loadMarketUpcoming(currentReapproDate);
 if (ardoiseProdSite()) await loadArdoiseProduction(ardoiseProdSite(), currentReapproDate); // v20.251
 await loadProductionDone([currentBoutique], currentReapproDate); // v20.262
+if (currentBoutique === 'local' && currentVue === 'prod_tour') await galPourProduction(currentReapproDate);   // v20.444
 // v20.7 — recharger les spéciales pour le nouveau jour (v20.277 — Tours aussi, comme à l'ouverture)
 if (currentBoutique === 'veigne' || currentBoutique === 'local' || currentBoutique === 'tours') {
 await loadSpecialOrdersForProduction(currentReapproDate);
@@ -10072,10 +10097,11 @@ function psDansAtelier(p, site, atelier) {
   if (!p) return false;
   if (site === 'local') {
     if (atelier === 'boul') return isProdBoulProduct(p);
-    if (p.category === 'viennoiserie' || p.category === 'brioches_special') return true;
+    if (p.category === 'viennoiserie' || p.category === 'brioches_special' || LOCAL_TOUJOURS.indexOf(p.id) !== -1) return true;   // v20.444
     return ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1
       && getProductSupply(p, 'saint-avertin') === 'local' && (p.usage === 'ventes' || p.usage === 'both');
   }
+  if (galetteSpeciale(p.id)) return false;   // v20.444 — faite au Local
   if (site === 'tours') {
     // v20.234 : la pâtisserie de Tours = ce qu'elle cuit elle-même (local / sur place), pas le frais livré par Veigné
     if (['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1) {
@@ -10253,10 +10279,11 @@ function psCompute() {
           add(k, iso, 'sa', brut - re, pv.est, [pv.est ? '≈ comme la semaine dernière (' + txt + ')' : txt, brut - re]);
         });
       }
-      if (on('vt')) ['veigne', 'tours'].forEach(function(b) {
+      if (on('vt') || at === 'tour') ['veigne', 'tours'].forEach(function(b) {
         const rp = (D.reap[b] || {})[iso] || {};
         Object.keys(rp).forEach(function(pid) {
           const p = byId[pid]; if (!p || pbExclu(p)) return;
+          if (!on('vt') && !galetteAFaire(pid)) return;   // v20.444 — galettes : fabriquées, toujours comptées
           const sup = getProductSupply(p, b);
           if (!(sup == null || sup === 'local')) return;
           const q = at === 'tour' ? rp[pid] * mult(pid) : rp[pid];   // surgelé en caisses → pièces ; boulangers : comme l'écran du jour
@@ -10785,6 +10812,7 @@ if (isToursProd) {
   const toursCatsPat = ['patisserie_gros', 'patisserie_petits', 'gateaux_secs'];
   allProducts = getProductsForVentes().filter(function(p) {
     if (p.boutique_restriction && p.boutique_restriction !== 'tours') return false;
+    if (galetteSpeciale(p.id)) return false;   // v20.444 — faite au Local, reçue cuite
     if (toursCats.indexOf(p.category) !== -1) return true;
     if (toursCatsPat.indexOf(p.category) === -1) return false;
     const supT = getProductSupply(p, 'tours');
@@ -10807,10 +10835,12 @@ if (isToursProd) {
     // v20.421 — tout produit du marché de CE jour fait au Local (même règle que la feuille 🧺 : ni pain,
     // ni Veigné) : basque, focaccia, pâte feuilletée, tartes rustiques, plateaux, bouchées à la reine…
     // (Phil, 19/12 : « vérifie que ça arrive bien chez les touriers »)
-    return marcheTourierDuJour(p);
+    if (marcheTourierDuJour(p)) return true;
+    // v20.444 — toute commande client du jour à faire au Local est dans un des deux tableaux (bouchées à la reine de Tours, 26/12)
+    return !!productionSpecialByProduct[p.id] && !isProdBoulProduct(p);
   });
 } else {
-  allProducts = products.slice();
+  allProducts = products.filter(function(p) { return !galetteSpeciale(p.id); });   // v20.444 — galettes spéciales : faites au Local
 }
 
 // Marches actifs dans l'horizon : ceux qui ont au moins un produit avec emmene > 0
@@ -10923,6 +10953,8 @@ cS = (supS === 'veigne') ? parseQty(vS && vS.commander) : 0;
 // v20.165 — Touriers : les réassorts Veigné/Tours sont du SURGELÉ pioché au congélo
 // (Stock Tourier → À préparer ❄️), pas de la production → exclus du plan et du total.
 if (isLocalTour) { cV = 0; cT = 0; }
+// v20.444 — sauf les galettes : fabriquées pour Veigné et Tours, pas piochées au congélo
+if (isLocalTour && galetteAFaire(p.id) && galProdLignes[p.id]) { cV = galProdLignes[p.id].veigne; cT = galProdLignes[p.id].tours; }
 // v20.198 — Touriers : « Matin SA » (previs) et « SA » (réappro) exprimaient le MÊME
 // besoin de St-Avertin par deux chemins, et le Total les additionnait. La v20.20 avait
 // déjà tranché chez les Boulangers (« ce que St-Av commande = ce qu'elle reçoit le
@@ -10987,7 +11019,7 @@ const cPros = showProsCol && proAgg[p.id] ? proAgg[p.id].totalQty : 0;
 // v21.0.4.3 — Total inclut désormais les besoins pros
 const totalReassort = cV + cT + cS;
 // v20.168 — isLocalBoul : inclure les réassorts V/T supply=local dans le total
-const total = (showMatinV ? cMatinV : 0) + cMatinSA + cAprem - cReste + ((showVTS || isLocalBoul) ? totalReassort : 0) + ((isVeignePat || isToursProd) ? 0 : marketSum) + cSpe + cPros;
+const total = (showMatinV ? cMatinV : 0) + cMatinSA + cAprem - cReste + ((showVTS || isLocalBoul || isLocalTour) ? totalReassort : 0) + ((isVeignePat || isToursProd) ? 0 : marketSum) + cSpe + cPros;
 const pl = productionLocalData[p.id] || { produit: '', stock: '' };
 const prod  = pl.produit === '' || pl.produit == null ? null : parseQty(pl.produit);
 const stock = pl.stock   === '' || pl.stock   == null ? null : parseQty(pl.stock);
@@ -11041,7 +11073,8 @@ let html = '<div class="date-bar">'
 
 // v20.366 — 🗓️ Production de la semaine (chaque atelier, sans code)
 if (isLocalBoul || isLocalTour || isVeignePat || isToursProd) {
-  html += '<div class="ps-week-btn"><button type="button" class="btn-gold-sm" onclick="openProdSemaine()">🗓️ Semaine — tout ce qu\'il y a à produire</button></div>';
+  html += '<div class="ps-week-btn"><button type="button" class="btn-gold-sm" onclick="openProdSemaine()">🗓️ Semaine — tout ce qu\'il y a à produire</button>'
+    + (isLocalTour && galettesOnglet('local') ? ' <button type="button" class="btn-gold-sm" onclick="setVue(\'galettes\')">👑 Galettes et restes</button>' : '') + '</div>';
 }
 // v20.42 — Bande "Pros à anticiper sur 7 jours" (Le Local prod_boul/prod_tour uniquement)
 if (isLocalBoul || isLocalTour) {
@@ -11050,6 +11083,8 @@ if (isLocalBoul || isLocalTour) {
 // v20.182 — bandeaux d'alerte sur TOUS les écrans de production (Local, Veigné, Tours).
 // Chaque site ne voit que son propre travail : les alertes sont filtrées en amont
 // (production_shop pour les spéciales, supply = le site pour les réassorts).
+html += sansFicheHtml();   // v20.444 — toujours ouvert, jusqu'au « ✓ Vu »
+if (isVeignePat) html += stAvReouvertureHtml(currentReapproDate);   // v20.444
 html += specialsProductionBannerHtml();
 html += tourierReassortBannerHtml();
 
@@ -11276,6 +11311,7 @@ let rowHtml = '<div class="prod-row' + planEdgeCls(curPlanKey) + (rowDone ? ' pr
 + (!isLocalTour && formatConditioning(r.p) ? ' <span class="prod-unit" style="color:var(--blue)">' + escapeHtml(formatConditioning(r.p)) + '</span>' : '')
 // v20.175 — Boulangers Local : consigne de découpe des marchés + rappel pesée
 + ((isLocalBoul || isLocalTour) ? marcheRappelHtml(r.p.id, activeMarketsForGrid) : '')   // v20.397
++ (isLocalTour ? galRappelHtml(r.p.id) : '')   // v20.444
 + (isLocalBoul ? (function() {
     let b = '';
     activeMarketsForGrid.forEach(function(mid) {
@@ -19986,6 +20022,7 @@ async function loadTourierReassort() {
     // v20.248 — la commande nous revient, mais le produit n'est pas au congélo : avant, on
     // la jetait sans rien dire et personne ne la préparait (30 Brioches Gabriel le 22/09).
     // On la garde de côté pour l'afficher en bandeau plutôt que de la perdre.
+    if (galetteAFaire(r.product_id)) return;   // v20.444 — fabriquées : Prod. Touriers et 👑 Galettes
     if (!tourierStockData[r.product_id]) { tourierOrphelins.push(r); return; }
     if (tourierReassort[r.boutique_id]) tourierReassort[r.boutique_id].push(r);
   });
@@ -20067,6 +20104,7 @@ async function checkTourierReassortAlert(showPopup) {
     const p = products.find(function(x) { return x.id === r.product_id; });
     if (!p || catsT.indexOf(p.category) === -1) return;
     if (getProductSupply(p, r.boutique_id) !== mySupply) return;
+    if (galetteAFaire(p.id)) return;   // v20.444 — comptées dans Prod. Touriers, rien à cocher au congélo
     const k = r.boutique_id + '|' + r.service_date;
     agg[k] = (agg[k] || 0) + 1; total++;
   });
@@ -22139,7 +22177,7 @@ const NOEL_LIGNES = [
   { k: 'noel_mont_blanc', n: 'Mont-Blanc', re: /mont.?blanc/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_truffettes', n: 'Sachet truffettes (150 g)', re: /truffette/i, fam: 'p', zero: true, g: 'Autres douceurs' },
   { k: 'noel_mini_feuilletes', n: 'Mini feuilletés x25', re: /mini.?feuillet/i, fam: 'p', zero: true, g: 'Salé' },
-  { k: 'noel_bouchees_reine', n: 'Bouchées à la reine', re: /bouch[ée]es? (à|a) la reine/i, fam: 'p', zero: true, g: 'Salé', cmdSeul: true }
+  { k: 'noel_bouchees_reine', n: 'Bouchées à la reine', re: /bouch[ée]es? (à|a) la reine/i, fam: 't', zero: true, g: 'Salé', cmdSeul: true }   // v20.444 — faites au Local
 ];
 const NOEL_FAMS = [['pains', '🥖 Pains'], ['t', '🥐 Touriers'], ['p', '🍰 Pâtisserie']];
 function noelFam(l) { return l.fam || 'pains'; }
@@ -22240,7 +22278,7 @@ function noelDefaut2025(k, md) { const r = (NOEL_2025[md] || {})[k]; if (!r) ret
 const NOEL_FICHE_ALIAS = { petit_pain_blanc_pxsmqg: 'noel_pp_trad', petit_pain_graines_pj58p1: 'noel_pp_graines',
   // v20.432 — mêmes plateaux que la carte de Noël (commandes et marché d'Amboise) : une seule ligne, faite à Veigné
   plateau_mini_sucres_16_p_t9iz: 'noel_mignardises_16', plateau_mini_sucres_9_pi_i3sk: 'noel_mignardises_9', plateau_douceurs_d3de: 'noel_plateau_douceurs',
-  truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes', mont_blanc_marche: 'noel_mont_blanc' };
+  truffettes_sachet_150_g_mqqe: 'noel_truffettes', plateau_minis_sales_x25_oo4t: 'noel_mini_feuilletes', mont_blanc_marche: 'noel_mont_blanc', bouchee_reine_marche: 'noel_bouchees_reine', brc: 'vv_bca' };
 /* v20.437 — la pâtisserie de Prod Noël suit le récap pâtisserie toute seule (Phil, 22/12) : mêmes chiffres lus à la même source, plus de total à part.
    Plateaux, Mont-Blanc, et depuis la v20.438 bûches et bûchettes (Phil : « la commande s'ajoute au total ») : total = Prévis du magasin (Veigné, St-Av) + commandes. Tours (bûches comprises) : Cmd Veigné Pât. + commandes, en lecture.
    Une commande ne touche donc jamais au Prévis (= la vitrine). */
@@ -23141,6 +23179,7 @@ function getProductionShopForProduct(productId, originShop, dateISO) {
 //  - autres (pains, traiteur…) : logique d'approvisionnement (supply) inchangée
 const p = products.find(function(x) { return x.id === productId; });
 if (!p) return originShop; // fallback
+if (toujoursLocal(p.id)) return 'local';   // v20.444 — bouchées à la reine, galettes spéciales : toujours au Local
 if (originShop === 'local') return petitFourVeigne(p.id) ? 'veigne' : lvAtelier(p);   // v20.443 — livraison qui part du Local
 if (petitFourVeigne(p.id)) return 'veigne';   // v20.432 — avant : un plateau commandé à St-Avertin ou Tours restait à la boutique
 const cat = p.category;
@@ -23160,7 +23199,7 @@ if (cat === 'patisserie_gros') {
 }
 if (cat === 'patisserie_petits') {
   if (originShop === 'saint-avertin' && dateISO &&
-      new Date(dateISO + 'T12:00').getDay() === 2) return 'veigne'; // mardi
+      stAvFermeVeille(dateISO)) return 'veigne'; // mardi + v20.444 lendemain de fermeture
   return originShop;
 }
 if (cat === 'viennoiserie' || cat === 'brioches_special') {

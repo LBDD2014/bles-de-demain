@@ -170,7 +170,7 @@ function rlLignes() {
     if (brut) { re = D.reste[k] || 0; if (r.reap['saint-avertin'] && r.reap['saint-avertin'] !== k) re += D.reste[r.reap['saint-avertin']] || 0; re = Math.min(re, brut); }
     r.reste = re; r.saQ = brut - re;
     r.vtQ = (r.rp.veigne || 0) + (r.rp.tours || 0);
-    r.total = r.mkQ + r.saQ + (s.vt ? r.vtQ : 0) + r.cli + r.pro;
+    r.total = r.mkQ + r.saQ + (s.vt || galetteAFaire(k) ? r.vtQ : 0) + r.cli + r.pro;
     return r;
   }).filter(function(r) { return r.pv || r.reap.veigne || r.reap.tours || r.reap['saint-avertin'] || r.mkQ || r.cli || r.pro; });
 }
@@ -270,7 +270,7 @@ function rlRender() {
     if (sec) { t += '<tr class="pw-site"><td colspan="' + (cols.length + 2) + '"' + (sec._col ? ' style="background:' + sec._col + ';color:#fff"' : '') + '>' + escapeHtml(sec._sec) + '</td></tr>'; sec = null; }
     n++;
     t += '<tr data-k="' + escapeHtml(r.key) + '"><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + cols.map(function(c) { return rlCellHtml(c, r); }).join('')
-      + '<td class="pw-tot">' + (r.total ? formatQty(r.total) : '<span class="ps-zero">0</span>') + '</td></tr>';
+      + '<td class="pw-tot">' + (r.total ? formatQty(r.total) : '<span class="ps-zero">0</span>') + (!s.vt && galetteAFaire(r.key) && r.vtQ ? '<div class="rp-sous">dont Veigné / Tours ' + formatQty(r.vtQ) + '</div>' : '') + '</td></tr>';
     if (s.detail === r.key) {
       t += '<tr class="rp-det"><td colspan="' + (cols.length + 2) + '">' + r.cliDet.sort(function(a, b) { return a.h.localeCompare(b.h); }).map(function(c) {
         return '<div class="ps-dline"><span>⭐ ' + escapeHtml((c.h ? c.h + ' ' : '') + c.nom) + ' · retrait ' + escapeHtml(BOUTIQUE_NAMES[c.shop] || c.shop) + (c.note ? ' · <i>' + escapeHtml(c.note) + '</i>' : '') + '</span><span>' + formatQty(c.q) + '</span></div>';

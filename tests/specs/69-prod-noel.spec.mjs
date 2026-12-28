@@ -298,10 +298,10 @@ export const tests = [
       await page.waitForFunction(() => { const tr = document.querySelector('.pn-t tr[data-k="noel_buchette_tourangelle"]'); return tr && tr.cells[3].innerText.trim() === '17'; });
       await page.waitForFunction(() => (window.__mockDB.previs || []).some((p) => p.boutique_id === 'veigne' && p.product_id === 'noel_buchette_tourangelle' && Number(p.qty) === 17));   // v20.427 — bûchette : magasin au Prévis
       await page.evaluate(() => prodNoelSet('vue', 'saint-avertin'));
-      assertEq((await ligne(page, 'noel_bouchees_reine'))[1], '6', 'bouchées à la reine St-Av');
       assert(await ligne(page, 'noel_buchette_ecureuil'), 'St-Av : toutes les lignes, pour taper l\'objectif');
       // Touriers
       await page.evaluate(() => { prodNoelFam('t'); prodNoelSet('vue', 'a-l'); });
+      { const l = await ligne(page, 'noel_bouchees_reine'); assert(l && l.includes('6'), 'bouchées à la reine St-Av : chez les touriers (v20.444) ' + JSON.stringify(l)); }
       assertEq((r = await ligne(page, 'vv_cro'))[r.length - 5], '30', 'Atelier Local : croissants de St-Av');
       assertEq((await ligne(page, 'vv_xyz'))[0], 'Briochette test', 'viennoiserie hors liste commandée : ligne de plus');
       await page.evaluate(() => prodNoelSet('vue', 'tours'));

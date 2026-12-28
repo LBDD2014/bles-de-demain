@@ -332,6 +332,7 @@ function rpRender() {
     + '<div class="pw-week-nav"><button class="tour-btn" onclick="rpJour(-1)">◀</button><div><strong>' + escapeHtml(formatDateFr(s.iso)) + '</strong>' + (s.iso === todayISO() ? '<br><span>aujourd\'hui</span>' : '') + '</div><button class="tour-btn" onclick="rpJour(1)">▶</button></div>';
   if (!s.data) { el.innerHTML = h + '<div class="empty-state">Chargement…</div></div>'; el.classList.add('show'); return; }
   const L = rpLignes();
+  h += stAvReouvertureHtml(s.iso);   // v20.444
   h += '<div class="rp-bar">'
     + '<input type="search" class="rp-q" placeholder="🔍 Chercher" value="' + escapeHtml(s.q) + '" oninput="rpChercher(this.value)">'
     + '<label class="rp-vides"><input type="checkbox"' + (s.vides ? ' checked' : '') + ' onchange="rpVides(this.checked)"> Seulement ce qui a un chiffre</label>'

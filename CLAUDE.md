@@ -989,6 +989,19 @@ pâtisserie et traiteur à Veigné). **Livreur** : bloc en tête de Ma journée 
 **Commandes pros au-delà de la semaine (v20.443)** : onglet Pros : « Plus tard (N) », « Passées » (60 j, la plus récente d'abord), 📅 un jour précis ; BackOffice → Pros → **📋 Commandes** = la même liste, toutes boutiques, modifiable ;
 grille 📅 Semaine : un appui sur une commande l'ouvre. `loadProOrders` lit par pages (plus de 1 000 commandes). Champs tapés au clavier (demande spéciale, date) : pas de re-rendu pendant la frappe. Tests : specs 104 et 105.
 
+## 🔴 Rien ne doit échapper au Local, 👑 galettes, lendemains de fermeture (v20.444, 28/12/2026, module `touriers.js`, `migration-v20.444-galettes-bouchees.sql` **lancée le 28/12/2026**)
+
+Deux ratés du 26/12 : Veigné n'a pas sorti les gâteaux de St-Avertin (fermé le 25) ; 8 bouchées à la reine commandées à Tours, invisibles au Local.
+- **Lendemain de fermeture de St-Avertin = un mardi** (`stAvFermeVeille` : veille = lundi ou jour férié fermé) : 26/12, 2/1, 2/5… Veigné voit ses petits gâteaux en « Matin SA » (`veigneFaitPrevisStAv`,
+  fiches sans origine comprises : Forêt noire ind, Mont-Blanc), les petits gâteaux des clients de St-Av vont à Veigné, bandeau « St-Avertin était fermé la veille » (À produire + récap pâtisserie).
+- **Toujours au Local, quelle que soit la boutique** (`toujoursLocal`) : **bouchée à la reine** (`LOCAL_TOUJOURS`) et **galettes spéciales**. Toute commande client du jour à faire au Local qui a une fiche est dans un des
+  deux tableaux (pain → Boulangers, le reste → Touriers). Sans fiche (texte libre, carte non reliée, fiche coupée) : **bandeau rouge toujours ouvert** chez les boulangers ET les touriers, « ✓ Vu » par équipe
+  (`production_done.product_id` = `vu_boul_<ligne>` / `vu_tour_<ligne>`, redevient rouge si la quantité change).
+- **Galettes (règle de Phil)** : **spéciales** (étoile chocolat, hollandaise, La Pomme, + brioches des rois) = **faites au Local**, les boutiques commandent la galette finie dans Cmd Local (fiches crues coupées) ;
+  **frangipane** = **cuite en boutique** (Veigné, Tours commandent la crue `…_cru`), cuite au Local pour St-Avertin, marchés, pros, livraisons. Dans Prod. Touriers les commandes de Veigné / Tours comptent (fabriquées, pas du congélo).
+- **Onglet « 👑 Galettes »** (Le Local, tant qu'une galette est active ; bouton dans Prod. Touriers) : à faire par galette et par boutique, **restes d'hier soir** (« pas saisis » ≠ 0), clients, pros, marché, 7 jours, 🖨 A4.
+  Spéciale à Veigné / Tours = le plus grand entre prévis − reste et commande. Test : spec 106.
+
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 
 Phil : « je n'ai pas le même code couleur partout, je souhaite les mêmes » (production, feuille 🧺, Récap du jour, Prod Noël). **Une couleur = un sens,
