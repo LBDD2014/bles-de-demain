@@ -76,6 +76,7 @@ async function rlCharger() {
   }
   if (!adminPros.length) { try { await loadAdminPros(); } catch (e) {} }
   if (rlState !== s || s.iso !== iso) return;
+  if (s.at === 'tour' && galEnVente()) { d.gal = galVT(await galLire(iso, 1), iso); if (rlState !== s || s.iso !== iso) return; }
   d.spe = orders;
   s.data = d;
   rlRender();
@@ -83,7 +84,7 @@ async function rlCharger() {
 
 // Fiche commandable au Local par cette boutique (même règle que ses écrans de réassort)
 function rlReapOk(p, shop) {
-  if (!p || p.actif === false || pbExclu(p)) return false;
+  if (!p || p.actif === false || pbExclu(p) || estGalette(p.id)) return false;   // v20.445 — galettes : gérées par les touriers (👑)
   const u = p.usage || 'reappro'; if (u !== 'reappro' && u !== 'both') return false;
   if (getProductSupply(p, shop) !== 'local') return false;
   if ((p.category === 'viennoiserie' || p.category === 'brioches_special') && p.tourier_actif === false) return false;
@@ -149,6 +150,7 @@ function rlLignes() {
       r.pro += q; r.proDet.push({ nom: (pro ? pro.nom : o.pro_id) + (o.creneau === 'apres_midi' ? ' 🌇' : ''), q: q });
     });
   });
+  Object.keys(D.gal || {}).forEach(function(pid) { if (byId[pid]) row(pid).gal = D.gal[pid]; });
   const by = RL_BY[at];
   return Object.keys(rows).map(function(k) {
     const r = rows[k];
@@ -169,10 +171,11 @@ function rlLignes() {
     let re = 0;
     if (brut) { re = D.reste[k] || 0; if (r.reap['saint-avertin'] && r.reap['saint-avertin'] !== k) re += D.reste[r.reap['saint-avertin']] || 0; re = Math.min(re, brut); }
     r.reste = re; r.saQ = brut - re;
+    if (r.gal) { r.rp.veigne = r.gal.veigne; r.rp.tours = r.gal.tours; }
     r.vtQ = (r.rp.veigne || 0) + (r.rp.tours || 0);
     r.total = r.mkQ + r.saQ + (s.vt || galetteAFaire(k) ? r.vtQ : 0) + r.cli + r.pro;
     return r;
-  }).filter(function(r) { return r.pv || r.reap.veigne || r.reap.tours || r.reap['saint-avertin'] || r.mkQ || r.cli || r.pro; });
+  }).filter(function(r) { return r.pv || r.gal || r.reap.veigne || r.reap.tours || r.reap['saint-avertin'] || r.mkQ || r.cli || r.pro; });
 }
 function rlTrier(L) {
   if (rlState.at === 'boul' && typeof planGroupBreads === 'function') {
@@ -270,7 +273,7 @@ function rlRender() {
     if (sec) { t += '<tr class="pw-site"><td colspan="' + (cols.length + 2) + '"' + (sec._col ? ' style="background:' + sec._col + ';color:#fff"' : '') + '>' + escapeHtml(sec._sec) + '</td></tr>'; sec = null; }
     n++;
     t += '<tr data-k="' + escapeHtml(r.key) + '"><td class="pw-name">' + escapeHtml(r.p.name) + '</td>' + cols.map(function(c) { return rlCellHtml(c, r); }).join('')
-      + '<td class="pw-tot">' + (r.total ? formatQty(r.total) : '<span class="ps-zero">0</span>') + (!s.vt && galetteAFaire(r.key) && r.vtQ ? '<div class="rp-sous">dont Veigné / Tours ' + formatQty(r.vtQ) + '</div>' : '') + '</td></tr>';
+      + '<td class="pw-tot">' + (r.total ? formatQty(r.total) : '<span class="ps-zero">0</span>') + (galetteAFaire(r.key) && r.vtQ ? '<div class="rp-sous">dont Veigné / Tours ' + formatQty(r.vtQ) + '</div>' : '') + '</td></tr>';
     if (s.detail === r.key) {
       t += '<tr class="rp-det"><td colspan="' + (cols.length + 2) + '">' + r.cliDet.sort(function(a, b) { return a.h.localeCompare(b.h); }).map(function(c) {
         return '<div class="ps-dline"><span>⭐ ' + escapeHtml((c.h ? c.h + ' ' : '') + c.nom) + ' · retrait ' + escapeHtml(BOUTIQUE_NAMES[c.shop] || c.shop) + (c.note ? ' · <i>' + escapeHtml(c.note) + '</i>' : '') + '</span><span>' + formatQty(c.q) + '</span></div>';

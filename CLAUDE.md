@@ -1002,6 +1002,17 @@ Deux ratés du 26/12 : Veigné n'a pas sorti les gâteaux de St-Avertin (fermé 
 - **Onglet « 👑 Galettes »** (Le Local, tant qu'une galette est active ; bouton dans Prod. Touriers) : à faire par galette et par boutique, **restes d'hier soir** (« pas saisis » ≠ 0), clients, pros, marché, 7 jours, 🖨 A4.
   Spéciale à Veigné / Tours = le plus grand entre prévis − reste et commande. Test : spec 106.
 
+**v20.445 — les touriers gèrent les galettes (28/12/2026, `migration-v20.445-galettes-crues.sql` lancée)** : Phil : « ne pas se tromper entre ce que on commande en cru, ce que nous voulons et ce qu'il reste au magasin le soir » ;
+« les galettes spéciales sont envoyées cuites ». Les boutiques **ne commandent plus** de galettes ni brioches des rois (retirées de Cmd Local). Trois chiffres jamais mélangés : **voulu** = `previs` au jour de VENTE ; **cuites** qui restent
+le soir = `sales.reste_j1` (même case que Ventes) ; **crues** au froid le soir après cuisson = table **`galettes_crues`** (fiche vendue, pas `_cru`).
+- **Tournée du mardi au samedi** (`galLivre`, pas les 1/1, 1/5, 25/12), Tours fermé le dimanche, St-Av le lundi (`galOuvert`). Un envoi couvre tous les jours de vente jusqu'au passage suivant (`galJoursCouverts`) : **crues** (Veigné, Tours,
+  cuites le soir pour le lendemain) = jours après l'envoi, passage suivant compris (samedi → dim + lun + mar ; jeudi 31/12 → samedi 2), + clients et pros servis par la boutique, − crues au froid du dernier soir ouvert ; **cuites** (spéciales) =
+  jour de l'envoi + jours sans passage, − cuites de la veille. St-Avertin : tout cuit, au jour le jour. « Pas compté » = rien déduit.
+- **👑 Galettes au Local** : à faire, détail par jour, **📦 Envoyer** par boutique (quantités modifiables) → écrit `reappros` (`updated_by touriers`, `sent_at`) : le livreur la voit dans sa tournée, le relevé 🤝 de Tours la compte. Besoin = le plus grand de
+  calcul / envoyé. Prod. Touriers, 🗓️ Semaine et ✏️ Récap lisent la même source (`galVT`).
+- **👑 Galettes en boutique** (le soir) : ① cuites qui restent → ② **à cuire ce soir** (calculé) → ③ crues au froid après cuisson ; « Voulu » modifiable ; alerte s'il manque des crues. Le Matin des Ventes d'une galette = le voulu du jour, plus jamais l'envoi d'hier.
+- Tailles : étoile, La Pomme, brioches des rois = **6 pers. seulement**. Test : spec 106.
+
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 
 Phil : « je n'ai pas le même code couleur partout, je souhaite les mêmes » (production, feuille 🧺, Récap du jour, Prod Noël). **Une couleur = un sens,

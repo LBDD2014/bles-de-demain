@@ -2786,6 +2786,10 @@ outline: none; border-color: var(--gold); background: white;
 .gal-t td, .gal-s td { text-align:center; vertical-align:top; } .gal-t td.pw-name, .gal-s td.pw-name { text-align:left; }
 .gal-t td b { font-size:18px; } .gal-t td b i { font-style:normal; font-size:12px; color:var(--grey); } .gal-t td small { display:block; font-size:11.5px; line-height:1.35; color:var(--grey); } .gal-t td small.gal-reste { color:var(--c-gris); font-weight:700; }
 .gal-t td.pw-tot { font-size:22px; font-weight:700; background:#FFF4CF; } .gal-t th.cc-ve { color:var(--c-veigne); } .gal-t th.cc-to { color:var(--green); } .gal-t th.cc-sa { color:var(--c-sa); } .gal-t th.cc-mk { color:var(--orange); } .gal-t th.cc-pro { color:var(--blue); } .gal-t tr.gal-0 td { opacity:.6; }
+.gal-ok { color:var(--green) !important; font-weight:700; } .gal-env { margin-top:4px; min-height:38px; padding:0 10px; border:none; border-radius:8px; background:var(--gold); color:#fff; font-weight:700; font-size:12.5px; }
+.gal-el { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #EEE4CC; } .gal-el span { flex:1; font-size:15px; } .gal-el button { width:44px; height:44px; border:1px solid var(--gold); border-radius:9px; background:#fff; font-size:20px; } .gal-el input { width:64px; height:44px; text-align:center; font-size:18px; font-weight:700; border:1px solid #DDD; border-radius:9px; } .gal-ea { display:flex; gap:10px; margin-top:14px; } .gal-ea > * { flex:1; }
+.gal-b td { text-align:center; vertical-align:middle; } .gal-b td.pw-name { text-align:left; } .gal-b td small { display:block; font-size:12px; color:var(--grey); font-weight:400; } .gal-b th span { font-weight:400; text-transform:none; } .gal-in { width:74px; height:46px; text-align:center; font-size:19px; font-weight:700; border:1.5px solid #D9CDB0; border-radius:9px; background:#fff; } .gal-in.has { border-color:var(--gold); background:#FFF9ED; } .gal-cuire b { font-size:24px; color:var(--brown); } .gal-b td small.gal-manque { color:var(--red); font-weight:700; }
+.pw-grid.gal-t, .pw-grid.gal-s, .pw-grid.gal-b { width:100%; min-width:0; } .pw-grid.gal-b { table-layout:fixed; } .pw-grid.gal-t th, .pw-grid.gal-t td, .pw-grid.gal-s th, .pw-grid.gal-s td, .pw-grid.gal-b th, .pw-grid.gal-b td { min-width:0; white-space:normal; padding-left:4px; padding-right:4px; }
 .gal-aide { font-size:12.5px; color:var(--grey); margin:8px 2px 16px; line-height:1.45; } .gal-h { font-size:16px; color:var(--brown); margin:14px 0 6px; }
 .pw-grid-box { background:#fff; border-radius:14px; padding:14px; margin-top:10px; box-shadow:0 2px 8px rgba(61,43,31,0.05); }
 .pw-grid-hdr { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
@@ -3250,7 +3254,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.442"></script>
-<script src="touriers.js?v=20.444"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.444"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="touriers.js?v=20.445"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.445"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3262,7 +3266,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.444';
+const APP_VERSION  = 'v20.445';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -5846,6 +5850,7 @@ d.setDate(d.getDate() - 7);
 const prevISO = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const prevData = await loadReapprosDate(currentBoutique, prevISO);
 const pids = Object.keys(prevData).filter(function(pid) {
+if (estGalette(pid)) return false;   // v20.445 — gérées par les touriers
 const v = prevData[pid];
 // v20.253 — Phil (23/09) : « quand on a envoyé, ça remet à zéro ». Une commande DÉJÀ
 // ENVOYÉE ne revient plus toute seule la semaine suivante : sur tablette, les valeurs
@@ -5920,7 +5925,7 @@ const veignePat = (currentBoutique === 'veigne' && supplier === 'veigne');
 const veignePatCats = ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'];
 Object.keys(reapprosData).forEach(function(pid) {
 const p = products.find(function(x) { return x.id === pid; });
-if (!p) return;
+if (!p || estGalette(pid)) return;   // v20.445 — l'envoi des touriers n'est jamais réécrit par la boutique
 if (veignePat) {
   if (veignePatCats.indexOf(p.category) === -1) return;
 } else {
@@ -6027,6 +6032,7 @@ async function copyReapproScreen(mode) {
 async function copyFromDateToCurrent(prevISO, label) {
 const prevData = await loadReapprosDate(currentBoutique, prevISO);
 const pids = Object.keys(prevData).filter(function(pid) {
+if (estGalette(pid)) return false;   // v20.445 — gérées par les touriers
 const v = prevData[pid];
 return (v.avoir && v.avoir !== '') || (v.commander && v.commander !== '') || (v.previs !== '' && v.previs != null);
 });
@@ -6308,6 +6314,7 @@ const prodsForBoutique = products.filter(function(p) {
 // v20.43 — écran de commande/réappro = uniquement les produits réappro (jamais la liste vente magasin)
 const u = p.usage || 'reappro';
 if (u !== 'reappro' && u !== 'both') return false;
+if (estGalette(p.id)) return false;   // v20.445 — les touriers gèrent les galettes, rien à commander
 if (getProductSupply(p, currentBoutique) == null) return false;
 // v20.189 — St-Avertin ne commande que des consommables (aucune production sur place)
 if (currentBoutique === 'saint-avertin' && !isConsommable(p)) return false;
@@ -6356,6 +6363,7 @@ let html = '<div class="date-bar">'
 + '<button class="date-nav" onclick="changeReapproDate(1)">→</button>'
 + '</div>';
 
+if (galettesOnglet(currentBoutique)) html += '<div class="info-banner">👑 <strong>Galettes et brioches des rois : rien à commander ici.</strong> Les touriers s\'en occupent, compte seulement les restes le soir dans l\'onglet Galettes. <button type="button" class="btn-gold-sm" onclick="setVue(\'galettes\')">Ouvrir</button></div>';   // v20.445
 html += renderProductFilter();
 html += manageProductsButtonHtml();
 
@@ -6807,7 +6815,7 @@ const pid = p.id;
 const existing = salesData[pid] || {};
 if (existing.matin !== '' && existing.matin != null && existing.matin !== 0) return;
 
-const supply = getProductSupply(p, b);
+const supply = estGalette(pid) ? null : getProductSupply(p, b);   // v20.445 — galettes : le Matin = le voulu du jour (prévis), pas l'envoi d'hier
 let matinVal = null;
 let matinAutoVal = null;
 
@@ -10202,6 +10210,7 @@ async function loadProdSemaine() {
     orders.forEach(function(o) { o.items = (its.data || []).filter(function(i) { return i.order_id === o.id; }); });
   }
   data.spe = orders;
+  if (site === 'local' && galEnVente()) data.gal = await galLire(d0, 7);   // v20.445
   if (psState !== s) return;
   s.data = data; s.loading = false;
   renderProdSemaine();
@@ -10279,11 +10288,12 @@ function psCompute() {
           add(k, iso, 'sa', brut - re, pv.est, [pv.est ? '≈ comme la semaine dernière (' + txt + ')' : txt, brut - re]);
         });
       }
-      if (on('vt') || at === 'tour') ['veigne', 'tours'].forEach(function(b) {
+      if (at === 'tour' && D.gal) { const g = galVT(D.gal, iso); Object.keys(g).forEach(function(pid) { ['veigne', 'tours'].forEach(function(b) { add(pid, iso, 'vt', g[pid][b], false, [(BOUTIQUE_NAMES[b] || b) + (galetteCrue(pid) ? ' · crues' : ''), g[pid][b]]); }); }); }   // v20.445 — toujours comptées
+      if (on('vt')) ['veigne', 'tours'].forEach(function(b) {
         const rp = (D.reap[b] || {})[iso] || {};
         Object.keys(rp).forEach(function(pid) {
           const p = byId[pid]; if (!p || pbExclu(p)) return;
-          if (!on('vt') && !galetteAFaire(pid)) return;   // v20.444 — galettes : fabriquées, toujours comptées
+          if (!on('vt') || estGalette(pid)) return;   // v20.445 — galettes : comptées juste en dessous
           const sup = getProductSupply(p, b);
           if (!(sup == null || sup === 'local')) return;
           const q = at === 'tour' ? rp[pid] * mult(pid) : rp[pid];   // surgelé en caisses → pièces ; boulangers : comme l'écran du jour
