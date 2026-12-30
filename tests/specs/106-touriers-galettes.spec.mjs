@@ -123,4 +123,41 @@ export const tests = [{
     assert(/rien à commander ici/.test(c) && !/frangipane 6 parts/.test(c) && !/hollandaise 6/.test(c), 'Cmd Local sans galettes');
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
   }
+}, {
+  name: 'v20.447 hollandaise à Veigné — envoyée crue, cuite sur place, commandes clients comprises ; Tours et St-Av cuite ; retour d\'Amboise déduit',
+  fn: async (ctx) => {
+    const D = db();
+    D.products.find((x) => x.id === 'gal_hollandaise_6').supply_by_boutique = { veigne: 'on_site', tours: 'local', 'saint-avertin': 'local' };
+    D.products.push(p('gal_hollandaise_6_cru', 'Galette hollandaise 6 parts crue', 'viennoiserie', 'reappro', { veigne: 'local', tours: 'local' }));
+    const pv = (j, qty) => ({ tenant_id: T, boutique_id: 'veigne', product_id: 'gal_hollandaise_6', service_date: j, qty });
+    D.previs.push(pv('2027-01-03', 6), pv('2027-01-04', 9), pv('2027-01-05', 3));
+    D.galettes_crues.push({ tenant_id: T, boutique_id: 'veigne', product_id: 'gal_hollandaise_6', date: '2026-12-31', qty: 4 });
+    D.special_order_items.push({ id: 'e1', order_id: 'e', product_id: 'gal_hollandaise_6', qty: 2, position: 1, product_name_custom: null });
+    const mk = (m, j, o) => Object.assign({ id: 'mk' + m, tenant_id: T, market_id: m, service_date: j, product_id: 'gal_hollandaise_6' }, o);
+    D.market_entries = [mk('amboise', V, { marche: 18, retour: 5, retour_dest: 'beaujardin' }), mk('beaujardin', J, { marche: 24 })];
+    const go = async (b, vue) => { const page = await preparePage(ctx, { db: JSON.parse(JSON.stringify(D)), nowMs: NOW }); await gotoApp(page); await enterBoutique(page, b); await page.evaluate(async ([v, j]) => { currentReapproDate = j; await setVue(v); }, [vue, J]); return page; };
+    let page = await go('local', 'galettes');
+    await page.waitForSelector('.gal-t tr[data-g]', { timeout: 5000 });
+    // Veigné crue : 6 + 9 + 3 + 2 (client du mardi) − 4 au froid = 16 ; Tours 2 cuites ; St-Av 4 − 1 ; Beaujardin 24 − 5 ; le client de Veigné du 2 se cuit à Veigné
+    assertEq((await lignes(page)).gal_hollandaise_6.slice(0, 3), ['16 crues', '2', '3'], 'hollandaise');
+    const tr = await page.evaluate(() => document.querySelector('.gal-t tr[data-g="gal_hollandaise_6"]').innerText);
+    assert(/16 crues \+ 24 cuites/.test(tr) && /19/.test(tr) && /− 5 revenues d'Amboise/.test(tr), 'total et retour : ' + tr);
+    assert(/sauf hollandaise : CRUE à Veigné/.test(await page.evaluate(() => document.querySelector('.gal-t').innerText)), 'titre');
+    await page.evaluate(() => galEnvoiOuvrir('veigne'));
+    assertEq(await page.evaluate(() => galEnvoi.L.filter((x) => /hollandaise/.test(x.pid)).map((x) => [x.pid, x.q])), [['gal_hollandaise_6_cru', 16]], 'envoi Veigné');
+    await page.evaluate(() => { galEnvoi = null; galEnvoiRendre(); galEnvoiOuvrir('tours'); });
+    assertEq(await page.evaluate(() => galEnvoi.L.filter((x) => /hollandaise/.test(x.pid)).map((x) => [x.pid, x.q])), [['gal_hollandaise_6', 2]], 'envoi Tours');
+    await page.evaluate(() => { galEnvoi = null; galEnvoiRendre(); });
+    await page.evaluate(() => setVue('prod_tour'));
+    const tot = (nom) => page.evaluate((n) => { const r = [...document.querySelectorAll('.prod-row')].find((x) => x.querySelector('.prod-name').textContent === n); return r ? r.querySelector('.cell.total').innerText.trim() : null; }, nom);
+    assertEq([await tot('Galette hollandaise 6 parts crue'), await tot('Galette hollandaise 6 parts')], ['16', '24'], 'Prod. Touriers : crues Veigné, cuites Tours 2 + St-Av 3 + Beaujardin 19');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+    page = await go('veigne', 'galettes');
+    await page.waitForSelector('.gal-b tr[data-g="gal_hollandaise_6"] .gal-cuire', { timeout: 5000 });
+    assertEq(await page.evaluate(async () => { await galSaisir('reste', 'gal_hollandaise_6', '2'); return document.querySelector('.gal-b tr[data-g="gal_hollandaise_6"] .gal-cuire b').innerText; }), '4', 'à cuire : 6 − 2 restes');
+    assertEq(await page.evaluate(() => [getProductionShopForProduct('gal_hollandaise_6', 'veigne', '2027-01-02'), getProductionShopForProduct('gal_hollandaise_6', 'tours', '2027-01-02'), getProductionShopForProduct('gal_hollandaise_6', 'saint-avertin', '2027-01-02'), getProductionShopForProduct('gal_hollandaise_6', 'local', '2027-01-02')]), ['veigne', 'local', 'local', 'local'], 'commandes clients');
+    await page.evaluate(() => setVue('production'));
+    assert(/hollandaise 6 parts/.test(await page.evaluate(() => document.getElementById('main-content').innerText)), 'À produire de Veigné');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+  }
 }];

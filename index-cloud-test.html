@@ -3254,7 +3254,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.442"></script>
-<script src="touriers.js?v=20.446"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.445"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="touriers.js?v=20.447"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.445"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3266,7 +3266,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.446';
+const APP_VERSION  = 'v20.447';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -10109,7 +10109,7 @@ function psDansAtelier(p, site, atelier) {
     return ['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1
       && getProductSupply(p, 'saint-avertin') === 'local' && (p.usage === 'ventes' || p.usage === 'both');
   }
-  if (galetteSpeciale(p.id)) return false;   // v20.444 — faite au Local
+  if (galetteSpeciale(p.id) && !galCuitIci(p.id, site)) return false;   // v20.444 — faite au Local (v20.447 : sauf cuite ici)
   if (site === 'tours') {
     // v20.234 : la pâtisserie de Tours = ce qu'elle cuit elle-même (local / sur place), pas le frais livré par Veigné
     if (['patisserie_petits', 'patisserie_gros', 'gateaux_secs'].indexOf(p.category) !== -1) {
@@ -10822,7 +10822,7 @@ if (isToursProd) {
   const toursCatsPat = ['patisserie_gros', 'patisserie_petits', 'gateaux_secs'];
   allProducts = getProductsForVentes().filter(function(p) {
     if (p.boutique_restriction && p.boutique_restriction !== 'tours') return false;
-    if (galetteSpeciale(p.id)) return false;   // v20.444 — faite au Local, reçue cuite
+    if (galetteSpeciale(p.id) && !galCuitIci(p.id, 'tours')) return false;   // v20.444 — faite au Local, reçue cuite
     if (toursCats.indexOf(p.category) !== -1) return true;
     if (toursCatsPat.indexOf(p.category) === -1) return false;
     const supT = getProductSupply(p, 'tours');
@@ -10850,7 +10850,7 @@ if (isToursProd) {
     return !!productionSpecialByProduct[p.id] && !isProdBoulProduct(p);
   });
 } else {
-  allProducts = products.filter(function(p) { return !galetteSpeciale(p.id); });   // v20.444 — galettes spéciales : faites au Local
+  allProducts = products.filter(function(p) { return !galetteSpeciale(p.id) || galCuitIci(p.id, 'veigne'); });   // v20.444 — galettes spéciales : faites au Local (v20.447 : sauf la hollandaise, cuite à Veigné)
 }
 
 // Marches actifs dans l'horizon : ceux qui ont au moins un produit avec emmene > 0
@@ -23189,7 +23189,8 @@ function getProductionShopForProduct(productId, originShop, dateISO) {
 //  - autres (pains, traiteur…) : logique d'approvisionnement (supply) inchangée
 const p = products.find(function(x) { return x.id === productId; });
 if (!p) return originShop; // fallback
-if (toujoursLocal(p.id)) return 'local';   // v20.444 — bouchées à la reine, galettes spéciales : toujours au Local
+if (galCuitIci(p.id, originShop)) return originShop;   // v20.447 — cuite dans la boutique (frangipane ; hollandaise à Veigné)
+if (toujoursLocal(p.id, originShop)) return 'local';   // v20.444 — bouchées à la reine, galettes spéciales : toujours au Local
 if (originShop === 'local') return petitFourVeigne(p.id) ? 'veigne' : lvAtelier(p);   // v20.443 — livraison qui part du Local
 if (petitFourVeigne(p.id)) return 'veigne';   // v20.432 — avant : un plateau commandé à St-Avertin ou Tours restait à la boutique
 const cat = p.category;
