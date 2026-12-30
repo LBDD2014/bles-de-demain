@@ -993,7 +993,7 @@ grille 📅 Semaine : un appui sur une commande l'ouvre. `loadProOrders` lit par
 connaissaient aucun jour férié. Tous les ans (`jourFermeMaison(iso)`, app et pro.html) : page pro = jour « fermé » + **« 🥂 Bonne année … Rendez-vous le samedi 2 janvier »** du 26/12 au 1er/01 (`voeuxHtml`) ; app = refus à l'enregistrement
 (`refuse1erJanvier`, `saveProOrderSplit` dépannage compris, commandes clients, livraisons, Tableau marché, carnet, feuille 🧺). La base refuse aussi (déclencheurs `lbdd_ferme_1er_janvier` sur `pro_orders`, `special_orders`, `marche_commandes` ;
 une commande annulée passe). Les autres fériés (à Tours, 25/12 à St-Av) ne sont **pas** bloqués pour les pros. Test : spec 107.
-**v20.458 — 1er mai pareil** (Phil, 30/12, `migration-v20.458-ferme-1er-mai.sql`, à lancer par Phil) : `JOURS_FERMES_MAISON` = 1er janvier + 1er mai, **Le Local et les marchés compris** (`boutiqueOuverte`) ; page pro : « 🌿 Bon 1er mai ! » du 24/04 au 1er/05 ;
+**v20.458 — 1er mai pareil** (Phil, 30/12, `migration-v20.458-ferme-1er-mai.sql` **lancée le 30/12/2026**) : `JOURS_FERMES_MAISON` = 1er janvier + 1er mai, **Le Local et les marchés compris** (`boutiqueOuverte`) ; page pro : « 🌿 Bon 1er mai ! » du 24/04 au 1er/05 ;
 « Rendez-vous le … » = premier jour où la boutique du client travaille (Tours fermé le dimanche → lundi 3 mai 2027).
 
 ## 🔴 Rien ne doit échapper au Local, 👑 galettes, lendemains de fermeture (v20.444, 28/12/2026, module `touriers.js`, `migration-v20.444-galettes-bouchees.sql` **lancée le 28/12/2026**)
