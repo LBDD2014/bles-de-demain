@@ -1018,6 +1018,9 @@ le soir = `sales.reste_j1` (même case que Ventes) ; **crues** au froid le soir 
   partout où on demande « qui cuit ? », jamais `galetteSpeciale` seul). **Retour d'Amboise gardé pour Beaujardin déduit** aussi dans 👑 Galettes.
   **Tableau « 🏪 Dans chaque magasin » au Local** (Phil : « le Local doit voir tout ce qu'on cuit dans chaque magasin » + « modifiable à la main, directement sur la page ») : par galette et boutique, le voulu du jour affiché (case = `previs` de la boutique,
   `updated_by chef_tour`), clients à côté, « 🔥 cuire N, mer 30 au soir (− reste) » pour ce qui est cuit sur place ; alerte si l'envoi de ce jour-là est déjà parti (`galMagasinsHtml`, `galMagasinSaisir`). Test : spec 106.
+- **v20.448 — 🧊 stock de galettes crues du Local** (Phil, 30/12 : « marquer leur stock sur la même page », « il faudrait que ça se décompte directement ? » ; `galettes-stock.js`, `migration-v20.448-stock-galettes-local.sql`) : sur 👑 Galettes du Local, par galette : stock, ＋ Fabriqué (tapé), 🔥 Cuit au Local
+  (un appui = la quantité prévue pour le jour affiché, « autre quantité », ↩️), à fabriquer (stock déduit, jours les plus proches d'abord, 7 jours). **📦 Envoyer retire les crues tout seul** (envoi corrigé = la différence). 📋 Compter recale (case vide = pas compté, écart gardé). Journal `galettes_stock_mvt`, une ligne par geste,
+  jamais modifiée : stock = dernier comptage + mouvements d'après. Sous zéro = rouge ; rappel après 3 jours sans comptage. Sans la migration : message, le reste marche. Test : spec 106.
 
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 

@@ -204,6 +204,7 @@ async function galCharger(iso) {
   const D = await galLire(iso, 7);
   if (galState !== s) return;
   s.data = D; s.erreur = !D;
+  if (D && s.site === 'local') { await galStkCharger(s); if (galState !== s) return; }   // v20.448 — 🧊 stock de crues
   if (currentVue === 'galettes') renderGalettes();
 }
 function galJour(n) { if (galState) galCharger(addDays(galState.iso, n)); }
@@ -305,6 +306,7 @@ async function galMagasinSaisir(sh, pid, raw) {
   if (n) s.data.prev[k] = n; else delete s.data.prev[k];
   const env = galEnvoiPour(sh, S, galCuitIci(pid, sh));
   if (env < todayISO()) showToast('⚠️ L\'envoi pour ce jour-là est déjà parti (' + galJourTxt(env) + ') : appelle ' + (BOUTIQUE_NAMES[sh] || sh), 'error');
+  if (s.stk) await galStkCharger(s);   // « à fabriquer » suit
   if (galState === s && currentVue === 'galettes') galRendreGarderCase();
 }
 // Re-rendu sans perdre la case où l'on est en train de taper
@@ -331,7 +333,7 @@ function renderGalettes() {
     + (galLivre(s.iso) ? '' : '<div class="info-banner">Pas de tournée ce jour-là : Veigné et Tours ont été servis à la tournée d\'avant.</div>')
     + galResteHtml(s.data, s.iso) + '<div class="pw-grid-scroll">' + t.html + '</div>'
     + '<div class="gal-aide">Crues : pour les ventes du lendemain (le samedi : dimanche, lundi et mardi), moins les crues déjà au froid. Cuites : pour les ventes du jour, moins les cuites restées la veille. Clients et pros du Local en plus.</div>'
-    + galMagasinsHtml(s.data) + galSemaineHtml(s.data);
+    + galStkHtml(s) + galMagasinsHtml(s.data) + galSemaineHtml(s.data);
   mc.innerHTML = h;
 }
 function galImprimer() {
@@ -369,8 +371,8 @@ async function galEnvoiValider() {
   const now = new Date().toISOString();
   const { error } = await supa.from('reappros').upsert(L.map(function(x) { return { tenant_id: TENANT_ID, boutique_id: e.sh, product_id: x.pid, service_date: e.iso, commander: String(x.q), supplier: 'local', sent_at: now, updated_by: GAL_BY, updated_at: now }; }),
     { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
-  e.enCours = false;
-  if (error) { showToast('Pas enregistré : ' + error.message, 'error'); galEnvoiRendre(); return; }
+  if (error) { e.enCours = false; showToast('Pas enregistré : ' + error.message, 'error'); galEnvoiRendre(); return; }
+  await galStkEnvoi(e);   // v20.448 — les crues envoyées sortent du stock du Local
   galEnvoi = null; galEnvoiRendre();
   showToast('Envoi à ' + (BOUTIQUE_NAMES[e.sh] || e.sh) + ' noté', 'sync');
   galCharger(e.iso);

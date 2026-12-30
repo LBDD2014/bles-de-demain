@@ -191,4 +191,37 @@ export const tests = [{
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
   }
+}, {
+  name: 'v20.448 🧊 Stock de crues du Local — compter, fabriqué, cuit, envoi retiré tout seul, à fabriquer',
+  fn: async (ctx) => {
+    const page = await ouvrir(ctx, 'local', 'galettes');
+    await page.waitForSelector('.gal-k tr[data-g]', { timeout: 5000 });
+    const etat = (g) => page.evaluate((g) => { const t = document.querySelectorAll('.gal-k tr[data-g="' + g + '"] td'); return [t[1], t[4]].map((x) => x.innerText.replace(/\s+/g, ' ').trim()); }, g);
+    const F = 'gal_frangipane_6', H = 'gal_hollandaise_6', att = (g, i, v) => page.waitForFunction(([g, i, v]) => { const t = document.querySelectorAll('.gal-k tr[data-g="' + g + '"] td')[i]; return t && t.innerText.replace(/\s+/g, ' ').trim() === v; }, [g, i, v]);
+    assertEq(await etat(F), ['pas compté', "26 pour aujourd'hui"], 'rien compté = rien déduit');
+    await page.evaluate(() => { galStkCompter(); const I = [...document.querySelectorAll('#gal-stk-modal input')]; I[galStkModal.L.findIndex((x) => x.pid === 'gal_frangipane_6')].value = '20'; I[galStkModal.L.findIndex((x) => x.pid === 'gal_hollandaise_6')].value = '0'; document.getElementById('gal-stk-ok').click(); });
+    await att(F, 1, '20'); await att(F, 4, "6 pour aujourd'hui"); await att(H, 1, '0');
+    await page.evaluate(() => galStkFabrique('gal_frangipane_6', '10'));
+    assertEq(await etat(F), ['30', '✓ 7 jours couverts'], '20 + 10');
+    // envoi à Veigné : 16 crues retirées ; corrigé à 14 : + 2 seulement
+    const envoyer = async (q) => { await page.evaluate((q) => { galEnvoiOuvrir('veigne'); galEnvoiQ(galEnvoi.L.findIndex((x) => x.pid === 'gal_frangipane_6_cru'), 0, q); document.getElementById('gal-env-ok').click(); }, q); await page.waitForFunction(() => !document.getElementById('gal-modal')); };
+    await envoyer('16'); await att(F, 1, '14'); await att(F, 4, '✓ 7 jours couverts');
+    await envoyer('14'); await att(F, 1, '16');
+    // cuit au Local : 9 hollandaises prévues (Veigné 3, Tours 2, St-Av 3, client 1), un appui ; double appui = une seule fois
+    await page.evaluate(() => { galStkFabrique('gal_hollandaise_6', '12'); }); await att(H, 1, '12');
+    await page.evaluate(() => { const b = document.querySelector('.gal-k tr[data-g="gal_hollandaise_6"] .gal-cuit'); b.click(); b.click(); });
+    await att(H, 1, '3');
+    assertEq((await etat(H))[1], '✓ 7 jours couverts', 'cuites : plus à fabriquer');
+    await page.evaluate(() => [...document.querySelectorAll('.gal-k tr[data-g="gal_hollandaise_6"] .gal-ann')].find((x) => /Annuler$/.test(x.innerText)).click()); await att(H, 1, '12');
+    if (process.env.CAPTURE2) { await page.setViewportSize({ width: 1024, height: 1700 }); await page.screenshot({ path: process.env.CAPTURE2 }); }
+    // sous zéro = rouge ; un comptage recale et garde l'écart
+    await page.evaluate(() => galStkCuit('gal_hollandaise_6', 15)); await att(H, 1, '-3');
+    assert(await page.evaluate(() => /sous zéro/.test(document.getElementById('main-content').innerText)), 'alerte');
+    await page.evaluate(() => { galStkCompter(); document.querySelectorAll('#gal-stk-modal input')[galStkModal.L.findIndex((x) => x.pid === 'gal_hollandaise_6')].value = '4'; document.getElementById('gal-stk-ok').click(); }); await att(H, 1, '4');
+    const mv = await page.evaluate(() => window.__mockDB.galettes_stock_mvt.map((m) => [m.product_id.slice(4, 8), m.kind, m.qty, m.theo]));
+    assertEq(mv.slice(-1)[0], ['holl', 'compte', 4, -3], 'écart gardé');
+    assertEq(mv.filter((m) => m[1] === 'envoi').map((m) => m[2]), [-16, 2], 'envoi puis correction');
+    assert(!(await page.evaluate(() => [...document.querySelectorAll('.gal-k tr[data-g="gal_hollandaise_6"] .gal-ann')].some((x) => /Annuler$/.test(x.innerText)))), 'cuisson d\'avant le comptage : plus annulable');
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+  }
 }];
