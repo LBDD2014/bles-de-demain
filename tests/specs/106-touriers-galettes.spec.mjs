@@ -222,4 +222,31 @@ export const tests = [{
     assert(!(await page.evaluate(() => [...document.querySelectorAll('.gal-k tr[data-g="gal_hollandaise_6"] .gal-ann')].some((x) => /Annuler$/.test(x.innerText)))), 'cuisson d\'avant le comptage : plus annulable');
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
   }
+}, {
+  name: 'v20.452 👑 Galettes — appui long sur une colonne : en premier, cachée, retenu par site',
+  fn: async (ctx) => {
+    const page = await ouvrir(ctx, 'veigne', 'galettes');
+    await page.waitForSelector('.gal-b th[data-galcol]', { timeout: 5000 });
+    const cols = () => page.evaluate(() => [...document.querySelector('.gal-b thead tr').cells].filter((c) => c.style.display !== 'none').map(galColNom));
+    const long = async (nom) => { const b = await page.locator('.gal-b th[data-galcol="' + nom + '"]').first().boundingBox(); await page.mouse.move(b.x + 10, b.y + 8); await page.mouse.down(); await page.waitForSelector('#gal-cols-modal', { timeout: 2000 }); await page.mouse.up(); };
+    const choix = (txt) => page.locator('#gal-cols-modal button', { hasText: txt }).click();
+    assertEq(await cols(), ['Galette', '① Cuites qui restent', '② À cuire', 'Voulu'], 'départ');
+    await long('② À cuire'); await choix('Mettre en premier');
+    assertEq((await cols())[1], '② À cuire', 'en premier');
+    assert(await page.evaluate(() => document.querySelector('.gal-b tr[data-g="gal_frangipane_6"]').cells[1].classList.contains('gal-cuire')), 'les lignes suivent');
+    await long('① Cuites qui restent'); await choix('Cacher');
+    assertEq(await cols(), ['Galette', '② À cuire', 'Voulu'], 'cachée');
+    if (process.env.CAPTURE3) await page.screenshot({ path: process.env.CAPTURE3 });
+    await page.evaluate(() => galCharger(galState.iso)); await page.waitForSelector('.gal-cachees');
+    assertEq((await cols()).length, 3, 'retenu après rechargement');
+    assertEq(await page.evaluate(() => Object.keys(localStorage).filter((k) => /gal_cols/.test(k))), ['lbdd_gal_cols_veigne_gal-b'], 'un réglage par site');
+    await page.locator('.gal-cachees').first().click();
+    assertEq((await cols()).length, 4, 'réaffichée');
+    // Local : colonnes des boutiques, détail à la bonne largeur
+    const p2 = await ouvrir(ctx, 'local', 'galettes');
+    await p2.waitForSelector('.gal-t th[data-galcol]', { timeout: 5000 });
+    await p2.evaluate(() => { galColsEcrire('gal-t', { ordre: ['Tours'], cache: ['Veigné'] }); galDetailVoir('gal_hollandaise_6'); });
+    assertEq(await p2.evaluate(() => [[...document.querySelector('.gal-t thead tr').cells].filter((c) => c.style.display !== 'none').map(galColNom), document.querySelector('.gal-det td').colSpan]), [['Galette', 'Tours', 'Total', 'St-Av.'], 4], 'Local');
+    assert(page.__pageErrors.length === 0 && p2.__pageErrors.length === 0, String(page.__pageErrors) + String(p2.__pageErrors));
+  }
 }];

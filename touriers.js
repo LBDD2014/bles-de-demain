@@ -332,7 +332,7 @@ function renderGalettes() {
   const loc = currentBoutique === 'local';
   let h = loc ? galEntete('Galettes du', '') : galEntete('Galettes ·', 'À compter ce soir, à la fermeture');
   if (!s.data) { mc.innerHTML = h + '<div class="empty-state">' + (s.erreur ? 'Pas pu lire les galettes. <button class="btn-gold-sm" onclick="galCharger(galState.iso)">🔄 Réessayer</button>' : 'Chargement…') + '</div>'; return; }
-  if (!loc) { mc.innerHTML = h + galBoutiqueHtml(); return; }
+  if (!loc) { mc.innerHTML = h + galBoutiqueHtml(); galColsAppliquer(mc); return; }
   h += '<div class="gal-ong">' + [['faire', 'À faire'], ['stock', 'Stock cru'], ['magasins', 'Magasins']].map(function(o) { return '<button type="button" class="' + (galOnglet === o[0] ? 'on' : '') + '" onclick="galOngletVoir(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
   if (galOnglet === 'stock') h += galStkHtml(s) + galSemaineHtml(s.data);
   else if (galOnglet === 'magasins') h += galResteHtml(s.data, s.iso) + galMagasinsHtml(s.data);
@@ -343,7 +343,61 @@ function renderGalettes() {
       + '<button type="button" class="metro-btn" onclick="galImprimer()">🖨 A4</button><button type="button" class="metro-btn" onclick="galCharger(galState.iso)">🔄</button></div>';
   }
   mc.innerHTML = h;
+  galColsAppliquer(mc);
 }
+// v20.452 (Phil, 30/12) — appui long sur le titre d'une colonne : la mettre en premier ou la cacher. Retenu par site, sur la tablette.
+function galColsTable(t) { return ['gal-t', 'gal-c', 'gal-k', 'gal-v', 'gal-b'].find(function(c) { return t.classList.contains(c); }) || null; }   // les 7 jours (gal-s) ne bougent pas
+function galColsLire(id) { let o = null; try { o = JSON.parse(localStorage.getItem('lbdd_gal_cols_' + currentBoutique + '_' + id)); } catch (e) {} return { ordre: (o && o.ordre) || [], cache: (o && o.cache) || [] }; }
+function galColsEcrire(id, o) { try { localStorage.setItem('lbdd_gal_cols_' + currentBoutique + '_' + id, JSON.stringify(o)); } catch (e) {} }
+function galColNom(th) { return Array.from(th.childNodes).filter(function(n) { return n.nodeType === 3; }).map(function(n) { return n.textContent; }).join('').replace(/✓/g, '').replace(/ (dim|lun|mar|mer|jeu|ven|sam)\.? \d+$/, '').trim(); }   // « Voulu dim 3 » → « Voulu » : le réglage tient d'un jour à l'autre
+function galColsAppliquer(mc) {
+  mc.querySelectorAll('table.pw-grid').forEach(function(t) {
+    const id = galColsTable(t); if (!id) return;
+    const o = galColsLire(id), ths = Array.from(t.tHead.rows[0].cells), noms = ths.map(galColNom), n = ths.length;
+    const rang = function(i) { const k = o.ordre.indexOf(noms[i]); return i === 0 ? -1 : k === -1 ? 99 : k; };   // « Galette » reste toujours à gauche
+    const idx = noms.map(function(x, i) { return i; }).sort(function(a, b) { return rang(a) - rang(b) || a - b; });
+    let caches = noms.filter(function(x, i) { return i && o.cache.indexOf(x) !== -1; });
+    if (caches.length >= n - 1) caches = [];   // jamais un tableau vide
+    ths.forEach(function(th, i) { if (i) { th.setAttribute('data-galcol', noms[i]); th.setAttribute('data-galtab', id); } });
+    if (!caches.length && !o.ordre.length) return;
+    Array.from(t.rows).forEach(function(r) {
+      const c = Array.from(r.cells);
+      if (c.length !== n) { if (c.length === 1) c[0].colSpan = n - caches.length; return; }
+      idx.forEach(function(i) { r.appendChild(c[i]); c[i].style.display = caches.indexOf(noms[i]) !== -1 ? 'none' : ''; });
+    });
+    if (caches.length) t.insertAdjacentHTML('afterend', '<button type="button" class="gal-ann gal-cachees" onclick="galColsTout(\'' + id + '\')">👁 Caché : ' + escapeHtml(caches.join(', ')) + ' · réafficher</button>');
+  });
+}
+function galColsTout(id) { const o = galColsLire(id); o.cache = []; galColsEcrire(id, o); renderGalettes(); }
+function galColsFermer() { const el = document.getElementById('gal-cols-modal'); if (el) el.remove(); }
+function galColsChoix(quoi) {
+  const el = document.getElementById('gal-cols-modal'); if (!el) return;
+  const id = el.dataset.tab, nom = el.dataset.col, o = galColsLire(id), sans = function(L) { return L.filter(function(x) { return x !== nom; }); };
+  if (quoi === 'premier') { o.ordre = [nom].concat(sans(o.ordre)); o.cache = sans(o.cache); }
+  else if (quoi === 'cacher') o.cache = sans(o.cache).concat(nom);
+  else { o.ordre = []; o.cache = []; }
+  galColsEcrire(id, o); galColsFermer(); renderGalettes();
+}
+function galColsMenu(th) {
+  galColsFermer();
+  const visibles = Array.from(th.parentNode.cells).filter(function(x) { return x.style.display !== 'none'; }).length - 1, o = galColsLire(th.dataset.galtab);
+  const el = document.createElement('div'); el.id = 'gal-cols-modal'; el.className = 'modal-overlay show'; el.dataset.tab = th.dataset.galtab; el.dataset.col = th.dataset.galcol;
+  el.innerHTML = '<div class="modal gal-cm"><div class="modal-title">Colonne « ' + escapeHtml(th.dataset.galcol) + ' »</div>'
+    + '<button type="button" class="btn-gold" onclick="galColsChoix(\'premier\')">Mettre en premier</button>'
+    + (visibles > 1 ? '<button type="button" class="metro-btn" onclick="galColsChoix(\'cacher\')">Cacher</button>' : '')
+    + (o.ordre.length || o.cache.length ? '<button type="button" class="metro-btn" onclick="galColsChoix(\'tout\')">Remettre comme au départ</button>' : '')
+    + '<button type="button" class="metro-btn" onclick="galColsFermer()">Annuler</button></div>';
+  document.body.appendChild(el);
+}
+(function() {
+  let t = null, x0 = 0, y0 = 0;
+  const stop = function() { if (t) { clearTimeout(t); t = null; } };
+  const th = function(e) { return e.target && e.target.closest ? e.target.closest('th[data-galcol]') : null; };
+  document.addEventListener('pointerdown', function(e) { stop(); const c = th(e); if (!c) return; x0 = e.clientX; y0 = e.clientY; t = setTimeout(function() { t = null; galColsMenu(c); }, 550); });
+  document.addEventListener('pointermove', function(e) { if (t && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) stop(); });
+  ['pointerup', 'pointercancel', 'scroll'].forEach(function(n) { document.addEventListener(n, stop, true); });
+  document.addEventListener('contextmenu', function(e) { if (th(e)) e.preventDefault(); });
+})();
 function galImprimer() {
   const s = galState; if (!s || !s.data) return;
   _printDocument('<style>body{font-family:Georgia,serif;color:#222}h1{font-size:19px;margin:0 0 6px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #999;padding:4px 5px;text-align:center;vertical-align:top}'
