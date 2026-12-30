@@ -223,15 +223,24 @@ export const tests = [{
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
   }
 }, {
-  name: 'v20.452 👑 Galettes — appui long sur une colonne : en premier, cachée, retenu par site',
+  name: 'v20.453 👑 Galettes — appui long sur une colonne : on la glisse, on la cache, retenu par site',
   fn: async (ctx) => {
     const page = await ouvrir(ctx, 'veigne', 'galettes');
     await page.waitForSelector('.gal-b th[data-galcol]', { timeout: 5000 });
     const cols = () => page.evaluate(() => [...document.querySelector('.gal-b thead tr').cells].filter((c) => c.style.display !== 'none').map(galColNom));
-    const long = async (nom) => { const b = await page.locator('.gal-b th[data-galcol="' + nom + '"]').first().boundingBox(); await page.mouse.move(b.x + 10, b.y + 8); await page.mouse.down(); await page.waitForSelector('#gal-cols-modal', { timeout: 2000 }); await page.mouse.up(); };
+    const tete = (nom) => page.locator('.gal-b th[data-galcol="' + nom + '"]').first();
+    const prendre = async (nom) => { const b = await tete(nom).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + 8); await page.mouse.down(); await page.waitForSelector('.gal-tenue', { timeout: 2000 }); return b; };
+    const long = async (nom) => { await prendre(nom); await page.mouse.up(); await page.waitForSelector('#gal-cols-modal', { timeout: 2000 }); };
+    const glisser = async (nom, vers) => { const v = await tete(vers).boundingBox(), b = await prendre(nom); const x = v.x > b.x ? v.x + v.width - 5 : v.x + 5; await page.mouse.move(x, b.y + 8, { steps: 8 }); await page.mouse.up(); };
     const choix = (txt) => page.locator('#gal-cols-modal button', { hasText: txt }).click();
     assertEq(await cols(), ['Galette', '① Cuites qui restent', '② À cuire', 'Voulu'], 'départ');
-    await long('② À cuire'); await choix('Mettre en premier');
+    await glisser('① Cuites qui restent', 'Voulu');
+    assertEq(await cols(), ['Galette', '② À cuire', 'Voulu', '① Cuites qui restent'], 'glissée au bout');
+    assert(!(await page.evaluate(() => document.querySelector('#gal-cols-modal'))), 'glisser n\'ouvre pas la fenêtre');
+    await glisser('Voulu', '② À cuire');
+    assertEq(await cols(), ['Galette', 'Voulu', '② À cuire', '① Cuites qui restent'], 'glissée à gauche');
+    assert(await page.evaluate(() => document.querySelector('.gal-b tr[data-g="gal_frangipane_6"]').cells[1].querySelector('[data-k="voulu"]')), 'les cases suivent');
+    await glisser('② À cuire', 'Voulu');
     assertEq((await cols())[1], '② À cuire', 'en premier');
     assert(await page.evaluate(() => document.querySelector('.gal-b tr[data-g="gal_frangipane_6"]').cells[1].classList.contains('gal-cuire')), 'les lignes suivent');
     await long('① Cuites qui restent'); await choix('Cacher');
@@ -242,6 +251,17 @@ export const tests = [{
     assertEq(await page.evaluate(() => Object.keys(localStorage).filter((k) => /gal_cols/.test(k))), ['lbdd_gal_cols_veigne_gal-b'], 'un réglage par site');
     await page.locator('.gal-cachees').first().click();
     assertEq((await cols()).length, 4, 'réaffichée');
+    // au doigt (tablette) : la page ne défile pas pendant le glissement, même un peu de travers
+    const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await page.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 0); });
+    const doigt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const b1 = await tete('② À cuire').boundingBox(), b2 = await tete('Voulu').boundingBox(), y = b1.y + 8;
+    await doigt('touchStart', b1.x + 30, y); await page.waitForSelector('.gal-tenue', { timeout: 2000 });
+    for (let k = 1; k <= 10; k++) await doigt('touchMove', b1.x + 30 + (b2.x + b2.width - 40 - b1.x) * k / 10, y + k * 4);
+    if (process.env.CAPTURE4) await page.screenshot({ path: process.env.CAPTURE4 });
+    await doigt('touchEnd'); await page.waitForFunction(() => !document.querySelector('.gal-tenue'));
+    const c4 = await cols(); assert(c4.indexOf('Voulu') < c4.indexOf('② À cuire'), 'au doigt : ' + c4);
+    assertEq(await page.evaluate(() => scrollY), 0, 'pas de défilement');
     // Local : colonnes des boutiques, détail à la bonne largeur
     const p2 = await ouvrir(ctx, 'local', 'galettes');
     await p2.waitForSelector('.gal-t th[data-galcol]', { timeout: 5000 });

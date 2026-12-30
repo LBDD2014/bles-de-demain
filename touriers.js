@@ -345,7 +345,7 @@ function renderGalettes() {
   mc.innerHTML = h;
   galColsAppliquer(mc);
 }
-// v20.452 (Phil, 30/12) — appui long sur le titre d'une colonne : la mettre en premier ou la cacher. Retenu par site, sur la tablette.
+// v20.452-453 (Phil, 30/12) — appui long sur le titre d'une colonne, puis glisser : elle se décale. Relâcher sans glisser : la cacher. Retenu par site, sur la tablette.
 function galColsTable(t) { return ['gal-t', 'gal-c', 'gal-k', 'gal-v', 'gal-b'].find(function(c) { return t.classList.contains(c); }) || null; }   // les 7 jours (gal-s) ne bougent pas
 function galColsLire(id) { let o = null; try { o = JSON.parse(localStorage.getItem('lbdd_gal_cols_' + currentBoutique + '_' + id)); } catch (e) {} return { ordre: (o && o.ordre) || [], cache: (o && o.cache) || [] }; }
 function galColsEcrire(id, o) { try { localStorage.setItem('lbdd_gal_cols_' + currentBoutique + '_' + id, JSON.stringify(o)); } catch (e) {} }
@@ -358,7 +358,7 @@ function galColsAppliquer(mc) {
     const idx = noms.map(function(x, i) { return i; }).sort(function(a, b) { return rang(a) - rang(b) || a - b; });
     let caches = noms.filter(function(x, i) { return i && o.cache.indexOf(x) !== -1; });
     if (caches.length >= n - 1) caches = [];   // jamais un tableau vide
-    ths.forEach(function(th, i) { if (i) { th.setAttribute('data-galcol', noms[i]); th.setAttribute('data-galtab', id); } });
+    ths.forEach(function(th, i) { if (i) { th.setAttribute('data-galcol', noms[i]); th.setAttribute('data-galtab', id); th.addEventListener('touchmove', function(e) { if (galColDrag) e.preventDefault(); }, { passive: false }); } });
     if (!caches.length && !o.ordre.length) return;
     Array.from(t.rows).forEach(function(r) {
       const c = Array.from(r.cells);
@@ -373,8 +373,7 @@ function galColsFermer() { const el = document.getElementById('gal-cols-modal');
 function galColsChoix(quoi) {
   const el = document.getElementById('gal-cols-modal'); if (!el) return;
   const id = el.dataset.tab, nom = el.dataset.col, o = galColsLire(id), sans = function(L) { return L.filter(function(x) { return x !== nom; }); };
-  if (quoi === 'premier') { o.ordre = [nom].concat(sans(o.ordre)); o.cache = sans(o.cache); }
-  else if (quoi === 'cacher') o.cache = sans(o.cache).concat(nom);
+  if (quoi === 'cacher') o.cache = sans(o.cache).concat(nom);
   else { o.ordre = []; o.cache = []; }
   galColsEcrire(id, o); galColsFermer(); renderGalettes();
 }
@@ -383,19 +382,48 @@ function galColsMenu(th) {
   const visibles = Array.from(th.parentNode.cells).filter(function(x) { return x.style.display !== 'none'; }).length - 1, o = galColsLire(th.dataset.galtab);
   const el = document.createElement('div'); el.id = 'gal-cols-modal'; el.className = 'modal-overlay show'; el.dataset.tab = th.dataset.galtab; el.dataset.col = th.dataset.galcol;
   el.innerHTML = '<div class="modal gal-cm"><div class="modal-title">Colonne « ' + escapeHtml(th.dataset.galcol) + ' »</div>'
-    + '<button type="button" class="btn-gold" onclick="galColsChoix(\'premier\')">Mettre en premier</button>'
+    + '<div class="modal-sub">Pour la décaler : garde le doigt appuyé, puis glisse.</div>'
     + (visibles > 1 ? '<button type="button" class="metro-btn" onclick="galColsChoix(\'cacher\')">Cacher</button>' : '')
     + (o.ordre.length || o.cache.length ? '<button type="button" class="metro-btn" onclick="galColsChoix(\'tout\')">Remettre comme au départ</button>' : '')
     + '<button type="button" class="metro-btn" onclick="galColsFermer()">Annuler</button></div>';
   document.body.appendChild(el);
 }
+let galColDrag = null;   // { th, bouge }
+function galColGlisser(x) {   // les voisines passent de l'autre côté dès que le doigt dépasse leur milieu ; la colonne tenue ne quitte jamais la page
+  const d = galColDrag, vis = function() { return Array.from(d.th.parentNode.cells).filter(function(c, i) { return i && c.style.display !== 'none'; }); };
+  for (let n = 0; n < 20; n++) {
+    const L = vis(), i = L.indexOf(d.th), mil = function(c) { const r = c.getBoundingClientRect(); return r.left + r.width / 2; };
+    const dr = L[i + 1] && x > mil(L[i + 1]), ga = L[i - 1] && x < mil(L[i - 1]); if (!dr && !ga) return;
+    const a = d.th.cellIndex, b = (dr ? L[i + 1] : L[i - 1]).cellIndex, nb = d.th.parentNode.cells.length;
+    Array.from(d.th.closest('table').rows).forEach(function(r) {
+      if (r.cells.length !== nb) return;
+      if (dr) r.insertBefore(r.cells[b], r.cells[a]); else r.insertBefore(r.cells[b], r.cells[a].nextSibling);
+    });
+    d.bouge = true;
+  }
+}
+function galColPoser() {
+  const d = galColDrag; galColDrag = null; if (!d) return;
+  d.th.closest('table').classList.remove('gal-glisse'); d.th.classList.remove('gal-tenue');
+  if (!d.bouge) { galColsMenu(d.th); return; }
+  const id = d.th.dataset.galtab, o = galColsLire(id), noms = Array.from(d.th.parentNode.cells).slice(1).map(galColNom);
+  o.ordre = noms.concat(o.ordre.filter(function(x) { return noms.indexOf(x) === -1; }));   // une colonne absente ce jour-là (marché) garde un rang
+  galColsEcrire(id, o); renderGalettes();
+}
 (function() {
   let t = null, x0 = 0, y0 = 0;
   const stop = function() { if (t) { clearTimeout(t); t = null; } };
   const th = function(e) { return e.target && e.target.closest ? e.target.closest('th[data-galcol]') : null; };
-  document.addEventListener('pointerdown', function(e) { stop(); const c = th(e); if (!c) return; x0 = e.clientX; y0 = e.clientY; t = setTimeout(function() { t = null; galColsMenu(c); }, 550); });
-  document.addEventListener('pointermove', function(e) { if (t && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) stop(); });
-  ['pointerup', 'pointercancel', 'scroll'].forEach(function(n) { document.addEventListener(n, stop, true); });
+  document.addEventListener('pointerdown', function(e) {
+    stop(); const c = th(e); if (!c) return; x0 = e.clientX; y0 = e.clientY;
+    t = setTimeout(function() { t = null; if (!c.isConnected) return; galColDrag = { th: c, bouge: false }; c.classList.add('gal-tenue'); c.closest('table').classList.add('gal-glisse'); if (navigator.vibrate) navigator.vibrate(20); }, 450);
+  });
+  document.addEventListener('pointermove', function(e) {
+    if (galColDrag) { if (galColDrag.th.isConnected) galColGlisser(e.clientX); else galColDrag = null; return; }
+    if (t && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) stop();
+  });
+  document.addEventListener('scroll', stop, true);
+  ['pointerup', 'pointercancel'].forEach(function(n) { document.addEventListener(n, function() { stop(); if (galColDrag && !galColDrag.th.isConnected) galColDrag = null; galColPoser(); }, true); });
   document.addEventListener('contextmenu', function(e) { if (th(e)) e.preventDefault(); });
 })();
 function galImprimer() {
