@@ -228,7 +228,7 @@ function galTableHtml(D, iso, papier) {
   const nc = 7 + mids.length;
   let tot = 0;
   const veCru = L.filter(function(r) { return !r.frang && r.cells.veigne.crue; }).map(function(r) { return galFamNom(r.p); }).filter(function(x, i, a) { return a.indexOf(x) === i; });
-  [['🥐 FRANGIPANE — envoyées CRUES à Veigné et Tours (elles cuisent le soir), cuites pour le reste', true], ['🏭 SPÉCIALES — faites au Local, envoyées cuites' + (veCru.length ? ' · sauf ' + escapeHtml(veCru.join(', ')) + ' : CRUE à Veigné' : ''), false]].forEach(function(g) {
+  [['🥐 FRANGIPANE — CRUES pour Veigné et Tours, cuites pour le reste', true], ['🏭 SPÉCIALES — faites au Local, envoyées cuites' + (veCru.length ? ' · sauf ' + escapeHtml(veCru.join(', ')) + ' : CRUE à Veigné' : ''), false]].forEach(function(g) {
     const R = L.filter(function(r) { return r.frang === g[1]; }); if (!R.length) return;
     h += '<tr class="pw-site"><td colspan="' + nc + '">' + g[0] + '</td></tr>';
     R.forEach(function(r) {
