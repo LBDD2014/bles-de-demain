@@ -267,6 +267,7 @@ function mcChangements() {
 }
 async function mcValider() {
   if (!mcEd || mcEd.saving || mcProbleme()) return;
+  if (refuse1erJanvier(currentMarketDate)) return;
   mcEd.saving = true; mcRender();
   const L = mcListeApres(), lot = 'lot_' + Date.now().toString(36);
   const aSupprimer = marcheCmd.list.filter(function(l) { return L.garder.indexOf(l) === -1; });
