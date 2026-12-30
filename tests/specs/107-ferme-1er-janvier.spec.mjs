@@ -17,6 +17,29 @@ async function pro(ctx, quand) {
   return page;
 }
 export const tests = [
+  { name: '1er mai — pareil : jour fermé, message « Bon 1er mai », rendez-vous le premier jour ouvert de la boutique, équipe refusée, Local et marchés fermés', fn: async (ctx) => {
+    const page = await pro(ctx, '2027-04-28T12:00:00');
+    const r = await page.evaluate(async () => {
+      const lire = () => (document.querySelector('.voeux') || {}).textContent || '';
+      const out = { v: lire(), st: Object.fromEntries(dateStates().map((x) => [x.iso, x.state])) };
+      etabs[0].boutique_principale = 'tours'; etabs[0].boutique_secours = null; joursOff = { tours: [6] }; render(); out.tours = lire();
+      etabs[0].boutique_principale = 'local'; joursOff = {};
+      go('order'); draft.date = '2027-05-01'; draft.qty.x = { vt_trad: 5 }; await saveOrder(); out.n = window.__mockDB.pro_orders.length;
+      return out;
+    });
+    assert(/Bon 1er mai/.test(r.v) && /samedi 1er mai/.test(r.v) && /dimanche 2 mai/.test(r.v) && !/année/.test(r.v), 'message : ' + r.v);
+    assert(/lundi 3 mai/.test(r.tours), 'client de Tours (fermé le dimanche) : ' + r.tours);
+    assert(r.st['2027-05-01'] === 'ferme' && r.st['2027-04-30'] === 'open' && r.st['2027-05-02'] === 'open' && r.n === 0, 'jours : ' + JSON.stringify(r));
+    await page.close();
+    const p2 = await preparePage(ctx, { db: db(), nowMs: le('2027-04-28T10:00:00') });
+    await gotoApp(p2); await enterBoutique(p2, 'veigne');
+    const e = await p2.evaluate(async () => ({
+      pro: (await saveProOrderSplit({ pro: window.__mockDB.pros[0], date: '2027-05-01', statut: 'confirme', items: [{ product_id: 'vt_trad', qty: 5 }], editingId: null, forceSource: 'veigne' })).error,
+      ouvert: ['local', 'veigne', 'tours', 'saint-avertin', 'amboise', 'beaujardin'].filter((b) => boutiqueOuverte(b, '2027-05-01').ouvert), refuse: refuseJourFerme('2027-05-01'), passe: refuseJourFerme('2027-05-02'),
+    }));
+    assert(/1er mai/.test(e.pro) && !e.ouvert.length && e.refuse === true && e.passe === false, 'équipe : ' + JSON.stringify(e));
+    await p2.close();
+  } },
   { name: 'Page pro — le 1er janvier est « fermé », impossible à valider, mot de bonne année et rendez-vous le samedi 2', fn: async (ctx) => {
     const page = await pro(ctx, '2026-12-30T12:00:00');
     const v = await page.evaluate(() => (document.querySelector('.voeux') || {}).textContent || '');

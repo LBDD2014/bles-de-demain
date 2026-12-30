@@ -3264,7 +3264,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
-<script src="marche-carnet.js?v=20.457"></script>
+<script src="marche-carnet.js?v=20.458"></script>
 <script src="touriers.js?v=20.456"></script><script src="galettes-stock.js?v=20.451"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.451"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -3277,7 +3277,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.457';
+const APP_VERSION  = 'v20.458';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],
@@ -7324,13 +7324,10 @@ function boutiqueOuverte(boutique, iso) {
   if (!nom) return { ferie: false, ouvert: true, matin: false, nom: null, raison: '' };
   if (iso.slice(5) === '01-01')
     return { ferie: true, ouvert: false, matin: false, nom: nom, raison: 'Fermé — toutes les boutiques le 1er janvier' };
-  // v20.232 — 1er MAI (Phil, 27/08) : « les 3 boutiques sont fermées au 1er mai »,
-  // quel que soit le jour de la semaine. Sans ça, Veigné (« toujours ouvert ») et
-  // Saint-Avertin (« ouvert sauf lundi ») étaient annoncés ouverts.
-  // ⚠️ Le Local et les marchés ne sont PAS tranchés : ils restent sur la règle
-  // générale (ouvert le matin) — à confirmer par Phil.
-  if (iso.slice(5) === '05-01' && ['veigne', 'tours', 'saint-avertin'].indexOf(boutique) !== -1)
-    return { ferie: true, ouvert: false, matin: false, nom: nom, raison: 'Fermé — les 3 boutiques le 1er mai' };
+  // v20.232 puis v20.458 — 1er MAI : les 3 boutiques (Phil, 27/08), puis « pareil que le 1er janvier » (Phil, 30/12) :
+  // Le Local et les marchés aussi, quel que soit le jour de la semaine.
+  if (iso.slice(5) === '05-01')
+    return { ferie: true, ouvert: false, matin: false, nom: nom, raison: 'Fermé — partout le 1er mai' };
   const dow = new Date(iso + 'T12:00').getDay(); // 0=dim, 1=lundi
   if (boutique === 'tours')
     return { ferie: true, ouvert: false, matin: false, nom: nom, raison: 'Tours fermé les jours fériés (pas de livraison pros)' };
@@ -11615,7 +11612,7 @@ return result;
 }
 
 async function upsertMarketEntry(pid) {
-if (refuse1erJanvier(currentMarketDate)) return;
+if (refuseJourFerme(currentMarketDate)) return;
 setSyncStatus('syncing');
 const d = marketEntriesData[pid] || {};
 const marche = d.marche === '' || d.marche == null ? null : parseQty(d.marche);
@@ -11696,7 +11693,7 @@ renderMarket();
 }
 
 async function copyFromLastMarket() {
-if (refuse1erJanvier(currentMarketDate)) return;
+if (refuseJourFerme(currentMarketDate)) return;
 // Meme marche, semaine d'avant - on ne reprend que le volume "Marché" (walk-in)
 // et les notes produit. Les commandes clients ne se reportent pas (specifiques chaque semaine).
 // v20.423 — le dernier marché tenu avant ce jour (14 jours), pas 7 jours pile : un marché déplacé (Amboise jeudi 24/12,
@@ -12154,7 +12151,7 @@ function mfEdAjouterClient() {
 }
 async function mfEdEnregistrer() {
   const s = marcheFeuille; if (!mfEd || mfEd.busy || !s) return;
-  if (refuse1erJanvier(s.date)) return;
+  if (refuseJourFerme(s.date)) return;
   mfEd.busy = true; mfEdRender();
   try {
     const pid = mfEd.pid;
@@ -12502,8 +12499,8 @@ html += '<div class="prod-kpi-bar">'
 + '<div class="prod-kpi"><div class="prod-kpi-val" style="color:var(--red)">' + formatQty(totalPertes) + '</div><div class="prod-kpi-lbl">Pertes</div></div>'
 + '</div>';
 
-// v20.457 — pas de marché le 1er janvier
-if (jourFermeMaison(currentMarketDate)) html += '<div class="ferie-bar ferme">🔒 <strong>1er janvier</strong> — fermé, pas de marché : choisis un autre jour. Rien ne s\'enregistre à cette date.</div>';
+// v20.457 — pas de marché le 1er janvier ni le 1er mai
+if (jourFermeMaison(currentMarketDate)) html += '<div class="ferie-bar ferme">🔒 <strong>' + jourFermeMaison(currentMarketDate) + '</strong> — fermé, pas de marché : choisis un autre jour. Rien ne s\'enregistre à cette date.</div>';
 // Bouton reprendre la semaine d'avant
 html += '<div class="copy-stock-box">'
 
@@ -17246,12 +17243,13 @@ async function loadJoursOff(force) {
   joursOffBySite = out; joursOffLoadedAt = Date.now();
   return out;
 }
-// v20.457 — 1er janvier : tout est fermé (Phil, 30/12) : pros, clients, livraisons, marchés. true = refusé, avec un message.
-function jourFermeMaison(iso) { return String(iso || '').slice(5) === '01-01'; }
-const FERME_1ER_JANVIER = 'Fermé le 1er janvier : choisis un autre jour';
-function refuse1erJanvier(iso) {
+// v20.457 / v20.458 — 1er janvier et 1er mai : tout est fermé (Phil, 30/12) : pros, clients, livraisons, marchés. true = refusé, avec un message.
+const JOURS_FERMES_MAISON = { '01-01': '1er janvier', '05-01': '1er mai' };
+function jourFermeMaison(iso) { return JOURS_FERMES_MAISON[String(iso || '').slice(5)] || ''; }   // nom du jour, ou '' = ouvert
+function fermeMaisonTexte(iso) { return 'Fermé le ' + jourFermeMaison(iso) + ' : choisis un autre jour'; }
+function refuseJourFerme(iso) {
   if (!jourFermeMaison(iso)) return false;
-  setSyncStatus('ok'); showToast(FERME_1ER_JANVIER, 'error');
+  setSyncStatus('ok'); showToast(fermeMaisonTexte(iso), 'error');
   return true;
 }
 function siteFermeLeJour(site, iso, joursOff) {
@@ -17315,7 +17313,7 @@ function proOrderSiblings(orders, o) {
 //           Sinon un site fermé ce jour-là (fab_jours_off) bascule sur le secours de la fiche, sinon Veigné.
 //           Renvoie aussi bascules : [{ de, vers }] pour prévenir l'équipe.
 async function saveProOrderSplit(opts) {
-  if (jourFermeMaison(opts.date) && opts.statut !== 'annule') return { error: FERME_1ER_JANVIER };   // v20.457 — même en dépannage
+  if (jourFermeMaison(opts.date) && opts.statut !== 'annule') return { error: fermeMaisonTexte(opts.date) };   // v20.457 — même en dépannage
   const pro = opts.pro;
   const principal = pro.boutique_principale || 'local';
   const joursOff = opts.forceSource ? {} : await loadJoursOff();
@@ -23420,7 +23418,7 @@ if (!d.id) {
 if (d.paiement === 'acompte' && !(parseQty(d.acompte_montant) > 0)) { showToast('Montant de l\'acompte ?', 'error'); return; }
 if (!d.pickup_date) { showToast('Date de retrait obligatoire', 'error'); return; }
 // v20.457 — fermé le 1er janvier (une commande annulée reste modifiable)
-if (d.status !== 'annulee' && refuse1erJanvier(d.pickup_date)) return;
+if (d.status !== 'annulee' && refuseJourFerme(d.pickup_date)) return;
 if (d.livraison && !String(d.livraison_adresse || '').trim()) { showToast('Adresse de livraison obligatoire', 'error'); return; }   // v20.443
 const cleanItems = (d.items || []).filter(function(it) {
 return (it.product_id || (it.product_name_custom && it.product_name_custom.trim()));
@@ -25818,7 +25816,7 @@ customer_name: '',
 customer_phone: '',
 paiement: 'non_regle',      // v20.185 — non_regle | acompte | regle
 acompte_montant: '',
-pickup_date: jourFermeMaison(selectedSpecialDay || currentSpecialWeekStart) ? addDays(selectedSpecialDay || currentSpecialWeekStart, 1) : (selectedSpecialDay || currentSpecialWeekStart),   // v20.457 — jamais le 1er janvier
+pickup_date: jourFermeMaison(selectedSpecialDay || currentSpecialWeekStart) ? addDays(selectedSpecialDay || currentSpecialWeekStart, 1) : (selectedSpecialDay || currentSpecialWeekStart),   // v20.457 — jamais un jour fermé
 pickup_time: '',
 status: 'confirmee',
 notes: '',
