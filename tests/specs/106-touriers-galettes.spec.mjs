@@ -41,7 +41,8 @@ const ouvrir = async (ctx, b, vue) => {
   await page.evaluate(async ([v, j]) => { currentReapproDate = j; await setVue(v); }, [vue, J]);
   return page;
 };
-const lignes = (page) => page.evaluate(() => { const o = {}; document.querySelectorAll('.gal-t tr[data-g], .gal-c tr[data-g]').forEach((tr) => { const k = (tr.closest('.gal-c') ? 'cartons ' : '') + tr.dataset.g; o[k] = [...tr.querySelectorAll('td')].slice(1).map((c) => c.innerText.replace(/\s+/g, ' ').trim()); }); return o; });
+// chiffres du Local, lus sur la feuille A4 (mêmes calculs que la page)
+const lignes = (page) => page.evaluate(() => { const o = {}, w = document.createElement('div'); w.style.position = 'absolute'; w.innerHTML = galFaireHtml(galState.data, galState.iso); document.body.appendChild(w); w.querySelectorAll('.gal-t tr[data-g], .gal-c tr[data-g]').forEach((tr) => { const k = (tr.closest('.gal-c') ? 'cartons ' : '') + tr.dataset.g; o[k] = [...tr.querySelectorAll('td')].slice(1).map((c) => c.innerText.replace(/\s+/g, ' ').trim()); }); w.remove(); return o; });
 export const tests = [{
   name: 'v20.444 St-Avertin — le 2 janvier (fermé le 1er) = un mardi : gâteaux comptés à Veigné, bandeau ; le 3 : non',
   fn: async (ctx) => {
@@ -78,10 +79,10 @@ export const tests = [{
   name: 'v20.451 👑 Galettes au Local — à cuire / cartons commandés, détail d\'un appui, 📦 Envoyer, trois boutons',
   fn: async (ctx) => {
     const page = await ouvrir(ctx, 'local', 'galettes');
-    await page.waitForSelector('.gal-t tr[data-g]', { timeout: 5000 });
+    await page.waitForSelector('.gal-v tr[data-g]', { timeout: 5000 });
     // hollandaise : Veigné 5 − 2 de reste + 1 client = 4, Tours 2, St-Av 4 − 1 = 3 ; frangipane crue : les cartons commandés, jamais le voulu
     assertEq(await lignes(page), { gal_hollandaise_6: ['9', '4', '2', '3'], 'cartons gal_frangipane_6': ['2 60 galettes', '1 30 galettes'] }, 'tableaux');
-    await page.evaluate(() => document.querySelector('.gal-t tr[data-g]').click());
+    await page.evaluate(() => document.querySelector('.gal-v tr[data-g="gal_hollandaise_6"] .gal-loc').click());
     const det = await page.evaluate(() => document.querySelector('.gal-det').innerText);
     assert(/Veigné · vitrine 5 − 2 de reste/.test(det) && /10:30 M\. Galette ×1 · Veigné/.test(det), 'détail : ' + det);
     assertEq(await page.evaluate(() => [galJoursCouverts('veigne', '2026-12-31'), galJoursCouverts('tours', '2027-01-02'), galJoursCouverts('veigne', '2027-01-02'), galJoursCouverts('veigne', '2027-01-03')]),
@@ -89,9 +90,9 @@ export const tests = [{
     // le Local n'a qu'1 carton : il corrige l'envoi
     await page.evaluate(() => { galEnvoiOuvrir('veigne'); galEnvoiQ(galEnvoi.L.findIndex((x) => x.pid === 'gal_frangipane_6_cru'), 0, '1'); document.getElementById('gal-env-ok').click(); });
     await page.waitForFunction(() => { const f = (p) => window.__mockDB.reappros.find((x) => x.product_id === p && x.boutique_id === 'veigne'); return f('gal_frangipane_6_cru').commander === '1' && f('gal_hollandaise_6') && f('gal_hollandaise_6').commander === '3'; });
-    await page.waitForFunction(() => /Veigné ✓/.test((document.querySelector('.gal-t thead') || {}).textContent || ''));
+    await page.waitForFunction(() => /Veigné ✓/.test((document.querySelector('.gal-v thead') || {}).textContent || ''));
     assertEq((await lignes(page))['cartons gal_frangipane_6'][0], '1 30 galettes', 'carton corrigé');
-    for (const o of ['stock', 'magasins', 'faire']) { await page.evaluate((o) => galOngletVoir(o), o); assertEq(await page.evaluate(() => ['.gal-t', '.gal-k', '.gal-v'].map((x) => !!document.querySelector(x))), [o === 'faire', o === 'stock', o === 'magasins'], 'bouton ' + o); }
+    for (const o of ['stock', 'magasins']) { await page.evaluate((o) => galOngletVoir(o), o); assertEq(await page.evaluate(() => ['.gal-k', '.gal-v', '.gal-c'].map((x) => !!document.querySelector(x))), [o === 'stock', o === 'magasins', o === 'magasins'], 'bouton ' + o); }
     await page.evaluate(() => setVue('prod_tour'));
     const rl = await page.evaluate(async (j) => { openRecapLocal('tour', j); for (let i = 0; i < 80 && !(rlState && rlState.data); i++) await new Promise((k) => setTimeout(k, 50)); return rlLignes().find((x) => x.key === 'gal_frangipane_6_cru').total; }, J);
     assertEq(rl, 60, 'récap touriers : 2 cartons');
@@ -108,9 +109,9 @@ export const tests = [{
     o('x', 'tours', 'gal_frangipane_6', 1); o('y', 'veigne', 'gal_hollandaise_6', 1);
     const go = async (b, vue, now, iso) => { const page = await preparePage(ctx, { db: JSON.parse(JSON.stringify(D)), nowMs: Date.parse(now) }); await gotoApp(page); await enterBoutique(page, b); await page.evaluate(async ([v, j]) => { currentReapproDate = j; await setVue(v); }, [vue, iso]); return page; };
     let page = await go('local', 'galettes', '2026-12-31T06:00:00+01:00', N31);
-    await page.waitForSelector('.gal-t tr[data-g]', { timeout: 5000 });
+    await page.waitForSelector('.gal-v tr[data-g]', { timeout: 5000 });
     assertEq(await lignes(page), { gal_frangipane_6: ['25', '6', '7', '6', '6'], gal_hollandaise_6: ['1', '1', '·', '·', '·'] }, 'le 31');
-    assertEq(await page.evaluate(() => [...document.querySelectorAll('.gal-t thead .gal-nb')].map((x) => x.innerText)), ['26', '7', '7', '6', '6'], 'totaux au-dessus de chaque boutique');
+    assertEq(await page.evaluate(() => [...document.querySelectorAll('.gal-v thead .gal-nb')].map((x) => x.innerText)), ['26', '7', '7', '6', '6'], 'totaux au-dessus de chaque boutique');
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE });
     page = await go('veigne', 'galettes', '2026-12-30T19:00:00+01:00', '2026-12-30');
     await page.waitForSelector('.gal-b tr[data-g]', { timeout: 5000 });
@@ -151,7 +152,7 @@ export const tests = [{
     D.market_entries = [mk('amboise', V, { marche: 18, retour: 5, retour_dest: 'beaujardin' }), mk('beaujardin', J, { marche: 24 })];
     const go = async (b, vue) => { const page = await preparePage(ctx, { db: JSON.parse(JSON.stringify(D)), nowMs: NOW }); await gotoApp(page); await enterBoutique(page, b); await page.evaluate(async ([v, j]) => { currentReapproDate = j; await setVue(v); }, [vue, J]); return page; };
     let page = await go('local', 'galettes');
-    await page.waitForSelector('.gal-t tr[data-g]', { timeout: 5000 });
+    await page.waitForSelector('.gal-v tr[data-g]', { timeout: 5000 });
     const L = await lignes(page);
     assertEq([L.gal_hollandaise_6, L['cartons gal_hollandaise_6']], [['24', '·', '2', '3', '19'], ['1 30 galettes', '·']], 'Tours 2, St-Av 3, Beaujardin 24 − 5');
     await page.evaluate(() => setVue('prod_tour'));
@@ -179,7 +180,7 @@ export const tests = [{
     c = await cell('gal_hollandaise_6', 'saint-avertin'); assertEq(c[0], '4', 'St-Av'); assert(!/cuire/.test(c[1]), 'reçue cuite');
     // v20.454 — fond = lieu de cuisson, totaux par boutique (clients compris), résumé qui tombe juste
     const cu = await page.evaluate(() => ({ ve: document.querySelector('.gal-v tr[data-g="gal_frangipane_6"] td[data-s="veigne"]').className, sa: document.querySelector('.gal-v tr[data-g="gal_hollandaise_6"] td[data-s="saint-avertin"]').className,
-      col: [...document.querySelectorAll('.gal-v thead .gal-nb')].map((x) => Number(x.innerText)), tot: parseInt(document.querySelector('.gal-resume b').innerText, 10), pu: [...document.querySelectorAll('.gal-resume .gal-pu')].map((x) => parseInt(x.innerText, 10)) }));
+      loc: document.querySelector('.gal-v tr[data-g="gal_hollandaise_6"] .gal-loc').innerText.replace(/\s+/g, ' '), col: [...document.querySelectorAll('.gal-v thead .gal-nb')].slice(1).map((x) => Number(x.innerText)), tot: parseInt(document.querySelector('.gal-resume b').innerText, 10), pu: [...document.querySelectorAll('.gal-resume .gal-pu')].map((x) => parseInt(x.innerText, 10)) }));
     assertEq([cu.ve, cu.sa], ['cu-veigne', 'cu-local'], 'couleurs'); const som = (L) => L.reduce((a, b) => a + b, 0);
     assert(cu.col[0] >= 14 && som(cu.col) === cu.tot && som(cu.pu) === cu.tot, 'totaux : ' + JSON.stringify(cu));
     if (process.env.CAPTURE5) await page.screenshot({ path: process.env.CAPTURE5 });
@@ -188,7 +189,6 @@ export const tests = [{
     await page.waitForFunction(() => window.__mockDB.previs.some((x) => x.boutique_id === 'saint-avertin' && x.product_id === 'gal_hollandaise_6' && x.service_date === '2027-01-02' && Number(x.qty) === 9 && x.updated_by === 'chef_tour'));
     await set('gal_frangipane_6', 'veigne', '20');
     await page.waitForFunction(() => /cuire 19/.test(document.querySelector('.gal-v tr[data-g="gal_frangipane_6"]').innerText));
-    await page.evaluate(() => galOngletVoir('faire'));
     assertEq((await lignes(page)).gal_hollandaise_6[3], '8', 'À faire recalculé : 9 − 1');
     await page.evaluate(() => { galOngletVoir('magasins'); galJour(1); });
     await page.waitForFunction(() => galState.data && galState.iso === '2027-01-03' && document.querySelector('.gal-v'));
@@ -200,7 +200,7 @@ export const tests = [{
   name: 'v20.448 🧊 Stock de crues du Local — compter, fabriqué, cuit, cartons partis retirés, à fabriquer',
   fn: async (ctx) => {
     const page = await ouvrir(ctx, 'local', 'galettes');
-    await page.waitForSelector('.gal-t', { timeout: 5000 }); await page.evaluate(() => galOngletVoir('stock'));
+    await page.waitForSelector('.gal-v', { timeout: 5000 }); await page.evaluate(() => galOngletVoir('stock'));
     await page.waitForSelector('.gal-k tr[data-g]', { timeout: 5000 });
     const etat = (g) => page.evaluate((g) => { const t = document.querySelectorAll('.gal-k tr[data-g="' + g + '"] td'); return [t[1], t[4]].map((x) => x.innerText.replace(/\s+/g, ' ').trim()); }, g);
     const F = 'gal_frangipane_6', H = 'gal_hollandaise_6', att = (g, i, v) => page.waitForFunction(([g, i, v]) => { const t = document.querySelectorAll('.gal-k tr[data-g="' + g + '"] td')[i]; return t && t.innerText.replace(/\s+/g, ' ').trim() === v; }, [g, i, v]);
@@ -273,9 +273,9 @@ export const tests = [{
     assertEq(await page.evaluate(() => scrollY), 0, 'pas de défilement');
     // Local : colonnes des boutiques, détail à la bonne largeur
     const p2 = await ouvrir(ctx, 'local', 'galettes');
-    await p2.waitForSelector('.gal-t th[data-galcol]', { timeout: 5000 });
-    await p2.evaluate(() => { galColsEcrire('gal-t', { ordre: ['Tours'], cache: ['Veigné'] }); galDetailVoir('gal_hollandaise_6'); });
-    assertEq(await p2.evaluate(() => [[...document.querySelector('.gal-t thead tr').cells].filter((c) => c.style.display !== 'none').map(galColNom), document.querySelector('.gal-det td').colSpan]), [['Galette', 'Tours', 'Total', 'St-Av.'], 4], 'Local');
+    await p2.waitForSelector('.gal-v th[data-galcol]', { timeout: 5000 });
+    await p2.evaluate(() => { galColsEcrire('gal-v', { ordre: ['Tours'], cache: ['Veigné'] }); galDetailVoir('gal_hollandaise_6'); });
+    assertEq(await p2.evaluate(() => [[...document.querySelector('.gal-v thead tr').cells].filter((c) => c.style.display !== 'none').map(galColNom), document.querySelector('.gal-det td').colSpan]), [['Galette', 'Tours', '🔥 Local', 'St-Av.'], 4], 'Local');
     assert(page.__pageErrors.length === 0 && p2.__pageErrors.length === 0, String(page.__pageErrors) + String(p2.__pageErrors));
   }
 }];

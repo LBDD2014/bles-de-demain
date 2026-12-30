@@ -2792,13 +2792,14 @@ outline: none; border-color: var(--gold); background: white;
 .pw-grid.gal-t, .pw-grid.gal-s, .pw-grid.gal-b { width:100%; min-width:0; } .pw-grid.gal-b { table-layout:fixed; } .pw-grid.gal-t th, .pw-grid.gal-t td, .pw-grid.gal-s th, .pw-grid.gal-s td, .pw-grid.gal-b th, .pw-grid.gal-b td { min-width:0; white-space:normal; padding-left:4px; padding-right:4px; }
 .gal-k .gal-stk b { font-size:24px; color:var(--brown); } .gal-k .gal-stk.neg b { color:var(--red); } .gal-stk-neg { border-left-color:var(--red) !important; color:var(--red); font-weight:700; } .gal-k .gal-fab b { font-size:22px; color:var(--brown); }
 .gal-cuit { min-width:74px; height:46px; border:none; border-radius:9px; background:var(--gold); color:#fff; font-size:18px; font-weight:700; } .gal-ann { display:block; margin:4px auto 0; min-height:34px; border:none; background:none; color:var(--gold-dark); font-size:12.5px; text-decoration:underline; }
-.gal-ong { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:0 0 14px; } .gal-ong button { min-height:50px; border:1px solid #D9CDB0; border-radius:10px; background:#fff; color:var(--brown); font-size:15.5px; } .gal-ong button.on { background:#FFF4CF; border-color:var(--gold); font-weight:700; }
+.gal-ong { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:0 0 14px; } .gal-ong button { min-height:50px; border:1px solid #D9CDB0; border-radius:10px; background:#fff; color:var(--brown); font-size:15.5px; } .gal-ong button.on { background:#FFF4CF; border-color:var(--gold); font-weight:700; }
 th[data-galcol] { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:pointer; } .pw-grid th.gal-tenue { background:var(--gold); color:#fff; } .gal-glisse { user-select:none; -webkit-user-select:none; } .gal-cm button { display:block; width:100%; min-height:50px; margin-top:10px; } .gal-cachees { display:block; margin:8px 0; }
 .gal-tit { display:flex; justify-content:space-between; align-items:baseline; color:var(--grey); } .gal-pc { color:var(--orange); font-weight:700; font-size:14px; margin-bottom:6px; } .gal-pied { display:flex; gap:8px; margin:16px 0; } .gal-pied .btn-gold { flex:1; min-height:50px; }
 .gal-t tr[data-g] td { font-size:20px; padding-top:12px; padding-bottom:12px; vertical-align:middle; cursor:pointer; } .gal-t tr[data-g] td.pw-name, .gal-c td.pw-name { font-size:15.5px; } .gal-t tr[data-g] td.pw-tot { font-size:25px; } .gal-t tr.gal-det td { text-align:left; font-size:14px; line-height:1.7; background:#FFFDF6; }
 .pw-grid.gal-c { width:100%; min-width:0; } .gal-c td { text-align:center; font-size:22px; padding:10px 4px; white-space:normal; } .gal-c td.pw-name { text-align:left; } .gal-c small { display:block; font-size:12.5px; color:var(--grey); font-weight:400; } .gal-c th.cc-ve { color:var(--c-veigne); } .gal-c th.cc-to { color:var(--green); }
 .gal-nb { font-size:20px; line-height:1.3; } .gal-resume { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0 12px; } .gal-resume b { font-size:18px; color:var(--brown); margin-right:4px; } .gal-pu { padding:7px 13px; border-radius:16px; font-size:15px; font-weight:700; color:var(--brown); }
 .gal-pu.cu-local, .pw-grid.gal-v td.cu-local { background:#FFEFB8; } .gal-pu.cu-veigne, .pw-grid.gal-v td.cu-veigne { background:#DDD2F2; } .gal-pu.cu-tours, .pw-grid.gal-v td.cu-tours { background:#CFE5D6; } .gal-pu.cu-la { background:#ECEDEF; }
+.gal-v td.gal-loc { cursor:pointer; background:#fff; } .gal-v td.gal-loc b { font-size:25px; color:var(--blue); } .gal-v td[data-m] b, .gal-v td[data-s="autres"] b { font-size:19px; } .gal-v th.cc-mk { color:var(--orange); } .gal-v tr.gal-det td { text-align:left; font-size:14px; line-height:1.7; background:#FFFDF6; padding:10px 12px; }
 .gal-v th.cc-ve { color:var(--c-veigne); } .gal-v th.cc-to { color:var(--green); } .gal-v th.cc-sa { color:var(--c-sa); } .gal-v .gal-feu { color:var(--brown); font-size:14px; }
 .gal-aide { font-size:12.5px; color:var(--grey); margin:8px 2px 16px; line-height:1.45; } .gal-h { font-size:16px; color:var(--brown); margin:14px 0 6px; }
 .pw-grid-box { background:#fff; border-radius:14px; padding:14px; margin-top:10px; box-shadow:0 2px 8px rgba(61,43,31,0.05); }
@@ -3264,7 +3265,7 @@ td.cc-cmd .pn-na,td.cc-tr .pn-na,td.cc-mk .pn-na,td.cc-cmd .mf-cs,td.cc-tr .mf-c
 <script src="fiches-calcul.js?v=20.415"></script><!-- v20.375 — calcul ingrédients / allergènes commun avec fiches.html -->
 <script src="hygiene.js?v=20.413"></script><!-- v20.382 — 🧼 Hygiène (températures, nettoyage, étiquettes « entamé ») -->
 <script src="marche-carnet.js?v=20.442"></script>
-<script src="touriers.js?v=20.454"></script><script src="galettes-stock.js?v=20.451"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.451"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
+<script src="touriers.js?v=20.455"></script><script src="galettes-stock.js?v=20.451"></script><!-- v20.444 — 👑 galettes, 🔴 sans fiche, St-Avertin lendemain de fermeture --><script src="livraisons.js?v=20.443"></script><!-- v20.443 — 🚚 livraisons aux clients de passage --><script src="recap-pat.js?v=20.444"></script><script src="recap-local.js?v=20.451"></script><!-- v20.429 — ✏️ Récap du Local (chef boulanger / tourier) --><!-- v20.428 — ✏️ Récap pâtisserie du jour (chef pâtissier) --><!-- v20.417 — 📷 commandes clients des marchés (photo du carnet) -->
 <!-- v20.24 — SheetJS pour export/import xlsx BackOffice -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
@@ -3276,7 +3277,7 @@ const DEVICE_ID    = 'dev_' + Math.random().toString(36).substring(2, 8);
 // v20.195 — Numéro de version affiché à côté de l'identifiant appareil.
 // Sans ça, impossible de distinguer « l'app a un bug » de « ma tablette garde
 // une vieille version en cache » : à monter à chaque déploiement.
-const APP_VERSION  = 'v20.454';
+const APP_VERSION  = 'v20.455';
 
 const REAPPRO_CATS = {
   'veigne':        ['viennoiserie', 'brioches_special', 'bases_patisserie', 'ingredients'],

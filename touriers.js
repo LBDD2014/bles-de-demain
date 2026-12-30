@@ -135,6 +135,11 @@ async function galLire(iso, nj) {
 
 // Voulu ce jour-là dans cette boutique : vitrine + ce qu'elle doit servir elle-même (clients et pros)
 function galVoulu(D, sh, pid, j) { const k = j + '|' + sh + '|' + pid; return { mag: D.prev[k] || 0, plus: (D.cliSh[k] || 0) + (D.proSh[k] || 0) }; }
+// À la vente ce jour-là dans la boutique : + ses clients dont la galette est cuite au Local (galVoulu ne les a pas : le Local les compte à part)
+function galVente(D, sh, pid, j) {
+  const v = galVoulu(D, sh, pid, j), k = j + '|' + pid;
+  return { mag: v.mag, plus: v.plus + galSum((D.cli[k] || []).filter(function(x) { return x.shop === sh && !x.liv; })) };
+}
 function galFiches() {
   const rang = function(p) { const i = GAL_FAM.findIndex(function(f) { return p.id.indexOf(f) !== -1; }); return i === -1 ? 9 : i; };
   return (products || []).filter(function(p) { return estGalette(p.id) && !galetteCrue(p.id); })
@@ -211,8 +216,8 @@ function galJour(n) { if (galState) galCharger(addDays(galState.iso, n)); }
 function galNom(p) { return p.name.replace(/^Galette /, ''); }
 function galFamNom(p) { return galNom(p).replace(/ \d+ parts$/, ''); }   // « hollandaise 4 parts » → « hollandaise »
 
-// ----- Onglet « À faire » : ce qui se cuit ici, puis les cartons commandés. Le détail s'ouvre en touchant une ligne. -----
-let galOnglet = 'faire', galDetail = null;
+// ----- v20.455 : plus d'onglet « À faire » (Phil : « de trop »), Magasins est la page principale ; galFaireHtml ne sert plus qu'à la feuille A4. -----
+let galOnglet = 'magasins', galDetail = null;
 function galOngletVoir(o) { galOnglet = o; galDetail = null; renderGalettes(); }
 function galDetailVoir(pid) { galDetail = galDetail === pid ? null : pid; renderGalettes(); }
 function galDetailTxt(r) {
@@ -229,30 +234,32 @@ function galDetailTxt(r) {
 }
 function galNb(q) { return '<br><b class="gal-nb">' + formatQty(q) + '</b>'; }   // total sous le titre d'une colonne (galColNom ne lit que le texte du titre)
 function galPuce(q, txt, cl) { return q ? '<span class="gal-pu ' + cl + '">' + formatQty(q) + ' ' + txt + '</span>' : ''; }
-function galFaireHtml(D, iso, papier) {
-  const L = galLignes(D, iso), C = L.filter(function(r) { return r.cuites > 0; }), K = L.filter(function(r) { return r.crues > 0; }), mids = [];
+function galFaireHtml(D, iso) {
+  const C = galLignes(D, iso).filter(function(r) { return r.cuites > 0; }), mids = [];
   C.forEach(function(r) { r.mk.forEach(function(m) { if (m.q && mids.indexOf(m.mid) === -1) mids.push(m.mid); }); });
   const autres = C.some(function(r) { return r.autres; }), z = '<span class="ps-zero">·</span>', tot = C.reduce(function(a, r) { return a + r.cuites; }, 0);
-  const parti = function(sh) { return !papier && C.some(function(r) { return !r.cells[sh].crue && r.cells[sh].cmd; }) ? ' ✓' : ''; };
-  const nc = 5 + mids.length + (autres ? 1 : 0);
   const qSh = function(r, sh) { const c = r.cells[sh]; return (c.crue ? 0 : c.need) + c.cli; }, qMk = function(r, m) { const x = r.mk.find(function(y) { return y.mid === m; }); return x ? x.q : 0; };
   const som = function(f) { return galNb(C.reduce(function(a, r) { return a + f(r); }, 0)); };
   let h = '<div class="gal-tit"><h3 class="gal-h">🔥 À cuire et envoyer</h3></div>';
   if (!C.length) h += '<div class="info-banner">Rien à cuire au Local pour ce jour.</div>';
   else {
     h += '<table class="pw-grid gal-t"><thead><tr><th>Galette</th><th>Total' + galNb(tot) + '</th>'
-      + [['veigne', 'cc-ve', 'Veigné'], ['tours', 'cc-to', 'Tours'], ['saint-avertin', 'cc-sa', 'St-Av.']].map(function(x) { return '<th class="' + x[1] + '">' + x[2] + parti(x[0]) + som(function(r) { return qSh(r, x[0]); }) + '</th>'; }).join('')
+      + [['veigne', 'cc-ve', 'Veigné'], ['tours', 'cc-to', 'Tours'], ['saint-avertin', 'cc-sa', 'St-Av.']].map(function(x) { return '<th class="' + x[1] + '">' + x[2] + som(function(r) { return qSh(r, x[0]); }) + '</th>'; }).join('')
       + mids.map(function(m) { return '<th class="cc-mk">' + escapeHtml(MARKET_LABELS_SHORT[m] || m) + som(function(r) { return qMk(r, m); }) + '</th>'; }).join('') + (autres ? '<th>Autres' + som(function(r) { return r.autres; }) + '</th>' : '') + '</tr></thead><tbody>';
     C.forEach(function(r) {
-      h += '<tr data-g="' + r.pid + '"' + (papier ? '' : ' onclick="galDetailVoir(\'' + r.pid + '\')"') + '><td class="pw-name">' + escapeHtml(galCourt(r.p)) + '</td><td class="pw-tot">' + formatQty(r.cuites) + '</td>'
+      h += '<tr data-g="' + r.pid + '"><td class="pw-name">' + escapeHtml(galCourt(r.p)) + '</td><td class="pw-tot">' + formatQty(r.cuites) + '</td>'
         + GAL_SHOPS.map(function(sh) { const q = qSh(r, sh); return '<td data-s="' + sh + '">' + (q ? formatQty(q) : z) + '</td>'; }).join('')
         + mids.map(function(m) { const q = qMk(r, m); return '<td data-m="' + m + '">' + (q ? formatQty(q) : z) + '</td>'; }).join('')
         + (autres ? '<td data-s="autres">' + (r.autres ? formatQty(r.autres) : z) + '</td>' : '') + '</tr>';
-      if (galDetail === r.pid && !papier) h += '<tr class="gal-det"><td colspan="' + nc + '">' + galDetailTxt(r) + '</td></tr>';
     });
     h += '</tbody></table>';
   }
-  if (!galLivre(iso)) return h + '<div class="info-banner">Pas de tournée ce jour-là.</div>';
+  return h + galCartonsHtml(D, iso);
+}
+function galCartonsHtml(D, iso) {
+  const K = galLignes(D, iso).filter(function(r) { return r.crues > 0; }), z = '<span class="ps-zero">·</span>';
+  let h = '';
+  if (!galLivre(iso)) return '<div class="info-banner">Pas de tournée ce jour-là.</div>';
   h += '<div class="gal-tit"><h3 class="gal-h">📦 Cartons de crues à préparer</h3></div>';
   if (!K.length) h += '<div class="info-banner">Aucun carton commandé par Veigné ou Tours pour ce jour.</div>';
   else h += '<table class="pw-grid gal-c"><thead><tr><th>Galette</th><th class="cc-ve">Veigné</th><th class="cc-to">Tours</th></tr></thead><tbody>'
@@ -261,10 +268,6 @@ function galFaireHtml(D, iso, papier) {
   return h;
 }
 function galCourt(p) { return galNom(p).replace(/ parts$/, '').replace(/^./, function(x) { return x.toUpperCase(); }); }   // « Frangipane 4 »
-// Boutiques qui n'ont pas compté leurs cuites la veille au soir (rien n'est déduit)
-function galPasCompte(D, iso) {
-  return GAL_SHOPS.filter(function(sh) { const j = addDays(iso, -1); return galOuvert(sh, j) && j < todayISO() && !galFiches().some(function(p) { return D.reste[j + '|' + sh + '|' + p.id] !== undefined; }); });
-}
 function galResteHtml(D, iso) {
   const F = galFiches();
   return '<div class="gal-restes"><strong>Cuites qui restaient</strong>' + GAL_SHOPS.map(function(sh) {
@@ -289,20 +292,28 @@ function galSemaineHtml(D) {
 function galEnvoiPour(sh, S) { return sh === 'saint-avertin' || galLivre(S) ? S : galProchain(S, -1, galLivre); }
 function galMagasinsHtml(D) {
   const S = D.iso;
-  const ou = { local: 0, veigne: 0, tours: 0 }, parSh = {};
+  const LL = galLignes(D, S), par = {}, ou = { local: 0, veigne: 0, tours: 0 }, parSh = {}, mids = [], z = '<span class="ps-zero">·</span>';
+  LL.forEach(function(r) { par[r.pid] = r; r.mk.forEach(function(m) { if (m.q && mids.indexOf(m.mid) === -1) mids.push(m.mid); }); });
+  const qMk = function(r, m) { const x = r.mk.find(function(y) { return y.mid === m; }); return x ? x.q : 0; }, som = function(f) { return LL.reduce(function(a, r) { return a + f(r); }, 0); };
+  const autres = som(function(r) { return r.autres; }), nc = 5 + mids.length + (autres ? 1 : 0);   // autres = pros et livraisons
+  const parti = function(sh) { return sh !== 'saint-avertin' && LL.some(function(r) { return r.cells[sh].cmd; }) ? ' ✓' : ''; };
   GAL_SHOPS.forEach(function(sh) {   // à la vente ce jour-là, clients compris ; la part se coupe dans une galette : pas comptée
     parSh[sh] = 0; if (!galOuvert(sh, S)) return;
-    galFiches().forEach(function(p) { if (p.id === 'gal_frangipane_part') return; const v = galVoulu(D, sh, p.id, S), q = v.mag + v.plus; parSh[sh] += q; ou[galCuitIci(p.id, sh, S) ? sh : 'local'] += q; });
+    galFiches().forEach(function(p) { if (p.id === 'gal_frangipane_part') return; const v = galVente(D, sh, p.id, S), q = v.mag + v.plus; parSh[sh] += q; ou[galCuitIci(p.id, sh, S) ? sh : 'local'] += q; });
   });
+  ou.local += autres + som(function(r) { return r.mkQ; });
   const tot = ou.local + ou.veigne + ou.tours;
   let h = '<h3 class="gal-h">🏪 Dans chaque magasin · ventes du ' + galJourTxt(S) + '</h3>'
     + (tot ? '<div class="gal-resume"><b>' + formatQty(tot) + ' galette' + (tot > 1 ? 's' : '') + '</b>' + galPuce(ou.local, 'cuites au Local', 'cu-local') + galPuce(ou.veigne, 'cuites à Veigné', 'cu-veigne') + galPuce(ou.tours, 'cuites à Tours', 'cu-tours') + '</div>' : '')
-    + '<div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit. Clients compris dans les totaux ; 🔥 = restes déduits.</div>'
-    + '<div class="pw-grid-scroll"><table class="pw-grid gal-b gal-v"><thead><tr><th>Galette</th>' + [['veigne', 'cc-ve', 'Veigné'], ['tours', 'cc-to', 'Tours'], ['saint-avertin', 'cc-sa', 'St-Av.']].map(function(x) { return '<th class="' + x[1] + '">' + x[2] + galNb(parSh[x[0]]) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    + '<div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit. 🔥 = à cuire, restes déduits. Touche un chiffre 🔥 Local pour le détail.</div>'
+    + '<div class="pw-grid-scroll"><table class="pw-grid gal-b gal-v"><thead><tr><th>Galette</th><th>🔥 Local' + galNb(som(function(r) { return r.cuites; })) + '</th>' + [['veigne', 'cc-ve', 'Veigné'], ['tours', 'cc-to', 'Tours'], ['saint-avertin', 'cc-sa', 'St-Av.']].map(function(x) { return '<th class="' + x[1] + '">' + x[2] + parti(x[0]) + galNb(parSh[x[0]]) + '</th>'; }).join('')
+      + mids.map(function(m) { return '<th class="cc-mk">' + escapeHtml(MARKET_LABELS_SHORT[m] || m) + galNb(som(function(r) { return qMk(r, m); })) + '</th>'; }).join('') + (autres ? '<th>Autres' + galNb(autres) + '</th>' : '') + '</tr></thead><tbody>';
   galFiches().forEach(function(p) {
-    h += '<tr data-g="' + p.id + '"><td class="pw-name">' + escapeHtml(galNom(p)) + '</td>' + GAL_SHOPS.map(function(sh) {
+    const r = par[p.id], jr = [];   // un envoi du samedi couvre aussi les jours sans tournée
+    GAL_SHOPS.forEach(function(sh) { const c = r.cells[sh]; if (!c.crue) c.det.forEach(function(x) { if (x.j !== S && jr.indexOf(x.j) === -1) jr.push(x.j); }); });
+    h += '<tr data-g="' + p.id + '"><td class="pw-name">' + escapeHtml(galCourt(p)) + '</td><td data-s="local" class="gal-loc" onclick="galDetailVoir(\'' + p.id + '\')">' + (r.cuites ? '<b>' + formatQty(r.cuites) + '</b>' + (jr.length ? '<small>avec ' + jr.sort().map(galJourTxt).join(', ') + '</small>' : '') : z) + '</td>' + GAL_SHOPS.map(function(sh) {
       if (!galOuvert(sh, S)) return '<td data-s="' + sh + '"><small>fermé</small></td>';
-      const v = galVoulu(D, sh, p.id, S), soir = galSoirPrecedent(sh, S), t = [];
+      const v = galVente(D, sh, p.id, S), soir = galSoirPrecedent(sh, S), t = [];
       if (v.plus) t.push('⭐ + ' + formatQty(v.plus) + ' client' + (v.plus > 1 ? 's' : ''));
       if (galCuitIci(p.id, sh, S) && p.id !== 'gal_frangipane_part') {
         const re = D.reste[soir + '|' + sh + '|' + p.id], tot = v.mag + v.plus;
@@ -311,7 +322,10 @@ function galMagasinsHtml(D) {
       const cu = p.id !== 'gal_frangipane_part' && v.mag + v.plus ? ' class="cu-' + (galCuitIci(p.id, sh, S) ? sh : 'local') + '"' : '';
       return '<td data-s="' + sh + '"' + cu + '><input type="text" inputmode="numeric" class="gal-in' + (v.mag ? ' has' : '') + '" data-k="magasin" data-s="' + sh + '" data-p="' + p.id + '" value="' + (v.mag ? escapeHtml(formatQty(v.mag)) : '') + '" placeholder="—" onfocus="this.select()" onchange="galMagasinSaisir(\'' + sh + '\',\'' + p.id + '\',this.value)">'
         + t.map(function(x) { return '<small>' + x + '</small>'; }).join('') + '</td>';
-    }).join('') + '</tr>';
+    }).join('')
+      + mids.map(function(m) { const q = qMk(r, m); return '<td data-m="' + m + '"' + (q ? ' class="cu-local"' : '') + '>' + (q ? '<b>' + formatQty(q) + '</b>' : z) + '</td>'; }).join('')
+      + (autres ? '<td data-s="autres"' + (r.autres ? ' class="cu-local"' : '') + '>' + (r.autres ? '<b>' + formatQty(r.autres) + '</b>' : z) + '</td>' : '') + '</tr>';
+    if (galDetail === p.id) h += '<tr class="gal-det"><td colspan="' + nc + '">' + galDetailTxt(r) + '</td></tr>';
   });
   return h + '</tbody></table></div>';
 }
@@ -347,12 +361,10 @@ function renderGalettes() {
   let h = loc ? galEntete('Galettes du', '') : galEntete('Galettes ·', 'À compter ce soir, à la fermeture');
   if (!s.data) { mc.innerHTML = h + '<div class="empty-state">' + (s.erreur ? 'Pas pu lire les galettes. <button class="btn-gold-sm" onclick="galCharger(galState.iso)">🔄 Réessayer</button>' : 'Chargement…') + '</div>'; return; }
   if (!loc) { mc.innerHTML = h + galBoutiqueHtml(); galColsAppliquer(mc); return; }
-  h += '<div class="gal-ong">' + [['faire', 'À faire'], ['stock', 'Stock cru'], ['magasins', 'Magasins']].map(function(o) { return '<button type="button" class="' + (galOnglet === o[0] ? 'on' : '') + '" onclick="galOngletVoir(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
+  h += '<div class="gal-ong">' + [['magasins', 'Magasins'], ['stock', 'Stock cru']].map(function(o) { return '<button type="button" class="' + (galOnglet === o[0] ? 'on' : '') + '" onclick="galOngletVoir(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
   if (galOnglet === 'stock') h += galStkHtml(s) + galSemaineHtml(s.data);
-  else if (galOnglet === 'magasins') h += galResteHtml(s.data, s.iso) + galMagasinsHtml(s.data);
   else {
-    const pc = galPasCompte(s.data, s.iso);
-    h += (pc.length ? '<div class="gal-pc">Restes pas comptés : ' + pc.map(function(x) { return BOUTIQUE_NAMES[x] || x; }).join(', ') + '</div>' : '') + galFaireHtml(s.data, s.iso)
+    h += galResteHtml(s.data, s.iso) + galMagasinsHtml(s.data) + galCartonsHtml(s.data, s.iso)
       + '<div class="gal-pied">' + (galLivre(s.iso) ? '<button type="button" class="btn-gold" onclick="galEnvoiOuvrir(\'veigne\')">📦 Envoyer à Veigné</button><button type="button" class="btn-gold" onclick="galEnvoiOuvrir(\'tours\')">📦 Envoyer à Tours</button>' : '')
       + '<button type="button" class="metro-btn" onclick="galImprimer()">🖨 A4</button><button type="button" class="metro-btn" onclick="galCharger(galState.iso)">🔄</button></div>';
   }
@@ -360,7 +372,7 @@ function renderGalettes() {
   galColsAppliquer(mc);
 }
 // v20.452-453 (Phil, 30/12) — appui long sur le titre d'une colonne, puis glisser : elle se décale. Relâcher sans glisser : la cacher. Retenu par site, sur la tablette.
-function galColsTable(t) { return ['gal-t', 'gal-c', 'gal-k', 'gal-v', 'gal-b'].find(function(c) { return t.classList.contains(c); }) || null; }   // les 7 jours (gal-s) ne bougent pas
+function galColsTable(t) { return ['gal-c', 'gal-k', 'gal-v', 'gal-b'].find(function(c) { return t.classList.contains(c); }) || null; }   // les 7 jours (gal-s) ne bougent pas
 function galColsLire(id) { let o = null; try { o = JSON.parse(localStorage.getItem('lbdd_gal_cols_' + currentBoutique + '_' + id)); } catch (e) {} return { ordre: (o && o.ordre) || [], cache: (o && o.cache) || [] }; }
 function galColsEcrire(id, o) { try { localStorage.setItem('lbdd_gal_cols_' + currentBoutique + '_' + id, JSON.stringify(o)); } catch (e) {} }
 function galColNom(th) { return Array.from(th.childNodes).filter(function(n) { return n.nodeType === 3; }).map(function(n) { return n.textContent; }).join('').replace(/✓/g, '').replace(/ (dim|lun|mar|mer|jeu|ven|sam)\.? \d+$/, '').trim(); }   // « Voulu dim 3 » → « Voulu » : le réglage tient d'un jour à l'autre
@@ -444,7 +456,7 @@ function galImprimer() {
   const s = galState; if (!s || !s.data) return;
   _printDocument('<style>body{font-family:Georgia,serif;color:#222}h1{font-size:19px;margin:0 0 6px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #999;padding:4px 5px;text-align:center;vertical-align:top}'
     + 'td.pw-name{text-align:left;font-weight:700}td small{display:block;font-size:9.5px;color:#444}td b{font-size:14px}td.pw-tot{font-size:16px;font-weight:700;background:#FFF4CF}tr.pw-site td{background:#EEE;text-align:left;font-weight:700}.ps-zero{color:#BBB}'
-    + 'tr.gal-0{display:none}.gal-restes{margin:0 0 8px;font-size:12px}</style><h1>👑 Galettes · ' + escapeHtml(formatDateFr(s.iso)) + '</h1>' + galFaireHtml(s.data, s.iso, true),
+    + 'tr.gal-0{display:none}.gal-restes{margin:0 0 8px;font-size:12px}</style><h1>👑 Galettes · ' + escapeHtml(formatDateFr(s.iso)) + '</h1>' + galFaireHtml(s.data, s.iso),
     '@page { size: A4 landscape; margin: 10mm; }');
 }
 
@@ -490,7 +502,7 @@ async function galEnvoiValider() {
 function galBoutiqueLignes() {
   const s = galState, D = s.data, sh = currentBoutique, S = galVenteSuivante(sh, s.iso);
   return galFiches().filter(function(p) { return p.id !== 'gal_frangipane_part'; }).map(function(p) {
-    const k = '|' + sh + '|' + p.id, v = galVoulu(D, sh, p.id, S), cuit = galCuitIci(p.id, sh, S);
+    const k = '|' + sh + '|' + p.id, v = galVente(D, sh, p.id, S), cuit = galCuitIci(p.id, sh, S);
     const r = { p: p, v: v, cuit: cuit, reste: D.reste[s.iso + k] };
     r.aCuire = cuit ? Math.max(0, v.mag + v.plus - (r.reste || 0)) : 0;
     return r;
