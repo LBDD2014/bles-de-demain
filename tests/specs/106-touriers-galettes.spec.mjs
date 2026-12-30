@@ -173,7 +173,7 @@ export const tests = [{
     const cell = (g, s) => page.evaluate(([g, s]) => { const c = document.querySelector('.gal-v tr[data-g="' + g + '"] td[data-s="' + s + '"]'), i = c.querySelector('input'); return [i ? i.value : null, c.innerText.replace(/\s+/g, ' ').trim()]; }, [g, s]);
     // samedi 2 : 12 en vitrine + 2 clients − 3 cuites restées jeudi soir (fermé le 1er) = 11 à cuire
     let c = await cell('gal_frangipane_6', 'veigne');
-    assertEq(c[0], '12', 'voulu'); assert(/\+ 2 clients/.test(c[1]) && /cuire 11 jeu 31 au soir \(− 3 de reste\)/.test(c[1]), c[1]);
+    assertEq(c[0], '12', 'voulu'); assert(/\+ 2 clients/.test(c[1]) && /cuire 11 \(− 3 de reste\)/.test(c[1]), c[1]);
     c = await cell('gal_hollandaise_6', 'saint-avertin'); assertEq(c[0], '4', 'St-Av'); assert(!/cuire/.test(c[1]), 'reçue cuite');
     const set = (g, s, v) => page.evaluate(([g, s, v]) => { const i = document.querySelector('.gal-in[data-s="' + s + '"][data-p="' + g + '"]'); i.value = v; i.dispatchEvent(new Event('change')); }, [g, s, v]);
     await set('gal_hollandaise_6', 'saint-avertin', '9');

@@ -40,7 +40,7 @@ function stAvReouvertureHtml(iso) {
 /* v20.445 (Phil, 28/12) — LES TOURIERS GÈRENT, les boutiques ne commandent plus. Trois chiffres à ne jamais mélanger :
    VOULU en magasin (prévis du jour de vente) · CUITES qui restent le soir (Ventes, Reste J-1) · CRUES au froid le soir après cuisson (galettes_crues).
    Tournée du mardi au samedi seulement, donc un envoi couvre tous les jours de vente jusqu'au passage suivant :
-   - frangipane crue (Veigné, Tours) : cuite le soir pour le lendemain → jours APRÈS l'envoi, jour du passage suivant compris, − crues au froid ;
+   - frangipane crue (Veigné, Tours) : cuite le soir OU le matin même (Phil, 30/12), voulu − restes ; ③ se compte sans celles à cuire, le calcul vaut donc dans les deux cas → jours APRÈS l'envoi, jour du passage suivant compris, − crues au froid ;
    - spéciale cuite : jour de l'envoi et jours sans passage qui suivent, − cuites restées la veille.
    St-Avertin reçoit tout cuit, pour le jour même. */
 let galState = null;      // { iso, data }
@@ -278,7 +278,7 @@ function galSemaineHtml(D) {
 function galEnvoiPour(sh, S, crue) { if (sh === 'saint-avertin' || (!crue && galLivre(S))) return S; return galProchain(S, -1, galLivre); }
 function galMagasinsHtml(D) {
   const S = D.iso;
-  let h = '<h3 class="gal-h">🏪 Dans chaque magasin · ventes du ' + galJourTxt(S) + '</h3><div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit, et ce qu\'il faut faire se recalcule. 🔥 = cuit dans la boutique, la veille au soir.</div>'
+  let h = '<h3 class="gal-h">🏪 Dans chaque magasin · ventes du ' + galJourTxt(S) + '</h3><div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit, et ce qu\'il faut faire se recalcule. 🔥 = cuit dans la boutique, restes déduits.</div>'
     + '<div class="pw-grid-scroll"><table class="pw-grid gal-b gal-v"><thead><tr><th>Galette</th><th class="cc-ve">Veigné</th><th class="cc-to">Tours</th><th class="cc-sa">St-Av.</th></tr></thead><tbody>';
   galFiches().forEach(function(p) {
     h += '<tr data-g="' + p.id + '"><td class="pw-name">' + escapeHtml(galNom(p)) + '</td>' + GAL_SHOPS.map(function(sh) {
@@ -287,7 +287,7 @@ function galMagasinsHtml(D) {
       if (v.plus) t.push('⭐ + ' + formatQty(v.plus) + ' client' + (v.plus > 1 ? 's' : ''));
       if (galCuitIci(p.id, sh) && p.id !== 'gal_frangipane_part') {
         const re = D.reste[soir + '|' + sh + '|' + p.id], tot = v.mag + v.plus;
-        if (tot) t.push('<b class="gal-feu">🔥 cuire ' + formatQty(Math.max(0, tot - (re || 0))) + '</b> ' + galJourTxt(soir) + ' au soir' + (re ? ' (− ' + formatQty(re) + ' de reste)' : ''));
+        if (tot) t.push('<b class="gal-feu">🔥 cuire ' + formatQty(Math.max(0, tot - (re || 0))) + '</b>' + (re ? ' (− ' + formatQty(re) + ' de reste)' : ''));
       }
       return '<td data-s="' + sh + '"><input type="text" inputmode="numeric" class="gal-in' + (v.mag ? ' has' : '') + '" data-k="magasin" data-s="' + sh + '" data-p="' + p.id + '" value="' + (v.mag ? escapeHtml(formatQty(v.mag)) : '') + '" placeholder="—" onfocus="this.select()" onchange="galMagasinSaisir(\'' + sh + '\',\'' + p.id + '\',this.value)">'
         + t.map(function(x) { return '<small>' + x + '</small>'; }).join('') + '</td>';
@@ -399,7 +399,7 @@ function galBoutiqueHtml() {
   const groupe = function(titre, R) {
     if (!R.length) return '';
     const cuit = R[0].cuit;
-    return '<h3 class="gal-h">' + titre + '</h3><div class="pw-grid-scroll"><table class="pw-grid gal-b"><thead><tr><th>Galette</th><th>① Cuites qui restent<br><span>ce soir</span></th>' + (cuit ? '<th>② À cuire ce soir<br><span>pour ' + jS + '</span></th><th>③ Crues au froid<br><span>après la cuisson</span></th>' : '')
+    return '<h3 class="gal-h">' + titre + '</h3><div class="pw-grid-scroll"><table class="pw-grid gal-b"><thead><tr><th>Galette</th><th>① Cuites qui restent<br><span>ce soir</span></th>' + (cuit ? '<th>② À cuire<br><span>pour ' + jS + '</span></th><th>③ Crues au froid<br><span>sans celles à cuire (②)</span></th>' : '')
       + '<th>Voulu ' + jS + '<br><span>en vitrine</span></th></tr></thead><tbody>'
       + R.map(function(r) {
         return '<tr data-g="' + r.p.id + '"><td class="pw-name">' + escapeHtml(galNom(r.p)) + (r.recu ? '<small>reçu ce matin : ' + formatQty(r.recu) + '</small>' : '') + '</td><td>' + inp('reste', r, r.reste) + '</td>'
@@ -407,7 +407,7 @@ function galBoutiqueHtml() {
           + '<td>' + inp('voulu', r, r.v.mag) + (r.v.plus ? '<small>⭐ + ' + formatQty(r.v.plus) + ' client' + (r.v.plus > 1 ? 's' : '') + '</small>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   };
-  return '<div class="gal-restes"><strong>Le soir, compte ce qui reste.</strong> ' + (sa ? 'Les touriers s\'occupent du reste : tout arrive cuit.' : 'Les touriers s\'occupent des envois : <strong>plus rien à commander</strong>. ' + escapeHtml(iciNoms.charAt(0).toUpperCase() + iciNoms.slice(1)) + ' : elles arrivent crues, tu les cuis le soir. Les autres arrivent cuites.')
+  return '<div class="gal-restes"><strong>Le soir, compte ce qui reste.</strong> ' + (sa ? 'Les touriers s\'occupent du reste : tout arrive cuit.' : 'Les touriers s\'occupent des envois : <strong>plus rien à commander</strong>. ' + escapeHtml(iciNoms.charAt(0).toUpperCase() + iciNoms.slice(1)) + ' : elles arrivent crues, tu cuis seulement ce qui manque (②), le soir ou le matin. Les autres arrivent cuites.')
     + '<br>Besoin de plus ou de moins demain ? Change « Voulu ».</div>'
     + (sa ? groupe('👑 Toutes les galettes', L) : groupe('🥐 À cuire ici · ' + escapeHtml(iciNoms), ici) + groupe('🏭 Spéciales · arrivent cuites', L.filter(function(r) { return !r.cuit; })));
 }
