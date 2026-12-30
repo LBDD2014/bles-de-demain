@@ -367,6 +367,12 @@ note les commandes du marché sur un **carnet papier** (« Donnio : 1 Kho 1kg (T
 - Module `marche-carnet.js` (chargé par l'app). Sans la migration : message dans le bloc, rien d'autre ne change. Test : spec 93.
 - **Une ligne du carnet sans fiche n'arrive dans aucune production** (ni Tableau marché, ni feuille, ni Prod.) : toujours la relier à une fiche.
   Fiche **« Bouchée à la reine »** `bouchee_reine_marche` (traiteur, marchés, faite au Local) créée le 19/12 pour le 31/12.
+- **v20.459 (30/12) — photo d'iPhone sur PC + écran plus pratique** (Phil : « pas pratique », option B) : le 30/12 à 17h15, une photo **HEIC** envoyée depuis un PC Windows
+  a été refusée (Windows ne l'ouvre pas, l'app l'envoyait telle quelle) et Beaujardin du 9/01 a été tapé à la main. **`photo-heic.js`** (`photoReduire`) = le seul chemin d'une photo
+  vers la lecture (carnet, 📸 Bon, 🧾 Factures) : JPEG 2400 px, HEIC converti par `heic-to.js` (3 Mo, chargé seulement au besoin), fichier illisible = message clair, jamais envoyé.
+  Écran : **photo à côté** (− / + pour agrandir, une page par bouton, « page 2 » sur le client), **pages lues en même temps**, **🔄 Relire** sans reprendre la photo (les autres pages
+  gardent leurs corrections), messages en clair (`mcErreurTxt`), **tous les produits vendus** envoyés à la lecture, ceux hors du marché signalés (`mcProduitsLecture`),
+  un poids écrit au carnet reste toujours dans la précision (`mcNotePoids`). Pas de SQL, `lire-facture` inchangée. Pas repris : scan des bons bio de Fabrication. Test : spec 108.
 - **v20.421 (19/12) — Prod. Touriers montre tout produit du marché du jour fait au Local** (`marcheTourierDuJour` : même règle que
   la feuille 🧺, ni pain ni Veigné) : basque, focaccia, pâte feuilletée, tarte rustique, plateaux, bouchées. Avant : seulement viennoiserie,
   brioches et pâtisserie St-Av. **Marchés de Noël 2026 déplacés au jeudi** (Amboise 24 et 31/12) : rien à régler, tout se lit par date ;

@@ -104,7 +104,7 @@ export const tests = [
         facArt = window.__mockDB.ach_articles.slice();
         window.__mockDB.ach_documents.push({ id: 50, type: 'facture', societe: 'societe_1', fournisseur_id: 'four_metro', numero: 'F-0999', date_doc: '2026-12-01', statut: 'valide' });
         facDocs.push(window.__mockDB.ach_documents[0]); });
-      const id = await page.evaluate(async () => await facLireUn(new File([new Uint8Array([1])], 'photo.jpg', { type: 'image/jpeg' })));
+      const id = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 20; const b = await new Promise((o) => c.toBlob(o, 'image/jpeg')); return await facLireUn(new File([b], 'photo.jpg', { type: 'image/jpeg' })); });
       const l = await page.evaluate(() => window.__mockDB.ach_lignes.find((x) => x.ref === '777'));
       assert(l.ingredient_id === 'ing_farine' && l.contenance === 25 && l.contenance_unite === 'kg', JSON.stringify(l));
       await page.evaluate(async (i) => { await facOuvrir(i); facSet('numero', 'F-0999'); }, String(id));   // n° corrigé à la main sur un n° existant

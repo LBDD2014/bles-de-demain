@@ -73,7 +73,7 @@ function marcheCmdBlocHtml() {
   const nb = parClient.length;
   let h = '<div class="mc-bloc' + (marcheCmdOuvert ? ' open' : '') + '"><div class="mc-head">'
     + '<button type="button" class="mc-toggle" onclick="marcheCmdToggle()"><b>🧾 Commandes clients</b> · ' + (nb ? nb + ' client' + (nb > 1 ? 's' : '') : 'aucune') + ' <span>' + (marcheCmdOuvert ? '▲' : '▼') + '</span></button>'
-    + '<label class="btn-gold-sm mc-photo">📷 Photo du carnet<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="marcheCmdPhoto(this)"></label>'
+    + '<label class="btn-gold-sm mc-photo">📷 Photo du carnet<input type="file" accept="image/*,.heic,.heif,application/pdf" multiple style="display:none" onchange="marcheCmdPhoto(this)"></label>'
     + '<button type="button" class="btn-grey-sm" onclick="marcheCmdMain()">✏️ À la main</button>'
     + (nb ? '<button type="button" class="btn-gold-sm" onclick="openMarcheRecap()">📋 Récap · tickets</button>' : '') + '</div>';
   if (nb) h += '<div class="mc-hint">Les cases <b>Cmd</b> et <b>Cmd 🔪</b> des produits commandés se remplissent toutes seules d\'après ces commandes.</div>';
@@ -101,41 +101,117 @@ function mcLigneTxt(l) {
 function marcheCmdToggle() { marcheCmdOuvert = !marcheCmdOuvert; renderMarket(); }
 
 // ---------- Photo → lecture ----------
+// v20.459 (Phil, 30/12 : « pas pratique ») : pages lues ensemble, photo affichée à côté, 🔄 Relire sans reprendre la photo.
 async function marcheCmdPhoto(input) {
   const files = Array.prototype.slice.call(input.files || []); input.value = '';
   if (!files.length) return;
-  mcEd = { mode: 'photo', clients: [], erreurs: [], busy: 'Envoi de la photo…', remarques: [] };
-  mcRender();
-  const liste = mcProduitsMarche().map(function(p) { return { id: p.id, nom: p.name }; });
-  for (let i = 0; i < files.length; i++) {
-    mcEd.busy = 'Lecture du carnet' + (files.length > 1 ? ' (photo ' + (i + 1) + ' / ' + files.length + ')' : '') + '… (une demi-minute environ)';
-    mcRender();
-    try {
-      const blob = await blReduire(files[i]), pdf = /pdf/i.test(blob.type || files[i].type);
-      const r = await supa.functions.invoke('lire-facture', { body: { carnet: true, fichier: await blB64(blob), mimeType: pdf ? 'application/pdf' : 'image/jpeg',
-        produits: liste, marche: BOUTIQUE_NAMES[currentMarketId] || currentMarketId, date: currentMarketDate } });
-      const dt = r.data || {};
-      if (!dt.ok) {
-        let msg = dt.error || '';
-        if (!msg && r.error && r.error.context && r.error.context.json) { try { msg = (await r.error.context.json()).error; } catch (e) {} }
-        throw new Error(msg || (r.error && r.error.message) || 'lecture impossible');
-      }
-      const lec = dt.lecture || {};
-      if (lec.remarques) mcEd.remarques.push(lec.remarques);
-      if (lec.date_lue && lec.date_lue !== currentMarketDate) mcEd.remarques.push('La page est datée du ' + lec.date_lue.split('-').reverse().join('/') + ' : vérifie que c\'est bien pour ce marché.');
-      (lec.clients || []).forEach(function(c) {
-        const lignes = (c.lignes || []).map(function(x) {
-          const pid = x.produit_id && mcProd(x.produit_id) ? x.produit_id : null;
-          return { product_id: pid, libelle: x.texte || '', qty: x.qte != null && +x.qte > 0 ? +x.qte : 1, tranche: !!x.tranche,
-            cuisson: x.cuisson === 'bc' || x.cuisson === 'ptc' ? x.cuisson : null, note: x.note || '', doute: x.confiance === 'basse' || !pid };
-        });
-        if (c.client || lignes.length) mcEd.clients.push({ client: c.client || '', lignes: lignes, choix: 'remplacer' });
+  const ed = mcEd = { mode: 'photo', clients: [], erreurs: [], remarques: [], page: 0, zoom: 1,
+    pages: files.map(function(f) { return { file: f, blob: null, url: null, pdf: false, etat: 'lecture', erreur: null, remarques: [] }; }) };
+  mcProgres(ed);
+  const lus = await Promise.all(ed.pages.map(function(p, i) { return mcLirePage(ed, i); }));
+  if (mcEd !== ed) return mcLiberer(ed);   // fermé pendant la lecture
+  ed.clients = [].concat.apply([], lus);
+  if (!ed.clients.length) ed.clients.push({ client: '', lignes: [mcLigneVide()], choix: 'remplacer' });
+  const rate = ed.pages.findIndex(function(p) { return p.etat === 'erreur'; });
+  if (rate !== -1) ed.page = rate;
+  ed.busy = null; mcRender();
+}
+function mcProgres(ed) {
+  const n = ed.pages.length, faits = ed.pages.filter(function(p) { return p.etat !== 'lecture'; }).length;
+  ed.busy = '📖 Lecture du carnet' + (n > 1 ? ' : ' + faits + ' page' + (faits > 1 ? 's' : '') + ' sur ' + n : '') + '… (une demi-minute environ)';
+  if (mcEd === ed) mcRender();
+}
+// Lit une page → ses clients (vide si la lecture a raté : l'erreur est gardée sur la page)
+async function mcLirePage(ed, i) {
+  const p = ed.pages[i], date = currentMarketDate;
+  p.etat = 'lecture'; p.erreur = null; p.remarques = [];
+  const clients = [];
+  try {
+    if (!p.blob) { p.blob = await blReduire(p.file); p.pdf = /pdf/i.test(p.blob.type); p.url = URL.createObjectURL(p.blob); }
+    const r = await supa.functions.invoke('lire-facture', { body: { carnet: true, fichier: await blB64(p.blob), mimeType: p.pdf ? 'application/pdf' : 'image/jpeg',
+      produits: mcProduitsLecture(), marche: BOUTIQUE_NAMES[currentMarketId] || currentMarketId, date: date } });
+    const dt = r.data || {};
+    if (!dt.ok) {
+      let msg = dt.error || '';
+      if (!msg && r.error && r.error.context && r.error.context.json) { try { msg = (await r.error.context.json()).error; } catch (e) {} }
+      throw new Error(msg || (r.error && r.error.message) || 'lecture impossible');
+    }
+    const lec = dt.lecture || {};
+    if (lec.remarques) p.remarques.push(lec.remarques);
+    if (lec.date_lue && lec.date_lue !== date) p.remarques.push('La page est datée du ' + lec.date_lue.split('-').reverse().join('/') + ' : vérifie que c\'est bien pour ce marché.');
+    (lec.clients || []).forEach(function(c) {
+      const lignes = (c.lignes || []).map(function(x) {
+        const pid = x.produit_id && mcProd(x.produit_id) ? x.produit_id : null;
+        return { product_id: pid, libelle: x.texte || '', qty: x.qte != null && +x.qte > 0 ? +x.qte : 1, tranche: !!x.tranche,
+          cuisson: x.cuisson === 'bc' || x.cuisson === 'ptc' ? x.cuisson : null, note: mcNotePoids(x.note, x.texte, pid), doute: x.confiance === 'basse' || !pid };
       });
-    } catch (e) { mcEd.erreurs.push('Photo ' + (i + 1) + ' : ' + (e.message || 'lecture impossible')); }
+      if (c.client || lignes.length) clients.push({ client: c.client || '', lignes: lignes, choix: 'remplacer', page: i });
+    });
+    p.etat = 'ok';
+    if (!clients.length) p.remarques.push('Aucune commande trouvée sur cette page.');
+  } catch (e) { p.etat = 'erreur'; p.erreur = mcErreurTxt(e && e.message); }
+  if (ed.busy) mcProgres(ed);
+  return clients;
+}
+// Un poids écrit au carnet (« mathis 1kg ») ne se perd jamais : ni dans le nom de la fiche, ni dans la précision → on l'ajoute
+function mcNotePoids(note, texte, pid) {
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|gr)(?![a-zà-ÿ])/i.exec(texte || ''); note = note || '';
+  if (!m) return note;
+  const g = function(n, u) { return Math.round(parseFloat(n.replace(',', '.')) * (/kg/i.test(u) ? 1000 : 1)); }, poids = g(m[1], m[2]);
+  const dit = function(t) { let r, re = /(\d+(?:[.,]\d+)?)\s*(kg|g|gr)(?![a-zà-ÿ])/gi; while ((r = re.exec(t))) if (g(r[1], r[2]) === poids) return true; return false; };
+  if (dit(note) || (pid && dit(mcNomProd(pid)))) return note;
+  const txt = m[1].replace('.', ',') + (/kg/i.test(m[2]) ? ' kg' : ' g');
+  return note ? txt + ' · ' + note : txt;
+}
+// Le message technique du service → ce que l'équipe doit faire
+function mcErreurTxt(m) {
+  m = String(m || '');
+  if (/could not process image|media_processing/i.test(m)) return 'la photo n\'a pas pu être ouverte, reprends-la';
+  if (/credit balance|usage limit|billing/i.test(m)) return 'le compte de lecture est épuisé, préviens Phil';
+  if (/overloaded|rate.?limit|\b(429|529|503)\b/i.test(m)) return 'le service de lecture est débordé, réessaie dans une minute';
+  if (/failed to (fetch|send)|network|load failed/i.test(m)) return 'pas de réponse, vérifie la connexion internet';
+  return m || 'lecture impossible';
+}
+async function mcRelire(i) {
+  const ed = mcEd; if (!ed || !ed.pages || ed.busy) return;
+  const p = ed.pages[i];
+  if (p.etat === 'ok' && !confirm('Relire cette page ? Les corrections faites sur ses clients seront perdues.')) return;
+  ed.page = i; p.etat = 'lecture'; ed.busy = '📖 Nouvelle lecture…'; mcRender();
+  const lus = await mcLirePage(ed, i);
+  if (mcEd !== ed) return mcLiberer(ed);
+  if (p.etat === 'ok') {
+    const vide = function(c) { return !String(c.client || '').trim() && c.lignes.every(function(l) { return !l.product_id && !l.libelle; }); };
+    const autres = ed.clients.filter(function(c) { return c.page !== i && !vide(c); });
+    let k = autres.findIndex(function(c) { return c.page == null || c.page > i; }); if (k === -1) k = autres.length;
+    autres.splice.apply(autres, [k, 0].concat(lus));
+    ed.clients = autres.length ? autres : [{ client: '', lignes: [mcLigneVide()], choix: 'remplacer' }];
   }
-  mcEd.busy = null;
-  if (!mcEd.clients.length && mcEd.erreurs.length) mcEd.clients.push({ client: '', lignes: [mcLigneVide()], choix: 'remplacer' });
-  mcRender();
+  ed.busy = null; mcRender();
+}
+function mcLiberer(ed) { ((ed && ed.pages) || []).forEach(function(p) { if (p.url) { URL.revokeObjectURL(p.url); p.url = null; } }); }
+function mcVoirPage(i) { mcEd.page = i; mcRender(); const v = document.querySelector('#mc-ov .mc-ph-vue'); if (v) { v.scrollTop = 0; v.scrollLeft = 0; } }
+function mcZoom(d) {
+  mcEd.zoom = Math.min(4, Math.max(1, (mcEd.zoom || 1) + d));
+  const im = document.querySelector('#mc-ov .mc-ph-vue img'); if (im) im.style.width = mcEd.zoom * 100 + '%';
+}
+function mcPhotoHtml() {
+  const i = mcEd.page || 0, p = mcEd.pages[i];
+  return '<div class="mc-ph"><div class="mc-ph-bar">'
+    + (mcEd.pages.length > 1 ? mcEd.pages.map(function(x, k) { return '<button type="button" class="mc-opt' + (k === i ? ' on' : '') + '" onclick="mcVoirPage(' + k + ')">' + (x.etat === 'erreur' ? '⚠️ ' : '') + 'Page ' + (k + 1) + '</button>'; }).join('') : '<b>📷 Le carnet</b>')
+    + '<span class="sp"></span>' + (p.pdf || !p.url ? '' : '<button type="button" class="mc-mini" title="Réduire" onclick="mcZoom(-0.5)">➖</button><button type="button" class="mc-mini" title="Agrandir" onclick="mcZoom(0.5)">➕</button>')
+    + '<button type="button" class="mc-mini" onclick="mcRelire(' + i + ')">🔄 Relire</button></div>'
+    + '<div class="mc-ph-vue">' + (!p.url ? '<div class="mc-hint" style="padding:14px">Photo pas affichable.</div>'
+      : p.pdf ? '<iframe src="' + p.url + '" title="Page du carnet"></iframe>' : '<img alt="Page du carnet" src="' + p.url + '" style="width:' + (mcEd.zoom || 1) * 100 + '%">') + '</div></div>';
+}
+// Produits envoyés à la lecture : ceux du marché, puis tous les autres produits vendus (signalés), sans doublon de nom
+function mcProduitsLecture() {
+  const du = mcProduitsMarche(), noms = {}, out = du.map(function(p) { noms[mcNorm(p.name)] = 1; return { id: p.id, nom: p.name }; });
+  (products || []).forEach(function(p) {
+    const n = mcNorm(p.name);
+    if (noms[n] || p.actif === false || p.usage === 'reappro' || /surgel/.test(n)) return;
+    noms[n] = 1; out.push({ id: p.id, nom: p.name, note: 'pas vendu d\'habitude sur ce marché : seulement si aucun autre ne correspond' });
+  });
+  return out;
 }
 function mcLigneVide() { return { product_id: null, libelle: '', qty: 1, tranche: false, cuisson: null, note: '', doute: false }; }
 function marcheCmdMain() { mcEd = { mode: 'main', clients: [{ client: '', lignes: [mcLigneVide()], choix: 'remplacer' }], erreurs: [], remarques: [] }; mcRender(); }
@@ -179,15 +255,24 @@ function mcRender() {
   if (!mcEd) { if (ov) ov.remove(); return; }
   if (!ov) { ov = document.createElement('div'); ov.id = 'mc-ov'; ov.className = 'mc-ov'; document.body.appendChild(ov); }
   const titre = mcEd.mode === 'photo' ? '📷 Commandes lues sur le carnet' : (mcEd.mode === 'edit' ? '✏️ Modifier la commande' : '✏️ Commande à la main');
-  let h = '<div class="mc-ed"><div class="mc-ed-head"><h2>' + titre + '</h2><span>' + escapeHtml(BOUTIQUE_NAMES[currentMarketId] || '') + ' · ' + escapeHtml(formatDateFr(currentMarketDate)) + '</span></div>';
-  if (mcEd.busy) { ov.innerHTML = h + '<div class="loading">' + escapeHtml(mcEd.busy) + '</div></div>'; return; }
+  const vueAv = ov.querySelector('.mc-ph-vue'), pos = vueAv ? [vueAv.scrollTop, vueAv.scrollLeft] : null;
+  const photo = !!(mcEd.pages && !mcEd.busy);
+  let h = '<div class="mc-ed' + (photo ? ' avec-photo' : '') + '"><div class="mc-ed-head"><h2>' + titre + '</h2><span>' + escapeHtml(BOUTIQUE_NAMES[currentMarketId] || '') + ' · ' + escapeHtml(formatDateFr(currentMarketDate)) + '</span></div>';
+  if (mcEd.busy) { ov.innerHTML = h + '<div class="loading">' + escapeHtml(mcEd.busy) + '</div><div class="mc-foot"><button type="button" class="btn-grey" onclick="mcFermer()">Annuler</button></div></div>'; return; }
   mcEd.erreurs.forEach(function(e) { h += '<div class="pn-warn">⚠️ ' + escapeHtml(e) + ' — tape les commandes à la main ou reprends la photo.</div>'; });
+  (mcEd.pages || []).forEach(function(p, i) {
+    const n = mcEd.pages.length > 1 ? 'Page ' + (i + 1) + ' : ' : '';
+    if (p.etat === 'erreur') h += '<div class="pn-warn">⚠️ ' + escapeHtml(n + p.erreur) + '. <button type="button" class="btn-gold-sm" onclick="mcRelire(' + i + ')">🔄 Relire</button> ou tape les commandes à la main.</div>';
+    p.remarques.forEach(function(e) { h += '<div class="pn-info">📝 ' + escapeHtml(n + e) + '</div>'; });
+  });
   mcEd.remarques.forEach(function(e) { h += '<div class="pn-info">📝 ' + escapeHtml(e) + '</div>'; });
   if (mcEd.mode === 'photo') h += '<div class="mc-hint">Vérifie chaque client. En <b style="color:var(--orange)">orange</b> : mal lu ou produit à choisir. Rien n\'est enregistré avant « ✓ Valider ».</div>';
+  if (photo) h += '<div class="mc-cols">' + mcPhotoHtml() + '<div class="mc-droite">';
   const exist = mcGrouper(marcheCmd.list);
   mcEd.clients.forEach(function(c, ci) {
     const deja = mcEd.mode !== 'edit' && c.client ? exist.find(function(x) { return x.cle === mcNorm(c.client); }) : null;
     h += '<div class="mc-card' + (deja ? ' deja' : '') + '"><div class="mc-card-head"><input type="text" class="mc-nom" placeholder="Nom du client" value="' + escapeHtml(c.client) + '" oninput="mcSetNom(' + ci + ',this.value)">'
+      + (photo && mcEd.pages.length > 1 && c.page != null ? '<button type="button" class="mc-pg" onclick="mcVoirPage(' + c.page + ')">page ' + (c.page + 1) + '</button>' : '')
       + '<button type="button" class="mc-mini" title="Retirer ce client" onclick="mcRetirerClient(' + ci + ')">✕</button></div>';
     if (deja) h += '<div class="mc-deja">Déjà enregistré ce jour-là : ' + deja.lignes.map(function(l) { return formatQty(+l.qty || 0) + ' ' + escapeHtml(l.product_id ? mcNomProd(l.product_id) : (l.libelle || '?')); }).join(', ')
       + '<div><button type="button" class="mc-opt' + (c.choix === 'remplacer' ? ' on' : '') + '" onclick="mcChoix(' + ci + ',\'remplacer\')">Remplacer par celle-ci</button>'
@@ -214,9 +299,11 @@ function mcRender() {
   h += '<div class="mc-foot">' + (pb ? '<div class="mc-pb">' + escapeHtml(pb) + '</div>' : '')
     + '<button type="button" class="btn-grey" onclick="mcFermer()">Annuler</button>'
     + '<button type="button" class="btn-gold" ' + (pb || mcEd.saving ? 'disabled' : '') + ' onclick="mcValider()">' + (mcEd.saving ? '⏳ Enregistrement…' : '✓ Valider') + '</button></div></div>';
+  if (photo) h = h.replace(/<\/div>$/, '</div></div></div>');
   ov.innerHTML = h;
+  const vue = ov.querySelector('.mc-ph-vue'); if (vue && pos) { vue.scrollTop = pos[0]; vue.scrollLeft = pos[1]; }
 }
-function mcFermer() { mcEd = null; mcRender(); }
+function mcFermer() { if (mcEd && !mcEd.busy) mcLiberer(mcEd); mcEd = null; mcRender(); }
 function mcSetNom(ci, v) { mcEd.clients[ci].client = v; clearTimeout(mcSetNom._t); mcSetNom._t = setTimeout(function() { const el = document.activeElement, pos = el && el.selectionStart; mcRender(); const n = document.querySelectorAll('#mc-ov .mc-nom')[ci]; if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }, 500); }
 function mcSetNote(ci, li, v) { mcEd.clients[ci].lignes[li].note = v; }
 function mcSet(ci, li, k, v) { const l = mcEd.clients[ci].lignes[li]; l[k] = v; if (k === 'product_id' && v) l.doute = false; mcRender(); }
@@ -284,7 +371,7 @@ async function mcValider() {
     setSyncStatus('ok');
     const n = new Set(rows.map(function(r) { return mcNorm(r.client); })).size;
     showToast(n ? n + ' commande' + (n > 1 ? 's' : '') + ' enregistrée' + (n > 1 ? 's' : '') : 'Enregistré', 'ok');
-    mcEd = null; mcRender(); marcheCmdOuvert = true; renderMarket();
+    mcFermer(); marcheCmdOuvert = true; renderMarket();
   } catch (e) {
     setSyncStatus('error'); showToast('Pas enregistré : ' + (e.message || e), 'error');
     if (mcEd) { mcEd.saving = false; mcRender(); }
