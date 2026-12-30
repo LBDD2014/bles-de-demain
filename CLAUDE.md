@@ -989,7 +989,7 @@ pâtisserie et traiteur à Veigné). **Livreur** : bloc en tête de Ma journée 
 **Commandes pros au-delà de la semaine (v20.443)** : onglet Pros : « Plus tard (N) », « Passées » (60 j, la plus récente d'abord), 📅 un jour précis ; BackOffice → Pros → **📋 Commandes** = la même liste, toutes boutiques, modifiable ;
 grille 📅 Semaine : un appui sur une commande l'ouvre. `loadProOrders` lit par pages (plus de 1 000 commandes). Champs tapés au clavier (demande spéciale, date) : pas de re-rendu pendant la frappe. Tests : specs 104 et 105.
 
-**🔒 Fermé le 1er janvier (v20.457, 30/12/2026, `migration-v20.457-ferme-1er-janvier.sql`, à lancer par Phil)** : Phil : « que personne ne puisse commander pour le 1er janvier ». Avant, pro.html et l'onglet Pros ne
+**🔒 Fermé le 1er janvier (v20.457, 30/12/2026, `migration-v20.457-ferme-1er-janvier.sql` **lancée le 30/12/2026**)** : Phil : « que personne ne puisse commander pour le 1er janvier ». Avant, pro.html et l'onglet Pros ne
 connaissaient aucun jour férié. Tous les ans (`jourFermeMaison(iso)`, app et pro.html) : page pro = jour « fermé » + **« 🥂 Bonne année … Rendez-vous le samedi 2 janvier »** du 26/12 au 1er/01 (`voeuxHtml`) ; app = refus à l'enregistrement
 (`refuse1erJanvier`, `saveProOrderSplit` dépannage compris, commandes clients, livraisons, Tableau marché, carnet, feuille 🧺). La base refuse aussi (déclencheurs `lbdd_ferme_1er_janvier` sur `pro_orders`, `special_orders`, `marche_commandes` ;
 une commande annulée passe). Les autres fériés (1er mai, 25/12 à Tours et St-Av) ne sont **pas** bloqués pour les pros. Test : spec 107.
