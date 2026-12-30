@@ -29,7 +29,7 @@ function galStkSomme(stk, pid, kind, jour, sh) {
 }
 // Ce qui doit encore sortir du stock pour ce jour : crues pas envoyées + galettes à cuire au Local pas encore cuites
 function galStkReste(stk, r, jour) {
-  const cru = GAL_SHOPS.reduce(function(a, sh) { const c = r.cells[sh]; return a + (c.crue && !c.cmd ? c.need : 0); }, 0);
+  const cru = GAL_SHOPS.reduce(function(a, sh) { const c = r.cells[sh]; return a + (c.crue ? Math.max(0, c.need + galStkSomme(stk, r.pid, 'envoi', jour, sh)) : 0); }, 0);
   return cru + Math.max(0, r.cuites + galStkSomme(stk, r.pid, 'cuit', jour));   // cuit = négatif dans le journal
 }
 // Le stock couvre d'abord les jours les plus proches → ce qu'il manque, jour par jour
@@ -51,7 +51,7 @@ async function galStkCharger(s) {   // s = galState, D du jour affiché déjà l
 
 function galStkHtml(s) {
   const k = s.stk; if (!k) return '';
-  const titre = '<h3 class="gal-h">🧊 Stock de galettes crues au Local</h3>';
+  const titre = '';
   if (k.erreur) return titre + '<div class="info-banner">' + (/galettes_stock_mvt/.test(k.erreur.message || '') ? 'Le stock n\'est pas encore activé (SQL v20.448 à lancer).' : 'Pas pu lire le stock. Appuie sur 🔄 Actualiser.') + '</div>';
   const F = galStkFiches(), L = {}, auj = todayISO(); galLignes(s.data, s.iso).forEach(function(r) { L[r.pid] = r; });
   const E = F.map(function(p) { return galStkEtat(k, p.id); });
@@ -60,7 +60,7 @@ function galStkHtml(s) {
   let h = titre + (neg ? '<div class="info-banner gal-stk-neg">🔴 Un stock est passé sous zéro : il manque une saisie. Recompte.</div>'
     : jamais ? '<div class="info-banner">Commence par 📋 Compter : tant que rien n\'est compté, rien n\'est déduit.</div>'
     : dernier < addDays(auj, -GAL_STK_RAPPEL) ? '<div class="info-banner">📋 Dernier comptage ' + galJourTxt(dernier) + ' : pense à recompter.</div>' : '')
-    + '<div class="gal-bar"><div class="gal-aide" style="flex:1;margin:0">＋ quand tu fabriques, 🔥 quand tu cuis ici. Les envois à Veigné et Tours se retirent tout seuls avec 📦 Envoyer.</div><button type="button" class="btn-gold-sm" onclick="galStkCompter()">📋 Compter</button></div>'
+    + '<div class="gal-bar"><div class="gal-aide" style="flex:1;margin:0">En galettes. Les cartons partis se retirent tout seuls.</div><button type="button" class="btn-gold-sm" onclick="galStkCompter()">📋 Compter</button></div>'
     + '<div class="pw-grid-scroll"><table class="pw-grid gal-b gal-k"><thead><tr><th>Galette</th><th>Stock cru</th><th>＋ Fabriqué</th><th>🔥 Cuit au Local<br><span>pour ' + galJourTxt(s.iso) + '</span></th><th>À fabriquer</th></tr></thead><tbody>';
   F.forEach(function(p, i) {
     const e = E[i], r = L[p.id], fait = galStkSomme(k, p.id, 'fabrique', auj), cuit = -galStkSomme(k, p.id, 'cuit', s.iso), reste = Math.max(0, r.cuites - cuit), M = galStkManque(s, p.id);
@@ -117,9 +117,9 @@ async function galStkEnvoi(e) {
   const crues = e.L.filter(function(x) { return galetteCrue(x.pid) && (x.q > 0 || x.avant); }); if (!crues.length) return;
   const stk = await galStkLire(); if (stk.erreur) { if (!/galettes_stock_mvt/.test(stk.erreur.message || '')) showToast('Envoi noté, mais stock pas mis à jour : recompte', 'error'); return; }
   const L = crues.map(function(x) {
-    const pid = x.pid.replace(/_cru$/, ''), connu = stk.mv.some(function(m) { return m.product_id === pid && m.kind === 'envoi' && m.jour === e.iso && m.boutique_id === e.sh; });
-    const deja = connu ? -galStkSomme(stk, pid, 'envoi', e.iso, e.sh) : (x.avant || 0);   // envoyé avant l'arrivée du stock : déjà parti
-    return { product_id: pid, kind: 'envoi', qty: deja - x.q, jour: e.iso, boutique_id: e.sh };
+    const pid = x.pid.replace(/_cru$/, ''), deja = -galStkSomme(stk, pid, 'envoi', e.iso, e.sh);
+    return { product_id: pid, kind: 'envoi', qty: deja - x.q * x.mult,   // cartons → galettes
+      jour: e.iso, boutique_id: e.sh };
   }).filter(function(x) { return x.qty; });
   if (L.length) await galStkEcrire(L);
 }

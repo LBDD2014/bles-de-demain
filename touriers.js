@@ -11,17 +11,20 @@ function galetteCrue(pid) { return /^gal_.*_cru$/.test(String(pid || '')); }
 function galetteSpeciale(pid) { return /^(gal_(?!frangipane)|brioche_rois)/.test(String(pid || '')) && !galetteCrue(pid); }
 // v20.447 (Phil, 30/12) — cuite DANS cette boutique, reçue crue : frangipane (Veigné, Tours) ; hollandaise à Veigné, « autonome pour la cuisson ».
 // Réglage d'une galette spéciale = sa fiche : « sur place » pour la boutique (+ sa fiche « crue » active, c'est elle que le Local envoie).
-function galCuitIci(pid, sh) {
-  if ((sh !== 'veigne' && sh !== 'tours') || !estGalette(pid) || galetteCrue(pid)) return false;
+// v20.451 (Phil, 30/12) — les crues se commandent EN CARTONS par la boutique (Cmd Local), elle se gère ; jours d'exception : tout est cuit au Local.
+const GAL_TOUT_LOCAL = ['2026-12-31'];
+function galToutLocal(iso) { return GAL_TOUT_LOCAL.indexOf(iso) !== -1; }
+function galGeree(pid) { return estGalette(pid) && !galetteCrue(pid); }   // rien à commander : les touriers s'en occupent
+function galCuitIci(pid, sh, iso) {
+  if ((sh !== 'veigne' && sh !== 'tours') || !estGalette(pid) || galetteCrue(pid) || galToutLocal(iso)) return false;
   if (!galetteSpeciale(pid)) return true;
   const p = (products || []).find(function(x) { return x.id === pid; });
   return !!p && getProductSupply(p, sh) === 'on_site';
 }
+function galParCarton(pid) { const p = (products || []).find(function(x) { return x.id === pid + '_cru'; }); return (p && Number(p.conditioning_qty)) || 1; }
 // Fait au Local quelle que soit la boutique qui commande (Tours, 26/12 : des bouchées à la reine que le Local n'avait pas vues)
 const LOCAL_TOUJOURS = ['bouchee_reine_marche'];
-function toujoursLocal(pid, sh) { return LOCAL_TOUJOURS.indexOf(pid) !== -1 || (galetteSpeciale(pid) && !galCuitIci(pid, sh)); }
-// Commandé par Veigné / Tours et à FABRIQUER (pas pioché au congélo) : compte dans Prod. Touriers
-function galetteAFaire(pid) { return galetteSpeciale(pid) || galetteCrue(pid); }
+function toujoursLocal(pid, sh, iso) { return LOCAL_TOUJOURS.indexOf(pid) !== -1 || (galetteSpeciale(pid) && !galCuitIci(pid, sh, iso)) || (estGalette(pid) && galToutLocal(iso)); }
 function galettesOnglet(boutique) { return ['local', 'veigne', 'tours', 'saint-avertin'].indexOf(boutique) !== -1 && (products || []).some(function(p) { return estGalette(p.id); }); }
 
 // ===== St-Avertin : un lendemain de fermeture est un mardi =====
@@ -37,12 +40,11 @@ function stAvReouvertureHtml(iso) {
 }
 
 // ===== 👑 Galettes =====
-/* v20.445 (Phil, 28/12) — LES TOURIERS GÈRENT, les boutiques ne commandent plus. Trois chiffres à ne jamais mélanger :
-   VOULU en magasin (prévis du jour de vente) · CUITES qui restent le soir (Ventes, Reste J-1) · CRUES au froid le soir après cuisson (galettes_crues).
-   Tournée du mardi au samedi seulement, donc un envoi couvre tous les jours de vente jusqu'au passage suivant :
-   - frangipane crue (Veigné, Tours) : cuite le soir OU le matin même (Phil, 30/12), voulu − restes ; ③ se compte sans celles à cuire, le calcul vaut donc dans les deux cas → jours APRÈS l'envoi, jour du passage suivant compris, − crues au froid ;
-   - spéciale cuite : jour de l'envoi et jours sans passage qui suivent, − cuites restées la veille.
-   St-Avertin reçoit tout cuit, pour le jour même. */
+/* v20.445 → v20.451 — deux circuits à ne jamais mélanger :
+   - CRUES (frangipane à Veigné et Tours, hollandaise à Veigné) : la boutique commande ses CARTONS dans Cmd Local et se gère ;
+     elle cuit voulu − cuites restantes, le soir ou le matin ;
+   - CUITES au Local (spéciales, tout St-Avertin, et tout le 31/12) : calculées par les touriers, voulu − cuites restées la veille.
+     Tournée du mardi au samedi : un envoi cuit couvre le jour même et les jours sans passage qui suivent. */
 let galState = null;      // { iso, data }
 let galProdLignes = {};   // { product_id: { veigne, tours } } pour Prod. Touriers
 const GAL_SHOPS = ['veigne', 'tours', 'saint-avertin'];
@@ -60,11 +62,11 @@ function galLivre(iso) { const d = galDow(iso); return d >= 2 && ['01-01', '05-0
 function galProchain(iso, pas, ok) { let d = addDays(iso, pas); for (let i = 0; i < 9 && !ok(d); i++) d = addDays(d, pas); return d; }
 function galVenteSuivante(sh, iso) { return galProchain(iso, 1, function(d) { return galOuvert(sh, d); }); }
 function galSoirPrecedent(sh, iso) { return galProchain(iso, -1, function(d) { return galOuvert(sh, d); }); }
-// Jours de vente couverts par l'envoi du jour (Veigné, Tours)
-function galJoursCouverts(sh, iso, crue) {
+// Jours de vente couverts par l'envoi cuit du jour (Veigné, Tours)
+function galJoursCouverts(sh, iso) {
   if (!galLivre(iso)) return [];
   const suiv = galProchain(iso, 1, galLivre), out = [];
-  for (let d = crue ? addDays(iso, 1) : iso; crue ? d <= suiv : d < suiv; d = addDays(d, 1)) if (galOuvert(sh, d)) out.push(d);
+  for (let d = iso; d < suiv; d = addDays(d, 1)) if (galOuvert(sh, d)) out.push(d);
   return out;
 }
 
@@ -77,12 +79,11 @@ async function galLire(iso, nj) {
     oublisFetchAll(function(a, b) { return T('sales', 'boutique_id,product_id,date,reste_j1,reste_j2').in('boutique_id', GAL_SHOPS).gte('date', deb).lte('date', fin).order('date').order('boutique_id').order('product_id').range(a, b); }),
     T('market_entries', '*').gte('service_date', iso).lte('service_date', fin),
     T('special_orders', '*').gte('pickup_date', iso).lte('pickup_date', fin).neq('status', 'annulee'),
-    T('pro_orders', '*, pro_order_items(*)').in('boutique_source', ['local', 'veigne', 'tours']).gte('date_livraison', iso).lte('date_livraison', fin).neq('statut', 'annule'),
-    T('galettes_crues', 'boutique_id,product_id,date,qty').gte('date', deb).lte('date', fin)
+    T('pro_orders', '*, pro_order_items(*)').in('boutique_source', ['local', 'veigne', 'tours']).gte('date_livraison', iso).lte('date_livraison', fin).neq('statut', 'annule')
   ]);
   const bad = res.find(function(r) { return r && r.error; });
   if (bad) { showToast('Galettes : ' + bad.error.message, 'error'); return null; }
-  const d = { iso: iso, prev: {}, cmd: {}, livre: {}, reste: {}, crue: {}, mk: {}, cli: {}, cliSh: {}, pro: {}, proSh: {} };
+  const d = { iso: iso, prev: {}, cmd: {}, livre: {}, reste: {}, mk: {}, cli: {}, cliSh: {}, pro: {}, proSh: {} };
   (res[0].data || []).forEach(function(r) { if (estGalette(r.product_id) && parseQty(r.qty) > 0) d.prev[r.service_date + '|' + r.boutique_id + '|' + r.product_id] = parseQty(r.qty); });
   (res[1].data || []).forEach(function(r) {
     if (!estGalette(r.product_id) || !r.sent_at || !(parseQty(r.commander) > 0)) return;
@@ -108,7 +109,6 @@ async function galLire(iso, nj) {
       m.ded = Math.min(m.q, rv[pid]); m.q -= m.ded;
     });
   }));
-  (res[6].data || []).forEach(function(r) { if (r.qty != null) d.crue[r.date + '|' + r.boutique_id + '|' + r.product_id] = parseQty(r.qty) || 0; });
   const spe = res[4].data || [];
   if (spe.length) {
     const its = await specialItemsDe(spe.map(function(o) { return o.id; }));
@@ -142,30 +142,30 @@ function galFiches() {
 }
 function galSum(L) { return (L || []).reduce(function(a, x) { return a + x.q; }, 0); }
 
-// Une ligne par galette. cells[shop] = { crue, pidEnvoi, det:[{j,q}], ded, compte, calc, cmd, livre, need }
+// Une ligne par galette. cells[shop] = { crue, pidEnvoi, det:[{j,q}], ded, compte, calc, ctn, cmd, livre, need (pièces) }
 function galLignes(D, iso) {
   return galFiches().map(function(p) {
-    const pid = p.id, frang = !galetteSpeciale(pid), part = pid === 'gal_frangipane_part';
-    const r = { p: p, pid: pid, frang: frang, cells: {}, crues: 0, mk: D.mk[iso + '|' + pid] || [], cliDet: D.cli[iso + '|' + pid] || [], proDet: D.pro[iso + '|' + pid] || [] };
+    const pid = p.id, part = pid === 'gal_frangipane_part';
+    const r = { p: p, pid: pid, cells: {}, crues: 0, mk: D.mk[iso + '|' + pid] || [], cliDet: D.cli[iso + '|' + pid] || [], proDet: D.pro[iso + '|' + pid] || [] };
     GAL_SHOPS.forEach(function(sh) {
-      const sa = sh === 'saint-avertin', crue = galCuitIci(pid, sh);
-      const jours = part && !sa ? [] : sa ? [iso] : galJoursCouverts(sh, iso, crue);   // la part se coupe dans une galette de la boutique
-      const c = { crue: crue, pidEnvoi: crue ? pid + '_cru' : pid, det: [] };
-      jours.forEach(function(j) { const v = galVoulu(D, sh, pid, j); if (v.mag + v.plus) c.det.push({ j: j, q: v.mag + v.plus }); });
-      const veille = crue ? galSoirPrecedent(sh, iso) : addDays(iso, -1);
-      const reste = (crue ? D.crue : D.reste)[veille + '|' + sh + '|' + pid];
-      c.compte = reste !== undefined;
-      const voulu = galSum(c.det);
-      c.ded = Math.min(reste || 0, voulu);
-      c.cuitesVeille = D.reste[addDays(iso, -1) + '|' + sh + '|' + pid];
-      c.calc = voulu - c.ded;
+      const sa = sh === 'saint-avertin', crue = galCuitIci(pid, sh, iso), c = { crue: crue, pidEnvoi: crue ? pid + '_cru' : pid, det: [], ded: 0, calc: 0, ctn: 0 };
       c.cmd = D.cmd[iso + '|' + sh + '|' + c.pidEnvoi] || 0;
       c.livre = !!D.livre[iso + '|' + sh + '|' + c.pidEnvoi];
-      c.need = Math.max(c.calc, c.cmd);   // le plus grand des deux, jamais la somme
+      if (crue) { c.ctn = c.cmd; c.need = c.ctn * galParCarton(pid); r.crues += c.need; }   // ce que la boutique a commandé, rien d'autre
+      else {
+        const jours = part && !sa ? [] : sa ? [iso] : galJoursCouverts(sh, iso).filter(function(j) { return !galCuitIci(pid, sh, j); });   // la part se coupe dans une galette de la boutique
+        jours.forEach(function(j) { const v = galVoulu(D, sh, pid, j); if (v.mag + v.plus) c.det.push({ j: j, q: v.mag + v.plus }); });
+        const reste = D.reste[addDays(iso, -1) + '|' + sh + '|' + pid], voulu = galSum(c.det);
+        c.compte = reste !== undefined;
+        c.ded = Math.min(reste || 0, voulu);
+        c.calc = voulu - c.ded;
+        c.need = Math.max(c.calc, c.cmd);   // le plus grand des deux, jamais la somme
+      }
+      c.cli = galSum(r.cliDet.filter(function(x) { return x.shop === sh && !x.liv; }));   // clients servis dans cette boutique, cuites au Local
       r.cells[sh] = c;
-      if (crue) r.crues += c.need;
     });
     r.cli = galSum(r.cliDet); r.pro = galSum(r.proDet); r.mkQ = galSum(r.mk);
+    r.autres = r.cli + r.pro - GAL_SHOPS.reduce(function(a, sh) { return a + r.cells[sh].cli; }, 0);
     r.total = GAL_SHOPS.reduce(function(a, sh) { return a + r.cells[sh].need; }, 0) + r.mkQ + r.cli + r.pro;
     r.cuites = r.total - r.crues;
     return r;
@@ -211,54 +211,60 @@ function galJour(n) { if (galState) galCharger(addDays(galState.iso, n)); }
 function galNom(p) { return p.name.replace(/^Galette /, ''); }
 function galFamNom(p) { return galNom(p).replace(/ \d+ parts$/, ''); }   // « hollandaise 4 parts » → « hollandaise »
 
-function galCellTxt(c, sh) {
+// ----- Onglet « À faire » : ce qui se cuit ici, puis les cartons commandés. Le détail s'ouvre en touchant une ligne. -----
+let galOnglet = 'faire', galDetail = null;
+function galOngletVoir(o) { galOnglet = o; galDetail = null; renderGalettes(); }
+function galDetailVoir(pid) { galDetail = galDetail === pid ? null : pid; renderGalettes(); }
+function galDetailTxt(r) {
   const t = [];
-  if (c.det.length && (c.det.length > 1 || c.crue)) t.push(c.det.map(function(x) { return galJourTxt(x.j) + ' : ' + formatQty(x.q); }).join(' · '));
-  else if (c.ded) t.push('voulu ' + formatQty(c.det[0].q));
-  if (c.ded) t.push('− ' + formatQty(c.ded) + (c.crue ? ' au froid' : ' de reste'));
-  return t.map(function(x) { return '<small>' + x + '</small>'; }).join('') + (c.livre ? '<small class="gal-ok">✓ livré ' + formatQty(c.cmd) + '</small>' : c.cmd ? '<small class="gal-ok">✓ envoyé ' + formatQty(c.cmd) + '</small>' : '');
-}
-function galTableHtml(D, iso, papier) {
-  const L = galLignes(D, iso), mids = [];
-  L.forEach(function(r) { r.mk.forEach(function(m) { if (mids.indexOf(m.mid) === -1) mids.push(m.mid); }); });
-  const th = function(sh, cl, nom) { return '<th class="' + cl + '">' + nom + (!papier && sh !== 'saint-avertin' && galLivre(iso) ? '<br><button type="button" class="gal-env" onclick="galEnvoiOuvrir(\'' + sh + '\')">📦 Envoyer</button>' : '') + '</th>'; };
-  const z = '<span class="ps-zero">0</span>';
-  let h = '<table class="pw-grid gal-t"><thead><tr><th>Galette</th><th>À faire</th>' + th('veigne', 'cc-ve', 'Veigné') + th('tours', 'cc-to', 'Tours') + th('saint-avertin', 'cc-sa', 'St-Av.')
-    + mids.map(function(m) { return '<th class="cc-mk">🧺 ' + escapeHtml(MARKET_LABELS_SHORT[m] || m) + '</th>'; }).join('') + '<th class="cc-cmd">⭐ Clients</th><th class="cc-pro">💼 Pros</th></tr></thead><tbody>';
-  const nc = 7 + mids.length;
-  let tot = 0;
-  const veCru = L.filter(function(r) { return !r.frang && r.cells.veigne.crue; }).map(function(r) { return galFamNom(r.p); }).filter(function(x, i, a) { return a.indexOf(x) === i; });
-  [['🥐 FRANGIPANE — CRUES pour Veigné et Tours, cuites pour le reste', true], ['🏭 SPÉCIALES — faites au Local, envoyées cuites' + (veCru.length ? ' · sauf ' + escapeHtml(veCru.join(', ')) + ' : CRUE à Veigné' : ''), false]].forEach(function(g) {
-    const R = L.filter(function(r) { return r.frang === g[1]; }); if (!R.length) return;
-    h += '<tr class="pw-site"><td colspan="' + nc + '">' + g[0] + '</td></tr>';
-    R.forEach(function(r) {
-      tot += r.total;
-      h += '<tr data-g="' + r.pid + '"' + (r.total ? '' : ' class="gal-0"') + '><td class="pw-name">' + escapeHtml(galNom(r.p)) + '</td>'
-        + '<td class="pw-tot">' + (r.total ? formatQty(r.total) : z) + (r.crues && r.cuites ? '<small>' + formatQty(r.crues) + ' crues + ' + formatQty(r.cuites) + ' cuites</small>' : '') + '</td>';
-      GAL_SHOPS.forEach(function(sh) {
-        const c = r.cells[sh];
-        h += '<td data-s="' + sh + '" class="' + (c.need ? 'has' : '') + '"><b>' + (c.need ? formatQty(c.need) + (c.crue ? ' <i>crue' + (c.need > 1 ? 's' : '') + '</i>' : '') : z) + '</b>' + galCellTxt(c, sh) + '</td>';
-      });
-      mids.forEach(function(m) { const x = r.mk.find(function(y) { return y.mid === m; }); h += '<td class="' + (x ? 'has' : '') + '"><b>' + (x ? formatQty(x.q) : z) + '</b>' + (x && x.ded ? '<small>− ' + formatQty(x.ded) + ' revenue' + (x.ded > 1 ? 's' : '') + ' d\'Amboise</small>' : '') + '</td>'; });
-      h += '<td class="' + (r.cli ? 'has' : '') + '"><b>' + (r.cli ? formatQty(r.cli) : z) + '</b>'
-        + r.cliDet.map(function(x) { return '<small>' + escapeHtml([x.h, x.nom].filter(Boolean).join(' ') + ' · ' + (x.liv ? 'à livrer' : (BOUTIQUE_NAMES[x.shop] || x.shop)) + (r.cliDet.length > 1 ? ' ×' + formatQty(x.q) : '') + (x.note ? ' · ' + x.note : '')) + '</small>'; }).join('') + '</td>'
-        + '<td class="' + (r.pro ? 'has' : '') + '"><b>' + (r.pro ? formatQty(r.pro) : z) + '</b>' + r.proDet.map(function(x) { return '<small>' + escapeHtml(x.nom) + (r.proDet.length > 1 ? ' ×' + formatQty(x.q) : '') + '</small>'; }).join('') + '</td></tr>';
-    });
+  GAL_SHOPS.forEach(function(sh) {
+    const c = r.cells[sh]; if (c.crue || !c.det.length) return;
+    t.push('<b>' + (BOUTIQUE_NAMES[sh] || sh) + '</b> · ' + c.det.map(function(x) { return (c.det.length > 1 ? galJourTxt(x.j) + ' : ' : 'vitrine ') + formatQty(x.q); }).join(' · ')
+      + (c.ded ? ' − ' + formatQty(c.ded) + ' de reste' : c.compte ? '' : ' (restes pas comptés)') + (c.livre ? ' · ✓ livré ' + formatQty(c.cmd) : c.cmd ? ' · ✓ envoyé ' + formatQty(c.cmd) : ''));
   });
-  return { html: h + '</tbody></table>', total: tot };
+  r.mk.forEach(function(m) { if (m.ded) t.push('<b>🧺 ' + escapeHtml(MARKET_LABELS_SHORT[m.mid] || m.mid) + '</b> · − ' + formatQty(m.ded) + ' revenue' + (m.ded > 1 ? 's' : '') + ' d\'Amboise'); });
+  r.cliDet.forEach(function(x) { t.push('⭐ ' + escapeHtml([x.h, x.nom].filter(Boolean).join(' ') + ' ×' + formatQty(x.q) + ' · ' + (x.liv ? 'à livrer' : (BOUTIQUE_NAMES[x.shop] || x.shop)) + (x.note ? ' · ' + x.note : ''))); });
+  r.proDet.forEach(function(x) { t.push('💼 ' + escapeHtml(x.nom) + ' ×' + formatQty(x.q)); });
+  return t.map(function(x) { return '<div>' + x + '</div>'; }).join('') || 'Rien de plus à savoir.';
 }
-// Ce que les boutiques ont compté la veille au soir : cuites et crues séparées
+function galFaireHtml(D, iso, papier) {
+  const L = galLignes(D, iso), C = L.filter(function(r) { return r.cuites > 0; }), K = L.filter(function(r) { return r.crues > 0; }), mids = [];
+  C.forEach(function(r) { r.mk.forEach(function(m) { if (m.q && mids.indexOf(m.mid) === -1) mids.push(m.mid); }); });
+  const autres = C.some(function(r) { return r.autres; }), z = '<span class="ps-zero">·</span>', tot = C.reduce(function(a, r) { return a + r.cuites; }, 0);
+  const parti = function(sh) { return !papier && C.some(function(r) { return !r.cells[sh].crue && r.cells[sh].cmd; }) ? ' ✓' : ''; };
+  const nc = 5 + mids.length + (autres ? 1 : 0);
+  let h = '<div class="gal-tit"><h3 class="gal-h">🔥 À cuire et envoyer</h3><span>' + formatQty(tot) + ' galette' + (tot > 1 ? 's' : '') + '</span></div>';
+  if (!C.length) h += '<div class="info-banner">Rien à cuire au Local pour ce jour.</div>';
+  else {
+    h += '<table class="pw-grid gal-t"><thead><tr><th>Galette</th><th>Total</th><th class="cc-ve">Veigné' + parti('veigne') + '</th><th class="cc-to">Tours' + parti('tours') + '</th><th class="cc-sa">St-Av.</th>'
+      + mids.map(function(m) { return '<th class="cc-mk">' + escapeHtml(MARKET_LABELS_SHORT[m] || m) + '</th>'; }).join('') + (autres ? '<th>Autres</th>' : '') + '</tr></thead><tbody>';
+    C.forEach(function(r) {
+      h += '<tr data-g="' + r.pid + '"' + (papier ? '' : ' onclick="galDetailVoir(\'' + r.pid + '\')"') + '><td class="pw-name">' + escapeHtml(galCourt(r.p)) + '</td><td class="pw-tot">' + formatQty(r.cuites) + '</td>'
+        + GAL_SHOPS.map(function(sh) { const c = r.cells[sh], q = (c.crue ? 0 : c.need) + c.cli; return '<td data-s="' + sh + '">' + (q ? formatQty(q) : z) + '</td>'; }).join('')
+        + mids.map(function(m) { const x = r.mk.find(function(y) { return y.mid === m; }); return '<td data-m="' + m + '">' + (x && x.q ? formatQty(x.q) : z) + '</td>'; }).join('')
+        + (autres ? '<td data-s="autres">' + (r.autres ? formatQty(r.autres) : z) + '</td>' : '') + '</tr>';
+      if (galDetail === r.pid && !papier) h += '<tr class="gal-det"><td colspan="' + nc + '">' + galDetailTxt(r) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+  }
+  if (!galLivre(iso)) return h + '<div class="info-banner">Pas de tournée ce jour-là.</div>';
+  h += '<div class="gal-tit"><h3 class="gal-h">📦 Cartons de crues à préparer</h3></div>';
+  if (!K.length) h += '<div class="info-banner">Aucun carton commandé par Veigné ou Tours pour ce jour.</div>';
+  else h += '<table class="pw-grid gal-c"><thead><tr><th>Galette</th><th class="cc-ve">Veigné</th><th class="cc-to">Tours</th></tr></thead><tbody>'
+    + K.map(function(r) { return '<tr data-g="' + r.pid + '"><td class="pw-name">' + escapeHtml(galCourt(r.p)) + '<small>carton de ' + galParCarton(r.pid) + '</small></td>'
+      + ['veigne', 'tours'].map(function(sh) { const c = r.cells[sh]; return '<td data-s="' + sh + '">' + (c.ctn ? formatQty(c.ctn) + '<small>' + formatQty(c.need) + ' galettes</small>' : z) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  return h;
+}
+function galCourt(p) { return galNom(p).replace(/ parts$/, '').replace(/^./, function(x) { return x.toUpperCase(); }); }   // « Frangipane 4 »
+// Boutiques qui n'ont pas compté leurs cuites la veille au soir (rien n'est déduit)
+function galPasCompte(D, iso) {
+  return GAL_SHOPS.filter(function(sh) { const j = addDays(iso, -1); return galOuvert(sh, j) && j < todayISO() && !galFiches().some(function(p) { return D.reste[j + '|' + sh + '|' + p.id] !== undefined; }); });
+}
 function galResteHtml(D, iso) {
   const F = galFiches();
-  const liste = function(o, sh, j) {
-    const L = F.filter(function(p) { return o[j + '|' + sh + '|' + p.id] !== undefined; });
-    if (!L.length) return '<em>pas compté</em>';
-    const pl = L.filter(function(p) { return o[j + '|' + sh + '|' + p.id] > 0; });
-    return pl.length ? pl.map(function(p) { return escapeHtml(galNom(p).replace(/ parts$/, ' p.')) + ' ×' + formatQty(o[j + '|' + sh + '|' + p.id]); }).join(' · ') : 'rien';
-  };
-  return '<div class="gal-restes"><strong>Ce qui restait en boutique</strong>' + GAL_SHOPS.map(function(sh) {
-    const j = galSoirPrecedent(sh, iso);
-    return '<div class="gr-' + sh + '"><b>' + (BOUTIQUE_NAMES[sh] || sh) + '</b> (' + galJourTxt(j) + ' au soir) · cuites : ' + liste(D.reste, sh, j) + (sh === 'saint-avertin' ? '' : ' · crues au froid : ' + liste(D.crue, sh, j)) + '</div>';
+  return '<div class="gal-restes"><strong>Cuites qui restaient</strong>' + GAL_SHOPS.map(function(sh) {
+    const j = galSoirPrecedent(sh, iso), L = F.filter(function(p) { return D.reste[j + '|' + sh + '|' + p.id] !== undefined; }), pl = L.filter(function(p) { return D.reste[j + '|' + sh + '|' + p.id] > 0; });
+    return '<div class="gr-' + sh + '"><b>' + (BOUTIQUE_NAMES[sh] || sh) + '</b> (' + galJourTxt(j) + ' au soir) : ' + (!L.length ? '<em>pas compté</em>' : pl.length ? pl.map(function(p) { return escapeHtml(galCourt(p)) + ' ×' + formatQty(D.reste[j + '|' + sh + '|' + p.id]); }).join(' · ') : 'rien') + '</div>';
   }).join('') + '</div>';
 }
 function galSemaineHtml(D) {
@@ -275,7 +281,7 @@ function galSemaineHtml(D) {
 }
 // v20.447 (Phil, 30/12) — au Local : ce que chaque magasin vend ce jour-là et ce qu'il cuit la veille au soir, modifiable ici.
 // La case = le « Voulu » de la boutique (son prévis du jour) ; clients et restes s'ajoutent / se déduisent à côté, jamais dedans.
-function galEnvoiPour(sh, S, crue) { if (sh === 'saint-avertin' || (!crue && galLivre(S))) return S; return galProchain(S, -1, galLivre); }
+function galEnvoiPour(sh, S) { return sh === 'saint-avertin' || galLivre(S) ? S : galProchain(S, -1, galLivre); }
 function galMagasinsHtml(D) {
   const S = D.iso;
   let h = '<h3 class="gal-h">🏪 Dans chaque magasin · ventes du ' + galJourTxt(S) + '</h3><div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit, et ce qu\'il faut faire se recalcule. 🔥 = cuit dans la boutique, restes déduits.</div>'
@@ -285,7 +291,7 @@ function galMagasinsHtml(D) {
       if (!galOuvert(sh, S)) return '<td data-s="' + sh + '"><small>fermé</small></td>';
       const v = galVoulu(D, sh, p.id, S), soir = galSoirPrecedent(sh, S), t = [];
       if (v.plus) t.push('⭐ + ' + formatQty(v.plus) + ' client' + (v.plus > 1 ? 's' : ''));
-      if (galCuitIci(p.id, sh) && p.id !== 'gal_frangipane_part') {
+      if (galCuitIci(p.id, sh, S) && p.id !== 'gal_frangipane_part') {
         const re = D.reste[soir + '|' + sh + '|' + p.id], tot = v.mag + v.plus;
         if (tot) t.push('<b class="gal-feu">🔥 cuire ' + formatQty(Math.max(0, tot - (re || 0))) + '</b>' + (re ? ' (− ' + formatQty(re) + ' de reste)' : ''));
       }
@@ -304,8 +310,8 @@ async function galMagasinSaisir(sh, pid, raw) {
   if (r.error) { setSyncStatus('error'); showToast('Pas enregistré : ' + r.error.message, 'error'); if (galState === s) renderGalettes(); return; }
   setSyncStatus('ok');
   if (n) s.data.prev[k] = n; else delete s.data.prev[k];
-  const env = galEnvoiPour(sh, S, galCuitIci(pid, sh));
-  if (env < todayISO()) showToast('⚠️ L\'envoi pour ce jour-là est déjà parti (' + galJourTxt(env) + ') : appelle ' + (BOUTIQUE_NAMES[sh] || sh), 'error');
+  const env = galEnvoiPour(sh, S);
+  if (!galCuitIci(pid, sh, S) && env < todayISO()) showToast('⚠️ L\'envoi pour ce jour-là est déjà parti (' + galJourTxt(env) + ') : appelle ' + (BOUTIQUE_NAMES[sh] || sh), 'error');
   if (s.stk) await galStkCharger(s);   // « à fabriquer » suit
   if (galState === s && currentVue === 'galettes') galRendreGarderCase();
 }
@@ -324,23 +330,25 @@ function galEntete(titre, sous) {
 function renderGalettes() {
   const s = galState, mc = document.getElementById('main-content'); if (!s || !mc) return;
   const loc = currentBoutique === 'local';
-  let h = loc ? galEntete('Galettes du', 'Tout ce que les touriers ont à faire et à envoyer') : galEntete('Galettes ·', 'À compter ce soir, à la fermeture');
+  let h = loc ? galEntete('Galettes du', '') : galEntete('Galettes ·', 'À compter ce soir, à la fermeture');
   if (!s.data) { mc.innerHTML = h + '<div class="empty-state">' + (s.erreur ? 'Pas pu lire les galettes. <button class="btn-gold-sm" onclick="galCharger(galState.iso)">🔄 Réessayer</button>' : 'Chargement…') + '</div>'; return; }
   if (!loc) { mc.innerHTML = h + galBoutiqueHtml(); return; }
-  const t = galTableHtml(s.data, s.iso);
-  h += '<div class="gal-bar"><div class="gal-kpi"><b>' + formatQty(t.total) + '</b> galette' + (t.total > 1 ? 's' : '') + ' à faire</div>'
-    + '<button type="button" class="btn-gold-sm" onclick="galCharger(galState.iso)">🔄 Actualiser</button><button type="button" class="btn-gold-sm" onclick="galImprimer()">🖨 Imprimer A4</button></div>'
-    + (galLivre(s.iso) ? '' : '<div class="info-banner">Pas de tournée ce jour-là : Veigné et Tours ont été servis à la tournée d\'avant.</div>')
-    + galResteHtml(s.data, s.iso) + '<div class="pw-grid-scroll">' + t.html + '</div>'
-    + '<div class="gal-aide">Crues : pour les ventes du lendemain (le samedi : dimanche, lundi et mardi), moins les crues déjà au froid. Cuites : pour les ventes du jour, moins les cuites restées la veille. Clients et pros du Local en plus.</div>'
-    + galStkHtml(s) + galMagasinsHtml(s.data) + galSemaineHtml(s.data);
+  h += '<div class="gal-ong">' + [['faire', 'À faire'], ['stock', 'Stock cru'], ['magasins', 'Magasins']].map(function(o) { return '<button type="button" class="' + (galOnglet === o[0] ? 'on' : '') + '" onclick="galOngletVoir(\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div>';
+  if (galOnglet === 'stock') h += galStkHtml(s) + galSemaineHtml(s.data);
+  else if (galOnglet === 'magasins') h += galResteHtml(s.data, s.iso) + galMagasinsHtml(s.data);
+  else {
+    const pc = galPasCompte(s.data, s.iso);
+    h += (pc.length ? '<div class="gal-pc">Restes pas comptés : ' + pc.map(function(x) { return BOUTIQUE_NAMES[x] || x; }).join(', ') + '</div>' : '') + galFaireHtml(s.data, s.iso)
+      + '<div class="gal-pied">' + (galLivre(s.iso) ? '<button type="button" class="btn-gold" onclick="galEnvoiOuvrir(\'veigne\')">📦 Envoyer à Veigné</button><button type="button" class="btn-gold" onclick="galEnvoiOuvrir(\'tours\')">📦 Envoyer à Tours</button>' : '')
+      + '<button type="button" class="metro-btn" onclick="galImprimer()">🖨 A4</button><button type="button" class="metro-btn" onclick="galCharger(galState.iso)">🔄</button></div>';
+  }
   mc.innerHTML = h;
 }
 function galImprimer() {
   const s = galState; if (!s || !s.data) return;
   _printDocument('<style>body{font-family:Georgia,serif;color:#222}h1{font-size:19px;margin:0 0 6px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #999;padding:4px 5px;text-align:center;vertical-align:top}'
     + 'td.pw-name{text-align:left;font-weight:700}td small{display:block;font-size:9.5px;color:#444}td b{font-size:14px}td.pw-tot{font-size:16px;font-weight:700;background:#FFF4CF}tr.pw-site td{background:#EEE;text-align:left;font-weight:700}.ps-zero{color:#BBB}'
-    + 'tr.gal-0{display:none}.gal-restes{margin:0 0 8px;font-size:12px}</style><h1>👑 Galettes · ' + escapeHtml(formatDateFr(s.iso)) + '</h1>' + galResteHtml(s.data, s.iso) + galTableHtml(s.data, s.iso, true).html,
+    + 'tr.gal-0{display:none}.gal-restes{margin:0 0 8px;font-size:12px}</style><h1>👑 Galettes · ' + escapeHtml(formatDateFr(s.iso)) + '</h1>' + galFaireHtml(s.data, s.iso, true),
     '@page { size: A4 landscape; margin: 10mm; }');
 }
 
@@ -348,10 +356,12 @@ function galImprimer() {
 let galEnvoi = null;   // { sh, iso, L:[{ pid, nom, q }] }
 function galEnvoiOuvrir(sh) {
   const s = galState; if (!s || !s.data) return;
-  const L = galLignes(s.data, s.iso).map(function(r) { const c = r.cells[sh]; return { pid: c.pidEnvoi, nom: galNom(r.p) + (c.crue ? ' · CRUE' : ''), q: c.cmd || c.calc, avant: c.cmd, livre: c.livre, part: r.pid === 'gal_frangipane_part' }; })
-    .filter(function(x) { return !x.part && products.some(function(p) { return p.id === x.pid; }); });
-  if (L.some(function(x) { return x.livre; })) { showToast('Déjà livré par le livreur : l\'envoi ne se change plus ici', 'error'); return; }
-  galEnvoi = { sh: sh, iso: s.iso, L: L };
+  const L = [];
+  galLignes(s.data, s.iso).forEach(function(r) {
+    const c = r.cells[sh]; if (r.pid === 'gal_frangipane_part' || (c.crue && !c.ctn)) return;   // crue pas commandée : la boutique se gère
+    L.push({ pid: c.pidEnvoi, nom: galCourt(r.p) + (c.crue ? ' · cartons de ' + galParCarton(r.pid) : ''), q: c.crue ? c.ctn : c.cmd || c.calc, avant: c.cmd, livre: c.livre, mult: c.crue ? galParCarton(r.pid) : 0 });
+  });
+  galEnvoi = { sh: sh, iso: s.iso, L: L, tout: !L.some(function(x) { return x.q > 0; }) };
   galEnvoiRendre();
 }
 function galEnvoiRendre() {
@@ -359,7 +369,8 @@ function galEnvoiRendre() {
   if (!e) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'gal-modal'; el.className = 'modal-overlay show'; document.body.appendChild(el); }
   el.innerHTML = '<div class="modal"><div class="modal-title">📦 Envoi à ' + escapeHtml(BOUTIQUE_NAMES[e.sh] || e.sh) + ' · ' + escapeHtml(formatDateFr(e.iso)) + '</div>'
-    + e.L.map(function(x, i) { return '<div class="gal-el"><span>' + escapeHtml(x.nom) + '</span><button type="button" onclick="galEnvoiQ(' + i + ',-1)">−</button><input type="text" inputmode="numeric" value="' + escapeHtml(formatQty(x.q)) + '" onfocus="this.select()" onchange="galEnvoiQ(' + i + ',0,this.value)"><button type="button" onclick="galEnvoiQ(' + i + ',1)">＋</button></div>'; }).join('')
+    + e.L.map(function(x, i) { if (!x.q && !x.avant && !x.vu && !e.tout) return ''; x.vu = 1; if (x.livre) return '<div class="gal-el"><span>' + escapeHtml(x.nom) + '</span><b class="gal-ok">✓ livré ' + formatQty(x.q) + '</b></div>'; return '<div class="gal-el"><span>' + escapeHtml(x.nom) + '</span><button type="button" onclick="galEnvoiQ(' + i + ',-1)">−</button><input type="text" inputmode="numeric" value="' + escapeHtml(formatQty(x.q)) + '" onfocus="this.select()" onchange="galEnvoiQ(' + i + ',0,this.value)"><button type="button" onclick="galEnvoiQ(' + i + ',1)">＋</button></div>'; }).join('')
+    + (e.tout ? '' : '<button type="button" class="gal-ann" onclick="galEnvoi.tout=true;galEnvoiRendre()">＋ autre galette</button>')
     + '<div class="gal-ea"><button type="button" class="metro-btn" onclick="galEnvoi=null;galEnvoiRendre()">Annuler</button><button type="button" class="btn-gold" id="gal-env-ok" onclick="galEnvoiValider()">✓ Envoyé</button></div></div>';
 }
 function galEnvoiQ(i, d, v) { const x = galEnvoi.L[i]; x.q = Math.max(0, v === undefined ? x.q + d : Math.round(parseQty(v) || 0)); galEnvoiRendre(); }
@@ -369,7 +380,8 @@ async function galEnvoiValider() {
   if (!L.length) { showToast('Rien à envoyer', 'error'); return; }
   e.enCours = true; const b = document.getElementById('gal-env-ok'); if (b) { b.disabled = true; b.textContent = '⏳ Enregistrement…'; }
   const now = new Date().toISOString();
-  const { error } = await supa.from('reappros').upsert(L.map(function(x) { return { tenant_id: TENANT_ID, boutique_id: e.sh, product_id: x.pid, service_date: e.iso, commander: String(x.q), supplier: 'local', sent_at: now, updated_by: GAL_BY, updated_at: now }; }),
+  const M = L.filter(function(x) { return !x.livre; });   // déjà livré : la ligne du livreur ne bouge plus, seul le stock suit
+  const { error } = !M.length ? {} : await supa.from('reappros').upsert(M.map(function(x) { return { tenant_id: TENANT_ID, boutique_id: e.sh, product_id: x.pid, service_date: e.iso, commander: String(x.q), supplier: 'local', sent_at: now, updated_by: GAL_BY, updated_at: now }; }),
     { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
   if (error) { e.enCours = false; showToast('Pas enregistré : ' + error.message, 'error'); galEnvoiRendre(); return; }
   await galStkEnvoi(e);   // v20.448 — les crues envoyées sortent du stock du Local
@@ -380,13 +392,11 @@ async function galEnvoiValider() {
 
 // ----- Écran du soir des boutiques -----
 function galBoutiqueLignes() {
-  const s = galState, D = s.data, sh = currentBoutique, S = galVenteSuivante(sh, s.iso), avant = galSoirPrecedent(sh, s.iso);
+  const s = galState, D = s.data, sh = currentBoutique, S = galVenteSuivante(sh, s.iso);
   return galFiches().filter(function(p) { return p.id !== 'gal_frangipane_part'; }).map(function(p) {
-    const k = '|' + sh + '|' + p.id, v = galVoulu(D, sh, p.id, S), cuit = galCuitIci(p.id, sh);
-    const r = { p: p, v: v, cuit: cuit, reste: D.reste[s.iso + k], crue: D.crue[s.iso + k], recu: D.cmd[s.iso + k + (cuit ? '_cru' : '')] || 0 };
+    const k = '|' + sh + '|' + p.id, v = galVoulu(D, sh, p.id, S), cuit = galCuitIci(p.id, sh, S);
+    const r = { p: p, v: v, cuit: cuit, reste: D.reste[s.iso + k] };
     r.aCuire = cuit ? Math.max(0, v.mag + v.plus - (r.reste || 0)) : 0;
-    const av = D.crue[avant + k];
-    if (cuit && (av !== undefined || r.recu)) { r.dispo = (av || 0) + r.recu; r.theo = Math.max(0, r.dispo - r.aCuire); }   // ce qui devrait rester au froid
     return r;
   });
 }
@@ -399,17 +409,17 @@ function galBoutiqueHtml() {
   const groupe = function(titre, R) {
     if (!R.length) return '';
     const cuit = R[0].cuit;
-    return '<h3 class="gal-h">' + titre + '</h3><div class="pw-grid-scroll"><table class="pw-grid gal-b"><thead><tr><th>Galette</th><th>① Cuites qui restent<br><span>ce soir</span></th>' + (cuit ? '<th>② À cuire<br><span>pour ' + jS + '</span></th><th>③ Crues au froid<br><span>sans celles à cuire (②)</span></th>' : '')
+    return '<h3 class="gal-h">' + titre + '</h3><div class="pw-grid-scroll"><table class="pw-grid gal-b"><thead><tr><th>Galette</th><th>① Cuites qui restent<br><span>ce soir</span></th>' + (cuit ? '<th>② À cuire<br><span>pour ' + jS + '</span></th>' : '')
       + '<th>Voulu ' + jS + '<br><span>en vitrine</span></th></tr></thead><tbody>'
       + R.map(function(r) {
-        return '<tr data-g="' + r.p.id + '"><td class="pw-name">' + escapeHtml(galNom(r.p)) + (r.recu ? '<small>reçu ce matin : ' + formatQty(r.recu) + '</small>' : '') + '</td><td>' + inp('reste', r, r.reste) + '</td>'
-          + (cuit ? '<td class="gal-cuire"><b>' + formatQty(r.aCuire) + '</b>' + (r.reste === undefined && r.aCuire ? '<small>compte d\'abord ①</small>' : '') + (r.dispo !== undefined && r.aCuire > r.dispo ? '<small class="gal-manque">⚠️ il n\'y en a que ' + formatQty(r.dispo) + ' au froid</small>' : '') + '</td><td>' + inp('crue', r, r.crue, r.theo === undefined ? '—' : formatQty(r.theo) + ' ?') + '</td>' : '')
+        return '<tr data-g="' + r.p.id + '"><td class="pw-name">' + escapeHtml(galNom(r.p)) + '</td><td>' + inp('reste', r, r.reste) + '</td>'
+          + (cuit ? '<td class="gal-cuire"><b>' + formatQty(r.aCuire) + '</b>' + (r.reste === undefined && r.aCuire ? '<small>compte d\'abord ①</small>' : '') + '</td>' : '')
           + '<td>' + inp('voulu', r, r.v.mag) + (r.v.plus ? '<small>⭐ + ' + formatQty(r.v.plus) + ' client' + (r.v.plus > 1 ? 's' : '') + '</small>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   };
-  return '<div class="gal-restes"><strong>Le soir, compte ce qui reste.</strong> ' + (sa ? 'Les touriers s\'occupent du reste : tout arrive cuit.' : 'Les touriers s\'occupent des envois : <strong>plus rien à commander</strong>. ' + escapeHtml(iciNoms.charAt(0).toUpperCase() + iciNoms.slice(1)) + ' : elles arrivent crues, tu cuis seulement ce qui manque (②), le soir ou le matin. Les autres arrivent cuites.')
+  return '<div class="gal-restes"><strong>Le soir, compte ce qui reste.</strong> ' + (!ici.length ? 'Pour ' + jS + ', tout arrive cuit du Local.' : escapeHtml(iciNoms.charAt(0).toUpperCase() + iciNoms.slice(1)) + ' : tu cuis seulement ce qui manque (②), le soir ou le matin, et <strong>tu commandes tes cartons de crues dans Cmd Local</strong>. Les autres arrivent cuites.')
     + '<br>Besoin de plus ou de moins demain ? Change « Voulu ».</div>'
-    + (sa ? groupe('👑 Toutes les galettes', L) : groupe('🥐 À cuire ici · ' + escapeHtml(iciNoms), ici) + groupe('🏭 Spéciales · arrivent cuites', L.filter(function(r) { return !r.cuit; })));
+    + (!ici.length ? groupe('👑 Toutes les galettes', L) : groupe('🥐 À cuire ici · ' + escapeHtml(iciNoms), ici) + groupe('🏭 Spéciales · arrivent cuites', L.filter(function(r) { return !r.cuit; })));
 }
 async function galSaisir(kind, pid, raw) {
   const s = galState, sh = currentBoutique, txt = String(raw || '').trim(), q = txt === '' ? null : Math.max(0, parseQty(txt) || 0);
@@ -418,11 +428,10 @@ async function galSaisir(kind, pid, raw) {
   let r;
   setSyncStatus('syncing');
   if (kind === 'reste') r = await supa.from('sales').upsert(Object.assign({ date: s.iso, reste_j1: q }, base), { onConflict: 'tenant_id,boutique_id,product_id,date' });   // même case que Ventes → Reste J-1
-  else if (kind === 'crue') r = await supa.from('galettes_crues').upsert(Object.assign({ date: s.iso, qty: q }, base), { onConflict: 'tenant_id,boutique_id,product_id,date' });
   else r = await supa.from('previs').upsert(Object.assign({ service_date: S, qty: q || 0 }, base), { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
   if (r.error) { setSyncStatus('error'); showToast('Pas enregistré : ' + r.error.message, 'error'); if (galState === s) renderGalettes(); return; }
   setSyncStatus('ok');
-  const o = kind === 'reste' ? s.data.reste : kind === 'crue' ? s.data.crue : s.data.prev, k = (kind === 'voulu' ? S : s.iso) + '|' + sh + '|' + pid;
+  const o = kind === 'reste' ? s.data.reste : s.data.prev, k = (kind === 'voulu' ? S : s.iso) + '|' + sh + '|' + pid;
   if (q === null) delete o[k]; else o[k] = q;
   if (galState !== s || currentVue !== 'galettes') return;
   galRendreGarderCase();   // la case suivante garde la main
