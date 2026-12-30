@@ -165,6 +165,25 @@ export const tests = [{
     assert(page.__pageErrors.length === 0, String(page.__pageErrors));
   }
 }, {
+  name: 'v20.456 dimanche et lundi — déjà dans l\'envoi du samedi : gris, rien à refaire, clients comptés le samedi',
+  fn: async (ctx) => {
+    const D = db(), H = 'gal_hollandaise_6';
+    D.previs = [['veigne', '2027-01-02', 5], ['veigne', '2027-01-03', 6], ['veigne', '2027-01-04', 7], ['tours', '2027-01-04', 3], ['saint-avertin', '2027-01-03', 8]].map((x) => ({ tenant_id: T, boutique_id: x[0], product_id: H, service_date: x[1], qty: x[2] }));
+    D.special_orders = [{ id: 'dl', tenant_id: T, origin_shop: 'veigne', production_shop: 'local', customer_name: 'Dimanche', customer_phone: '0600000000', paiement: 'non_regle', pickup_date: '2027-01-03', status: 'confirmee' }];
+    D.special_order_items = [{ id: 'dl0', order_id: 'dl', product_id: H, qty: 1, position: 0, product_name_custom: null }];
+    D.reappros = []; D.sales = []; D.market_entries = [];
+    const page = await preparePage(ctx, { db: D, nowMs: NOW }); await gotoApp(page); await enterBoutique(page, 'local');
+    await page.evaluate(async (j) => { currentReapproDate = j; await setVue('galettes'); }, J);
+    const lu = async (j) => { await page.waitForFunction((j) => galState.data && galState.iso === j && document.querySelector('.gal-v'), j); return page.evaluate((h) => { const r = document.querySelector('.gal-v tr[data-g="' + h + '"]'); return { loc: parseInt(r.querySelector('.gal-loc').innerText, 10) || 0, cl: ['veigne', 'tours', 'saint-avertin'].map((s) => r.querySelector('td[data-s="' + s + '"]').className), txt: r.innerText, stop: (document.querySelector('.gal-stop') || {}).innerText || '' }; }, H); };
+    let x = await lu(J); assertEq([x.loc, x.cl[0], x.stop], [22, 'cu-local', ''], 'samedi : 5 + 6 + 1 client + 7 + 3');
+    await page.evaluate(() => galJour(1)); x = await lu('2027-01-03');
+    assertEq([x.loc, x.cl[0], x.cl[2]], [8, 'cu-la', 'cu-local'], 'dimanche : St-Avertin seulement'); assert(/ne rien refaire/.test(x.stop) && /envoi de sam 2/.test(x.txt), x.stop + x.txt);
+    if (process.env.CAPTURE7) await page.screenshot({ path: process.env.CAPTURE7 });
+    await page.evaluate(() => galJour(1)); x = await lu('2027-01-04');
+    assertEq([x.loc, x.cl[0], x.cl[1]], [0, 'cu-la', 'cu-la'], 'lundi'); assert(/Rien à cuire au Local/.test(x.stop), x.stop);
+    assert(page.__pageErrors.length === 0, String(page.__pageErrors));
+  }
+}, {
   name: 'v20.447 👑 Galettes au Local — Magasins : voulu, à cuire sur place, modifiable ici',
   fn: async (ctx) => {
     const D = db();
