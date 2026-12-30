@@ -272,6 +272,48 @@ function galSemaineHtml(D) {
   });
   return h + '</tbody></table></div>';
 }
+// v20.447 (Phil, 30/12) — au Local : ce que chaque magasin vend ce jour-là et ce qu'il cuit la veille au soir, modifiable ici.
+// La case = le « Voulu » de la boutique (son prévis du jour) ; clients et restes s'ajoutent / se déduisent à côté, jamais dedans.
+function galEnvoiPour(sh, S, crue) { if (sh === 'saint-avertin' || (!crue && galLivre(S))) return S; return galProchain(S, -1, galLivre); }
+function galMagasinsHtml(D) {
+  const S = D.iso;
+  let h = '<h3 class="gal-h">🏪 Dans chaque magasin · ventes du ' + galJourTxt(S) + '</h3><div class="gal-aide">Touche un chiffre pour le changer : la boutique le voit, et ce qu\'il faut faire se recalcule. 🔥 = cuit dans la boutique, la veille au soir.</div>'
+    + '<div class="pw-grid-scroll"><table class="pw-grid gal-b gal-v"><thead><tr><th>Galette</th><th class="cc-ve">Veigné</th><th class="cc-to">Tours</th><th class="cc-sa">St-Av.</th></tr></thead><tbody>';
+  galFiches().forEach(function(p) {
+    h += '<tr data-g="' + p.id + '"><td class="pw-name">' + escapeHtml(galNom(p)) + '</td>' + GAL_SHOPS.map(function(sh) {
+      if (!galOuvert(sh, S)) return '<td data-s="' + sh + '"><small>fermé</small></td>';
+      const v = galVoulu(D, sh, p.id, S), soir = galSoirPrecedent(sh, S), t = [];
+      if (v.plus) t.push('⭐ + ' + formatQty(v.plus) + ' client' + (v.plus > 1 ? 's' : ''));
+      if (galCuitIci(p.id, sh) && p.id !== 'gal_frangipane_part') {
+        const re = D.reste[soir + '|' + sh + '|' + p.id], tot = v.mag + v.plus;
+        if (tot) t.push('<b class="gal-feu">🔥 cuire ' + formatQty(Math.max(0, tot - (re || 0))) + '</b> ' + galJourTxt(soir) + ' au soir' + (re ? ' (− ' + formatQty(re) + ' de reste)' : ''));
+      }
+      return '<td data-s="' + sh + '"><input type="text" inputmode="numeric" class="gal-in' + (v.mag ? ' has' : '') + '" data-k="magasin" data-s="' + sh + '" data-p="' + p.id + '" value="' + (v.mag ? escapeHtml(formatQty(v.mag)) : '') + '" placeholder="—" onfocus="this.select()" onchange="galMagasinSaisir(\'' + sh + '\',\'' + p.id + '\',this.value)">'
+        + t.map(function(x) { return '<small>' + x + '</small>'; }).join('') + '</td>';
+    }).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+async function galMagasinSaisir(sh, pid, raw) {
+  const s = galState, txt = String(raw || '').trim(); if (!s || !s.data) return;
+  const n = txt === '' ? 0 : parseQty(txt), S = s.iso, k = S + '|' + sh + '|' + pid;
+  if (n == null || isNaN(n) || n < 0) { showToast('Mets un nombre', 'error'); renderGalettes(); return; }
+  setSyncStatus('syncing');
+  const r = await supa.from('previs').upsert({ tenant_id: TENANT_ID, boutique_id: sh, product_id: pid, service_date: S, qty: n, updated_by: 'chef_tour', updated_at: new Date().toISOString() }, { onConflict: 'tenant_id,boutique_id,product_id,service_date' });
+  if (r.error) { setSyncStatus('error'); showToast('Pas enregistré : ' + r.error.message, 'error'); if (galState === s) renderGalettes(); return; }
+  setSyncStatus('ok');
+  if (n) s.data.prev[k] = n; else delete s.data.prev[k];
+  const env = galEnvoiPour(sh, S, galCuitIci(pid, sh));
+  if (env < todayISO()) showToast('⚠️ L\'envoi pour ce jour-là est déjà parti (' + galJourTxt(env) + ') : appelle ' + (BOUTIQUE_NAMES[sh] || sh), 'error');
+  if (galState === s && currentVue === 'galettes') galRendreGarderCase();
+}
+// Re-rendu sans perdre la case où l'on est en train de taper
+function galRendreGarderCase() {
+  const f = document.activeElement, on = f && f.classList.contains('gal-in');
+  const sel = on ? '.gal-in[data-k="' + f.dataset.k + '"][data-p="' + f.dataset.p + '"]' + (f.dataset.s ? '[data-s="' + f.dataset.s + '"]' : '') : null, brut = on ? f.value : null;
+  renderGalettes();
+  const n = sel && document.querySelector(sel); if (n) { n.value = brut; n.focus(); }
+}
 function galEntete(titre, sous) {
   const s = galState;
   return '<div class="date-bar"><button class="date-nav" onclick="galJour(-1)">←</button><div class="date-title">👑 ' + titre + ' <strong>' + escapeHtml(formatDateFr(s.iso)) + '</strong>'
@@ -289,7 +331,7 @@ function renderGalettes() {
     + (galLivre(s.iso) ? '' : '<div class="info-banner">Pas de tournée ce jour-là : Veigné et Tours ont été servis à la tournée d\'avant.</div>')
     + galResteHtml(s.data, s.iso) + '<div class="pw-grid-scroll">' + t.html + '</div>'
     + '<div class="gal-aide">Crues : pour les ventes du lendemain (le samedi : dimanche, lundi et mardi), moins les crues déjà au froid. Cuites : pour les ventes du jour, moins les cuites restées la veille. Clients et pros du Local en plus.</div>'
-    + galSemaineHtml(s.data);
+    + galMagasinsHtml(s.data) + galSemaineHtml(s.data);
   mc.innerHTML = h;
 }
 function galImprimer() {
@@ -381,9 +423,7 @@ async function galSaisir(kind, pid, raw) {
   const o = kind === 'reste' ? s.data.reste : kind === 'crue' ? s.data.crue : s.data.prev, k = (kind === 'voulu' ? S : s.iso) + '|' + sh + '|' + pid;
   if (q === null) delete o[k]; else o[k] = q;
   if (galState !== s || currentVue !== 'galettes') return;
-  const f = document.activeElement, fk = f && f.classList.contains('gal-in') ? '.gal-in[data-k="' + f.dataset.k + '"][data-p="' + f.dataset.p + '"]' : null, brut = fk ? f.value : null;
-  renderGalettes();
-  if (fk) { const n = document.querySelector(fk); if (n) { n.value = brut; n.focus(); } }   // la case suivante garde la main
+  galRendreGarderCase();   // la case suivante garde la main
 }
 
 // ===== 🔴 Lignes de commande sans fiche : dans aucun tableau =====
