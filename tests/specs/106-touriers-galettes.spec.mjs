@@ -81,6 +81,8 @@ export const tests = [{
     await page.waitForSelector('.gal-t tr[data-g]', { timeout: 5000 });
     const r = await lignes(page);
     assertEq(r.gal_hollandaise_6, ['3', '2', '3', '9'], 'hollandaise');
+    // v20.446 — Châtaigne-Cassis (et toute nouvelle galette hors frangipane) : spéciale, cuite au Local ; frangipane et part : non
+    assertEq(await page.evaluate(() => ['gal_chataigne_cassis_6', 'gal_pomme_6', 'gal_frangipane_6', 'gal_frangipane_part', 'gal_pomme_6_cru'].map((x) => galetteSpeciale(x))), [true, true, false, false, false], 'spéciales');
     // Veigné : dim 10 + lun 6 + mar 4 (+ 1 client mardi) − 5 crues au froid jeudi soir = 16 ; Tours : fermé dimanche, lun 7 + mar 3 = 10, crues pas comptées
     assertEq(r.gal_frangipane_6, ['16 crues', '10 crues', '0', '26'], 'frangipane : crues seulement, les cuites restées ne se déduisent pas');
     const re = await page.evaluate(() => document.querySelector('.gal-restes').innerText);

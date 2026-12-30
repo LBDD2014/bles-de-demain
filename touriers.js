@@ -1,13 +1,13 @@
 /* v20.444 — ce que Le Local ne doit plus jamais rater (Phil, 28/12/2026)
    1. 👑 Galettes : un seul écran pour les touriers, par galette et par boutique, avec les restes de la veille.
-      Règle de Phil : galettes SPÉCIALES (étoile chocolat, hollandaise, La Pomme, brioches des rois) = toujours faites au Local ;
+      Règle de Phil : galettes SPÉCIALES (étoile chocolat, hollandaise, La Pomme, Châtaigne-Cassis, brioches des rois ; toute gal_ hors frangipane) = toujours faites au Local ;
       galettes FRANGIPANE = cuites dans les boutiques (Veigné, Tours), le Local les envoie crues ; St-Avertin les reçoit cuites.
    2. 🔴 Bandeau « sans fiche » : une ligne de commande à faire au Local qui n'est dans aucun tableau reste affichée jusqu'au « ✓ Vu ». */
 
 // ===== Qui fait quoi =====
 function estGalette(pid) { return /^(gal_|brioche_rois)/.test(String(pid || '')); }
 function galetteCrue(pid) { return /^gal_.*_cru$/.test(String(pid || '')); }
-function galetteSpeciale(pid) { return /^(gal_(etoile|hollandaise|pomme)|brioche_rois)/.test(String(pid || '')) && !galetteCrue(pid); }
+function galetteSpeciale(pid) { return /^(gal_(?!frangipane)|brioche_rois)/.test(String(pid || '')) && !galetteCrue(pid); }
 // Fait au Local quelle que soit la boutique qui commande (Tours, 26/12 : des bouchées à la reine que le Local n'avait pas vues)
 const LOCAL_TOUJOURS = ['bouchee_reine_marche'];
 function toujoursLocal(pid) { return LOCAL_TOUJOURS.indexOf(pid) !== -1 || galetteSpeciale(pid); }
@@ -37,7 +37,7 @@ function stAvReouvertureHtml(iso) {
 let galState = null;      // { iso, data }
 let galProdLignes = {};   // { product_id: { veigne, tours } } pour Prod. Touriers
 const GAL_SHOPS = ['veigne', 'tours', 'saint-avertin'];
-const GAL_FAM = ['frangipane', 'etoile', 'hollandaise', 'pomme', 'brioche_rois'];
+const GAL_FAM = ['frangipane', 'etoile', 'hollandaise', 'pomme', 'chataigne', 'brioche_rois'];
 const GAL_BY = 'touriers';
 
 function galDow(iso) { return new Date(iso + 'T12:00').getDay(); }

@@ -1012,6 +1012,7 @@ le soir = `sales.reste_j1` (même case que Ventes) ; **crues** au froid le soir 
   calcul / envoyé. Prod. Touriers, 🗓️ Semaine et ✏️ Récap lisent la même source (`galVT`).
 - **👑 Galettes en boutique** (le soir) : ① cuites qui restent → ② **à cuire ce soir** (calculé) → ③ crues au froid après cuisson ; « Voulu » modifiable ; alerte s'il manque des crues. Le Matin des Ventes d'une galette = le voulu du jour, plus jamais l'envoi d'hier.
 - Tailles : étoile, La Pomme, brioches des rois = **6 pers. seulement**. Test : spec 106.
+- **v20.446 — Châtaigne-Cassis 6 parts** (30/12, `gal_chataigne_cassis_6`, 22,50 €, 3 boutiques + marchés, cuite au Local) : toute fiche `gal_…` autre que frangipane est désormais une galette spéciale (`galetteSpeciale`). **Prix des galettes entières = étiquettes** : frangipane et hollandaise 15 / 22,50 / 30, étoile 19,50, La Pomme 22,50 ; la part 4 € (jamais part × nombre).
 
 ## 🎨 Code couleur commun (v20.425, 19/12/2026)
 
